@@ -8,6 +8,7 @@ $dt_can_sec = function($section) use ($dt_lq, $dt_kiemtra) {
         'daotao_'.$section.'_view', 'daotao_'.$section.'_edit', 'daotao_'.$section.'_delete',
         'daotao_'.$section.'_import', 'daotao_'.$section.'_export');
     if($section === 'cabinkq') $allow[] = 'product_man_cabin';
+    if($section === 'taichinh') array_push($allow, 'daotao_taichinh_tamung', 'daotao_taichinh_thanhtoan', 'daotao_taichinh_cauhinh');
     return (bool)array_intersect($allow, $dt_lq);
 };
 $dt_menu = array(
@@ -15,6 +16,7 @@ $dt_menu = array(
     'khoa' => 'Khóa đào tạo',
     'hocvien' => 'Học viên',
     'xe' => 'Xe tập lái',
+    'importHistory' => 'Lưu trữ import',
     'giaovien' => 'Giáo viên',
     'lythuyet' => 'Lý thuyết',
     'dieukienDat' => 'Đủ điều kiện học DAT',
@@ -33,14 +35,14 @@ $dt_menu = array(
     'congGvConfig' => 'Cấu hình cổng GV',
 );
 $dt_menu_sec = array(
-    'dashboard' => '_man', 'khoa' => 'khoa', 'hocvien' => 'hocvien', 'xe' => 'xe',
+    'dashboard' => '_man', 'khoa' => 'khoa', 'hocvien' => 'hocvien', 'xe' => 'xe', 'importHistory' => 'hocvien',
     'giaovien' => 'giaovien', 'lythuyet' => 'lythuyet', 'dieukienDat' => 'lythuyet', 'cabinkq' => 'cabinkq', 'hinh' => 'hinh',
     'dat' => 'dat', 'tonghop' => 'tonghop', 'kythi' => 'kythi', 'lichon' => 'lichon', 'ketquadaotao' => 'ketqua',
     'htkh' => 'htkh', 'sathach' => 'sathach', 'audit' => '_man', 'backup' => '_man',
     'congGvConfig' => '_man', 'taichinh' => 'taichinh',
 );
 $dt_groups = array(
-    'records' => array('label'=>'Hồ sơ & nguồn lực', 'icon'=>'users', 'items'=>array('khoa','hocvien','giaovien','xe')),
+    'records' => array('label'=>'Hồ sơ & nguồn lực', 'icon'=>'users', 'items'=>array('khoa','hocvien','giaovien','xe','importHistory')),
     'study' => array('label'=>'Quá trình học', 'icon'=>'book', 'items'=>array('lythuyet','dieukienDat','cabinkq','hinh','dat')),
     'schedule' => array('label'=>'Lịch ôn & sát hạch', 'icon'=>'calendar-alt', 'items'=>array('lichon')),
     'completion' => array('label'=>'Kiểm tra & hoàn tất', 'icon'=>'clipboard-check', 'items'=>array('tonghop','kythi','ketquadaotao','htkh','sathach')),

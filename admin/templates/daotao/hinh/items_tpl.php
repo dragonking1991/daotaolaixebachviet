@@ -21,13 +21,13 @@
 			<?php if(dt_can('hinh','edit') || dt_can('hinh','delete')): ?><form id="dt-module-hinh" method="post" action="index.php?com=daotao&act=modulePassSelected"><input type="hidden" name="entity" value="hinh"><input type="hidden" name="id_khoa" value="<?=(int)$id_khoa_sel?>"><input type="hidden" name="ret" value="<?=$hinh_ret?>"></form><?php endif; ?>
 			<div class="alert alert-light border mb-3">
 				<strong class="text-primary"><i class="fas fa-info-circle mr-1"></i>Hướng dẫn nhập giờ/km</strong>
-				<div class="small text-muted mb-2">Chỉ nhập số liệu thực tế. Giờ phải lớn hơn ngưỡng tối thiểu và không vượt mức tối đa; quãng đường cần nằm trong khoảng theo hạng.</div>
+				<div class="small text-muted mb-2">Chỉ nhập <strong>số nguyên</strong> (không dấu phẩy) trong khoảng cho phép theo hạng. Giá trị ngoài khoảng hoặc số lẻ sẽ bị từ chối.</div>
 				<div class="table-responsive">
 					<table class="table table-sm table-bordered bg-white mb-0 text-center">
 						<thead class="thead-light"><tr><th>Hạng</th><th>Giờ thực hành</th><th>Quãng đường (km)</th></tr></thead>
 						<tbody>
 							<?php foreach(array('B11' => 'B (TĐ)', 'B1' => 'B (SS)', 'C1' => 'C1', 'C' => 'C', 'CE' => 'CE') as $hinhKey => $hinhLabel): $rule = dt_nguong_hinh()[$hinhKey]; ?>
-							<tr><th><?=$hinhLabel?></th><td>&gt;<?=$rule['gio']?> đến <?=$rule['gio_max']?></td><td><?=$rule['km']?>–<?=$rule['km_max']?></td></tr>
+							<tr><th><?=$hinhLabel?></th><td><?=$rule['gio']?> –  <?=$rule['gio_max']?></td><td><?=$rule['km']?>–<?=$rule['km_max']?></td></tr>
 							<?php endforeach; ?>
 						</tbody>
 					</table>
@@ -68,8 +68,8 @@
 							<form data-hinh-id="<?=(int)$it['id']?>" method="post" action="index.php?com=daotao&act=saveHinh&id_khoa=<?=(int)(isset($it['id_khoa'])?$it['id_khoa']:$id_khoa_sel)?>" style="display:flex;gap:6px;align-items:center;margin:0;">
 								<input type="hidden" name="cccd" value="<?=htmlspecialchars($it['cccd'])?>">
 								<input type="hidden" name="ret" value="<?=$hinh_ret?>">
-								<input type="number" step="0.01" min="0" <?=isset($hinhLimit['gio_max']) ? 'max="'.$hinhLimit['gio_max'].'"' : ''?> name="gio" class="form-control form-control-sm" style="width:90px" placeholder="giờ" aria-label="Giờ thực hành" title="<?=isset($hinhLimit['gio'])?'Mức tham khảo: >'.$hinhLimit['gio'].' đến '.$hinhLimit['gio_max'].' giờ, nhập số thực tế.':'Nhập số giờ thực tế.'?>" value="<?=$it['gio']!==null?htmlspecialchars($it['gio']):''?>">
-								<input type="number" step="0.01" min="0" <?=isset($hinhLimit['km_max']) ? 'max="'.$hinhLimit['km_max'].'"' : ''?> name="km" class="form-control form-control-sm" style="width:90px" placeholder="km" aria-label="Quãng đường (km)" title="<?=isset($hinhLimit['km'])?'Mức tham khảo: '.$hinhLimit['km'].' đến '.$hinhLimit['km_max'].' km, nhập số thực tế.':'Nhập quãng đường thực tế.'?>" value="<?=$it['km']!==null?htmlspecialchars($it['km']):''?>">
+								<input type="number" step="1" inputmode="numeric" <?=isset($hinhLimit['gio']) ? 'min="'.$hinhLimit['gio'].'" max="'.$hinhLimit['gio_max'].'"' : 'min="0"'?> name="gio" class="form-control form-control-sm" style="width:90px" placeholder="giờ" aria-label="Giờ thực hành" title="<?=isset($hinhLimit['gio'])?'Số nguyên từ '.$hinhLimit['gio'].' đến '.$hinhLimit['gio_max'].' giờ.':'Nhập số giờ thực tế.'?>" value="<?=$it['gio']!==null?htmlspecialchars($it['gio']):''?>">
+								<input type="number" step="1" inputmode="numeric" <?=isset($hinhLimit['km']) ? 'min="'.$hinhLimit['km'].'" max="'.$hinhLimit['km_max'].'"' : 'min="0"'?> name="km" class="form-control form-control-sm" style="width:90px" placeholder="km" aria-label="Quãng đường (km)" title="<?=isset($hinhLimit['km'])?'Số nguyên từ '.$hinhLimit['km'].' đến '.$hinhLimit['km_max'].' km.':'Nhập quãng đường thực tế.'?>" value="<?=$it['km']!==null?htmlspecialchars($it['km']):''?>">
 								<label class="mb-0 text-nowrap"><input type="checkbox" name="dat_override" value="1" <?=$it['dat_override']!==null && (int)$it['dat_override']===1?'checked':''?>> Đạt</label>
 								<button class="btn btn-xs bg-gradient-success"><i class="fas fa-save mr-1"></i>Lưu</button>
 							</form>

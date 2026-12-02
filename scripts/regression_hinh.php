@@ -248,7 +248,8 @@ foreach($expectedThresholds as $hang => $threshold)
 	foreach(array(null, '', 0, '0') as $override)
 	{
 		hinh_check(dt_hinh_dat($hang, $threshold['gio'] + 0.01, $threshold['km'], $override) === 1, 'Automatic pass must ignore unset/zero override: '.$hang);
-		hinh_check(dt_hinh_dat($hang, $threshold['gio'], $threshold['km'], $override) === 0, 'Keep strict hour threshold: '.$hang);
+		hinh_check(dt_hinh_dat($hang, $threshold['gio'], $threshold['km'], $override) === 1, 'Minimum hour threshold is inclusive: '.$hang);
+		hinh_check(dt_hinh_dat($hang, $threshold['gio'] - 1, $threshold['km'], $override) === 0, 'Below minimum hours must not pass: '.$hang);
 		hinh_check(dt_hinh_dat($hang, $threshold['gio'] + 1, $threshold['km'] - 0.01, $override) === 0, 'Insufficient km must not pass: '.$hang);
 	}
 	hinh_check(dt_hinh_dat($hang, 0, 0, '1') === 1, 'Manual pass must remain supported: '.$hang);
@@ -282,7 +283,7 @@ foreach($expectedThresholds as $hang => $threshold)
 				hinh_check($e->success === $case[2], 'Admin '.$form.' must enforce caps for '.$hang);
 				if(!$case[2])
 				{
-					hinh_check(strpos($e->getMessage(), 'vượt trần') !== false, 'Admin must see explicit limit error');
+					hinh_check(strpos($e->getMessage(), 'vượt trần') !== false || strpos($e->getMessage(), 'số nguyên') !== false, 'Admin must see explicit limit error');
 					hinh_check($d->record === $before, 'Rejected admin save must preserve existing data');
 				}
 				elseif($form === 'quick' && $case[0] === 0)
@@ -298,7 +299,7 @@ $d->record['gio'] = $d->record['km'] = 0;
 $summary = dt_student_summary($d->student);
 hinh_check($summary['hinh']['dat'] === 1, 'Summary must honor manual pass consistently');
 $d->record['dat_override'] = 0;
-$d->record['gio'] = 34;
+$d->record['gio'] = 33;
 $d->record['km'] = 127;
 hinh_check(dt_student_summary($d->student)['du_dieu_kien'] === 0, 'Insufficient practice hours must block eligibility');
 $d->record['gio'] = 36;

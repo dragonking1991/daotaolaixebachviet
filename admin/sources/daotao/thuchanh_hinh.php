@@ -150,7 +150,7 @@ function dt_hinh_dat_all()
 	dt_audit('update', 'hinh_dat_all', count($hvs), 'id_khoa='.$idKhoa);
 	$func->transfer("Đã đánh dấu Đạt thực hành hình cho ".count($hvs)." học viên", $back);
 }
-/* Tự động điền ngẫu nhiên giờ/km còn thiếu theo ngưỡng của hạng (giờ > min đến max, km min đến max). */
+/* Tự động điền ngẫu nhiên giờ/km còn thiếu theo ngưỡng của hạng (số nguyên trong khoảng min–max). */
 function dt_hinh_auto_fill()
 {
 	global $d, $func;
@@ -161,7 +161,6 @@ function dt_hinh_auto_fill()
 
 	$ng = dt_nguong_hinh();
 	$rows = $d->rawQuery("select h.cccd, h.hang, th.id as data_id, th.gio, th.km from #_dt_hocvien h left join #_dt_thuchanh_hinh th on (th.id_khoa = h.id_khoa and th.cccd = h.cccd) where h.id_khoa = ?", array($idKhoa));
-	$rand = function($min, $max) { return round($min + mt_rand() / mt_getrandmax() * ($max - $min), 2); };
 	$pending = array();
 	foreach($rows as $rw)
 	{
@@ -171,8 +170,8 @@ function dt_hinh_auto_fill()
 		$needKm = $rw['km'] === null || (float)$rw['km'] <= 0;
 		if(!$needGio && !$needKm) continue;
 		$data = array('nguoi_nhap' => dt_username());
-		if($needGio) $data['gio'] = max($rand($r['gio'], $r['gio_max']), $r['gio'] + 0.01);
-		if($needKm) $data['km'] = $rand($r['km'], $r['km_max']);
+		if($needGio) $data['gio'] = mt_rand($r['gio'], $r['gio_max']);
+		if($needKm) $data['km'] = mt_rand($r['km'], $r['km_max']);
 		$pending[] = array($rw, $data);
 	}
 	if(!$pending) $func->transfer("Không còn học viên nào thiếu giờ/km", $back);

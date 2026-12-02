@@ -71,45 +71,62 @@ try
         }
     }
     $bc=$courseIds['B1']; $ids=$studentIds['B1'];
-    $_POST=array('id_khoa'=>$bc,'group'=>'bc','csrf'=>'test','loai'=>'tam_ung','ngay'=>'2026-10-24','request_key'=>bin2hex(random_bytes(16)),'ids'=>array_values($ids),'so_tien_tam_ung'=>'500000','tien_luong'=>'1','tien_nhien_lieu'=>'2');
+    $_POST=array('id_khoa'=>$bc,'csrf'=>'test','loai'=>'tam_ung','ngay'=>'2026-10-24','request_key'=>bin2hex(random_bytes(16)),'ids'=>array_values($ids),'gia_xang_tu'=>'','gia_dau_tu'=>'');
     u8_action('dt_finance_save',false);
-    u8_check(count(u8_query('select id from #_dt_taichinh where id_hocvien in (?,?)',array_values($ids)))===0,'B students without DAT must not receive transactions');
+    $_POST['gia_xang_tu']='20000'; $_POST['gia_dau_tu']='18000';
+    foreach(array('-1', 'abc', '1.5') as $invalidAdvance)
+    {
+        $_POST['so_tien_tu']=array_fill_keys(array_values($ids),$invalidAdvance);
+        u8_action('dt_finance_save',false);
+    }
+    u8_check(count(u8_query('select id from #_dt_taichinh where id_hocvien in (?,?)',array_values($ids)))===0,'Invalid CK advance amounts / missing X1 must not be saved');
+    $formulaStudent=$d->rawQueryOne('select h.*,k.he_daotao as he_khoa from #_dt_hocvien h inner join #_dt_khoa k on k.id=h.id_khoa where h.id=?',array($ids[1]));
+    $expectAdvance=dt_tc_group($formulaStudent)==='CK' ? (int)round(20000*(2*10+770*0.11+40*0.11)) : (int)round(20000*(770*0.11+40*0.11));
+    u8_check(dt_tc_advance_formula($formulaStudent,dt_tc_config(),20000,18000)===$expectAdvance,'Advance formula must be fixed-km fuel (+ CK yard) at X1/D1');
+    $_POST['so_tien_tu']=array_fill_keys(array_values($ids),'500000');
+    u8_action('dt_finance_save');
+    $advances=u8_query('select so_tien,tien_luong,tien_nhien_lieu,gia_xang,gia_dau from #_dt_taichinh where id_hocvien in (?,?)',array_values($ids));
+    u8_check(count($advances)===2 && (int)$advances[0]['so_tien']===500000 && (int)$advances[0]['tien_luong']===0 && (int)$advances[0]['gia_xang']===20000 && (int)$advances[0]['gia_dau']===18000,'Advance before DAT must store the amount and X1/D1 fuel prices');
+    u8_action('dt_finance_save',false);
+    u8_check(count(u8_query('select id from #_dt_taichinh where id_hocvien in (?,?)',array_values($ids)))===2,'Repeated advance must not duplicate');
+    $_POST=array('id_khoa'=>$bc,'csrf'=>'test','loai'=>'thanh_toan','ngay'=>'2026-11-24','request_key'=>bin2hex(random_bytes(16)),'ids'=>array_values($ids),'gia_xang'=>'24000','luong_hinh'=>'100000','khau_hao'=>'50000');
+    u8_action('dt_finance_save',false);
+    u8_check(count(u8_query("select id from #_dt_taichinh where loai='thanh_toan' and id_hocvien in (?,?)",array_values($ids)))===0,'Graduation payment must wait for DAT');
     $firstStudent=$d->rawQueryOne('select * from #_dt_hocvien where id=?',array($ids[1]));
     foreach(array(array(1,40,1,0),array(19,800,0,2)) as $index=>$session)
         u8_query('insert into #_dt_dat_phien (id_khoa,cccd,ma_hv,ma_phien,gio_thuchanh,km,la_xe_tudong,gio_dem) values (?,?,?,?,?,?,?,?)',array($bc,$firstStudent['cccd'],$firstStudent['ma_hv'],$tag.'-DAT-'.$index,$session[0],$session[1],$session[2],$session[3]));
     $secondStudent=$d->rawQueryOne('select * from #_dt_hocvien where id=?',array($ids[2]));
     u8_query('insert into #_dt_dat_override (id_khoa,cccd,dat) values (?,?,1)',array($bc,$secondStudent['cccd']));
-    foreach(array('', '0', '-1', 'abc') as $invalidAdvance)
-    {
-        $_POST['so_tien_tam_ung']=$invalidAdvance;
-        u8_action('dt_finance_save',false);
-    }
-    $_POST['so_tien_tam_ung']='500000';
+    $_POST['gia_xang']=''; u8_action('dt_finance_save',false);
+    $_POST['gia_xang']='24000'; $_POST['request_key']=bin2hex(random_bytes(16));
     u8_action('dt_finance_save');
-    $advances=u8_query('select so_tien,tien_luong,tien_nhien_lieu from #_dt_taichinh where id_hocvien in (?,?)',array_values($ids));
-    u8_check(count($advances)===2 && (int)$advances[0]['so_tien']===500000 && (int)$advances[0]['tien_luong']===0 && (int)$advances[0]['tien_nhien_lieu']===0,'Advance must use the manually entered amount, not salary plus fuel');
-    u8_action('dt_finance_save',false);
-    u8_check(count(u8_query('select id from #_dt_taichinh where id_hocvien in (?,?)',array_values($ids)))===2,'Repeated advance must not duplicate');
-    $_POST['loai']='thanh_toan'; $_POST['request_key']=bin2hex(random_bytes(16)); $_POST['tien_luong']='1000000'; $_POST['tien_nhien_lieu']='300000';
-    u8_action('dt_finance_save');
-    $payments=u8_query("select so_tien from #_dt_taichinh where id_hocvien in (?,?) and loai='thanh_toan'",array_values($ids));
-    u8_check(count($payments)===2 && (int)$payments[0]['so_tien']===800000,'Net settlement must subtract 500000 advance per student');
+    $payments=u8_query("select id_hocvien,so_tien,tien_luong,tien_nhien_lieu,gia_xang,chi_tiet from #_dt_taichinh where id_hocvien in (?,?) and loai='thanh_toan' order by id_hocvien",array_values($ids));
+    // X=(20000+24000)/2=22000; lương = hình 100000 + A 2500×19 giờ sàn + B 2300×1 giờ TĐ + khấu hao 50000; NL = 22000×(2×10 + 770×0,11 + 40×0,11)
+    u8_check(count($payments)===2 && (int)$payments[0]['tien_luong']===199800 && (int)$payments[0]['tien_nhien_lieu']===2400200 && (int)$payments[0]['so_tien']===2100000,'B số sàn CK payment formula mismatch: '.json_encode($payments[0]));
+    u8_check((int)$payments[1]['tien_luong']===150000 && (int)$payments[1]['so_tien']===2050200 && (int)$payments[1]['gia_xang']===24000,'Manual DAT payment must use zero DAT hours and deduct the advance from fuel');
+    $detail=json_decode($payments[0]['chi_tiet'],true);
+    u8_check($detail['gia_xang_bq']===22000 && $detail['tam_ung_tru']===500000 && $detail['nhien_lieu_con_lai']===1900200,'Stored payment detail must keep the average price and fuel after advance');
     $_POST['request_key']=bin2hex(random_bytes(16)); u8_action('dt_finance_save',false);
     $_POST['ids']=array($studentIds['CE'][1]); u8_action('dt_finance_save',false);
-    echo "PASS finance: selected advances, duplicate request, net settlement, duplicate settlement and cross-course rejection\n";
+    echo "PASS finance: advance before DAT with fuel prices, DAT gate, salary by DAT hours, fuel by average price minus advance, duplicates and cross-course rejection\n";
+    $config=dt_tc_defaults(); $config['bt_B11_thue_xe']=700000; $config['bt_B11_nhien_lieu']=300000; $config['bt_B11_luong']=900000; $config['luong_E']=3300; $config['luong_C1']=3000;
+    u8_check(dt_tc_bt_advance(array('hang'=>'B11'),$config)===1000000,'BT advance must default to rental + fuel per rank');
+    $bt=dt_tc_calc(array('hang'=>'B11','he_daotao'=>'BT','hoten'=>'BT'),array('a'=>12,'c'=>12,'d'=>0),$config,array('gia_xang'=>24000),400000);
+    u8_check($bt['nhom']==='BT' && $bt['tong_luong']===900000 && $bt['tong_nhien_lieu']===0 && $bt['thuc_chi']===900000,'BT payment must use fixed salary and not deduct the tracked advance');
+    $c1=dt_tc_calc(array('hang'=>'C1','he_daotao'=>'GTT'),array('a'=>24,'c'=>1,'d'=>23),$config,array('gia_xang'=>20000,'gia_dau'=>20000,'gia_dau_tu'=>18000),0);
+    u8_check($c1['nhom']==='DAT' && $c1['tong_luong']===3000*23+2300*1 && $c1['tong_nhien_lieu']===(int)round(19000*795*0.14)+(int)round(20000*30*0.11),'C1 DAT must use diesel for manual km, petrol for auto km and no yard fuel');
+    $ceCalc=dt_tc_calc(array('hang'=>'CE','he_daotao'=>'CK'),array('a'=>6,'c'=>0,'d'=>6),$config,array('gia_dau'=>20000),0);
+    u8_check($ceCalc['tong_luong']===3300*6 && $ceCalc['tong_nhien_lieu']===(int)round(20000*210*0.14) && count($ceCalc['lines'])===1,'CE must use E × DAT hours and 210 km diesel only');
+    echo "PASS finance formulas: BT fixed salary, C1 diesel/petrol split, CE rate E\n";
     $syncStudent=$d->rawQueryOne('select * from #_dt_hocvien where id=?',array($ids[2]));
     $syncTeacher=$tag.' BT teacher';
     u8_query('update #_dt_hocvien set he_daotao=?,gv_hoten=?,gv_key=? where id=?',array('BT',$syncTeacher,dt_gv_key($syncTeacher),$syncStudent['id']));
     $ce=$d->rawQueryOne('select * from #_dt_hocvien where id=?',array($studentIds['CE'][1]));
         $ceTeacher=$tag.' CE teacher';u8_query('update #_dt_hocvien set gv_hoten=?,gv_key=? where id=?',array($ceTeacher,dt_gv_key($ceTeacher),$ce['id']));$ce['gv_hoten']=$ceTeacher;
-    u8_check(!dt_finance_eligible($ce,'ce'),'CE without DAT must not be eligible');
+    u8_check(dt_finance_eligible($ce,'tam_ung') && !dt_finance_eligible($ce,'thanh_toan'),'CE without DAT may receive an advance but not the graduation payment');
     u8_query('insert into #_dt_dat_override (id_khoa,cccd,dat) values (?,?,1)',array($ce['id_khoa'],$ce['cccd']));
-    $ce['he_khoa']='DAT';
-    u8_check(dt_finance_eligible($ce,'ce'),'CE manual DAT and DAT system must be eligible');
-    $ce['he_daotao']='BT';
-    u8_check(!dt_finance_eligible($ce,'ce'),'BT must not enter finance even when DAT has passed');
-    $ce['he_daotao']='';
-    $_POST=array('id_khoa'=>$courseIds['CE'],'group'=>'ce','csrf'=>'test','loai'=>'tam_ung','ngay'=>'2026-10-24','request_key'=>bin2hex(random_bytes(16)),'ids'=>array_values($studentIds['CE']),'so_tien_tam_ung'=>'500000');
+    u8_check(dt_finance_eligible($ce,'thanh_toan'),'CE manual DAT must be payable');
+    $_POST=array('id_khoa'=>$courseIds['CE'],'csrf'=>'test','loai'=>'thanh_toan','ngay'=>'2026-10-24','request_key'=>bin2hex(random_bytes(16)),'ids'=>array_values($studentIds['CE']),'gia_dau'=>'20000');
     u8_action('dt_finance_save',false);
     u8_check(count(u8_query('select id from #_dt_taichinh where id_hocvien in (?,?)',array_values($studentIds['CE'])))===0,'Invalid selected CE must roll back earlier valid student');
     echo "PASS finance atomic rollback for mixed CE eligibility\n";
@@ -234,19 +251,19 @@ try
         $d->rawQueryOne('select * from #_xd_hocvien where id=?',array($ceFuel['id']))===$ceFuel,
         'CK mapping for B1/B11/C1 must not change the existing CE DAT policy');
     u8_query("update #_dt_hocvien set he_daotao='BT' where id=?",array($studentIds['CE'][1]));
-    $_REQUEST=array('id_khoa'=>$courseIds['CE'],'group'=>'ce');
+    $_REQUEST=array('id_khoa'=>$courseIds['CE']);
     dt_finance_list();
-    u8_check(count($finance_students)===0,'BT student with DAT may enter XD but must not enter CK/DAT finance');
-    $_POST=array('id_khoa'=>$courseIds['CE'],'group'=>'ce','csrf'=>'test','loai'=>'tam_ung','ngay'=>'2026-10-24','request_key'=>bin2hex(random_bytes(16)),'ids'=>array($studentIds['CE'][1]),'so_tien_tam_ung'=>'500000');
-    u8_action('dt_finance_save',false);
-    u8_check(count(u8_query('select id from #_dt_taichinh where id_hocvien=?',array($studentIds['CE'][1])))===0,'Direct request must not bypass CK/DAT system restriction');
-    echo "PASS separate pipelines: DAT-qualified BT enters XD, but finance list/write reject BT\n";
+    u8_check(count($finance_students)===2 && $finance_students[0]['nhom']==='DAT' && $finance_students[1]['nhom']==='DAT','CE is always group DAT in finance regardless of the BT system label');
+    $_REQUEST=array('id_khoa'=>$courseIds['CE'],'nhom'=>'BT');
+    dt_finance_list();
+    u8_check(count($finance_students)===0,'Group filter must hide non-BT students');
+    echo "PASS separate pipelines: DAT-qualified BT enters XD; finance groups CE as DAT and filters by group\n";
     $other=$d->rawQueryOne('select * from #_dt_hocvien where id=?',array($studentIds['A1'][1]));
     u8_query('insert into #_dt_dat_override (id_khoa,cccd,dat) values (?,?,1)',array($other['id_khoa'],$other['cccd']));
     $otherSync=xd_sync_training_students($courseIds['A1']);
     u8_check($otherSync['ok'] && $otherSync['xd_added']===1 && $otherSync['not_passed']===1,'Every rank must sync only after DAT completion');
     $other['he_khoa']='CK';
-    u8_check(dt_finance_eligible($other,'bc'),'Other rank with manual DAT and CK system must enter finance');
+    u8_check(dt_finance_eligible($other,'tam_ung') && !dt_finance_eligible($other,'thanh_toan'),'Ranks without a payment formula may only receive advances');
     $again=xd_sync_training_students($courseIds['CE']);
     u8_check($again['ok'] && $again['xd_added']===0,'Repeated sync must not duplicate CE students');
     echo "PASS DAT: all ranks, CE in regular XD, missing DAT blocked, existing course corrected without altering payment history, repeat sync idempotent\n";

@@ -242,6 +242,11 @@ function ik_ensure_table()
 		undone_by VARCHAR(255) NOT NULL DEFAULT '',
 		KEY idx_scope_created (scope, created)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+	foreach(array('ten_khoa' => "VARCHAR(500) NOT NULL DEFAULT ''", 'file_path' => "VARCHAR(255) NOT NULL DEFAULT ''") as $col => $def)
+	{
+		$exist = $d->rawQueryOne("select column_name from information_schema.columns where table_schema = database() and table_name = 'table_import_history' and column_name = ? limit 0,1", array($col));
+		if(!$exist) $d->rawQuery("ALTER TABLE table_import_history ADD COLUMN `$col` $def");
+	}
 	$ready = true;
 }
 
@@ -298,12 +303,111 @@ function ik_history_get($id, $scope)
 	return $row ?: null;
 }
 
-function ik_history_list($scope, $limit = 100)
+function ik_history_list($scope, $limit = 100, $keyword = '')
 {
 	global $d;
 	ik_ensure_table();
-	$rows = $d->rawQuery('select * from table_import_history where scope = ? order by id desc limit 0,'.(int)$limit, array($scope));
+	$sql = 'select * from table_import_history where scope = ?';
+	$params = array($scope);
+	$keyword = trim((string)$keyword);
+	if($keyword !== '')
+	{
+		$like = '%'.addcslashes($keyword, '%_\\').'%';
+		$sql .= ' and (ten_khoa like ? or filename like ?)';
+		array_push($params, $like, $like);
+	}
+	$rows = $d->rawQuery($sql.' order by id desc limit 0,'.(int)$limit, $params);
 	return is_array($rows) ? $rows : array();
+}
+
+/* Tên khóa các dòng trong file import: lấy từ cột "Khóa"/"Mã khóa" (tối đa 5 giá trị khác nhau). */
+function ik_file_khoa_names($path, $ext)
+{
+	$names = array();
+	try
+	{
+		@ini_set('memory_limit', '512M');
+		require_once __DIR__.'/PHPExcel.php';
+		$reader = PHPExcel_IOFactory::createReader($ext === 'xls' ? 'Excel5' : 'Excel2007');
+		$reader->setReadDataOnly(true);
+		$sheet = $reader->load($path)->getActiveSheet();
+		$maxRow = min($sheet->getHighestRow(), 5000);
+		$maxCol = PHPExcel_Cell::columnIndexFromString($sheet->getHighestColumn());
+		for($r = 1; $r <= min(15, $maxRow); $r++)
+		{
+			for($c = 0; $c < $maxCol; $c++)
+			{
+				$norm = preg_replace('/[^a-z0-9]+/', '', strtolower(remove_vietnamese_marks((string)$sheet->getCellByColumnAndRow($c, $r)->getValue())));
+				if(!in_array($norm, array('khoa', 'makhoa', 'khoahoc', 'makhoahoc', 'tenkhoa'), true)) continue;
+				for($i = $r + 1; $i <= $maxRow && count($names) < 5; $i++)
+				{
+					$v = trim((string)$sheet->getCellByColumnAndRow($c, $i)->getValue());
+					if($v !== '' && !in_array($v, $names, true)) $names[] = $v;
+				}
+				return $names;
+			}
+		}
+	}
+	catch(Throwable $e) {}
+	return $names;
+}
+
+if(!function_exists('remove_vietnamese_marks'))
+{
+	function remove_vietnamese_marks($str)
+	{
+		$str = (string)$str;
+		if(class_exists('Transliterator')) { $t = Transliterator::create('Any-Latin; Latin-ASCII'); if($t) return $t->transliterate(str_replace(array('đ', 'Đ'), array('d', 'D'), $str)); }
+		return strtr($str, array('đ' => 'd', 'Đ' => 'D'));
+	}
+}
+
+/* Lưu bản sao file import đã tải lên (thư mục riêng, không truy cập trực tiếp) và gắn tên khóa để tra cứu/in lại. */
+function ik_history_archive($id, $khoaLabel = '')
+{
+	if((int)$id <= 0) return;
+	$update = array();
+	$khoaLabel = trim((string)$khoaLabel);
+	$file = $_FILES['file-excel'] ?? null;
+	if($file && !empty($file['tmp_name']) && is_readable($file['tmp_name']))
+	{
+		$ext = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
+		$dir = in_array($ext, array('xlsx', 'xls', 'xlsm'), true) ? ik_private_dir('import_archive') : '';
+		if($dir !== '')
+		{
+			$name = (int)$id.'_'.bin2hex(random_bytes(6)).'.'.$ext;
+			if(@copy($file['tmp_name'], $dir.'/'.$name))
+			{
+				@chmod($dir.'/'.$name, 0600);
+				$update['file_path'] = $name;
+				if($khoaLabel === '') $khoaLabel = implode(', ', ik_file_khoa_names($dir.'/'.$name, $ext));
+			}
+		}
+	}
+	if($khoaLabel !== '') $update['ten_khoa'] = mb_substr($khoaLabel, 0, 500);
+	if($update) ik_history_update($id, $update);
+}
+
+/* In lại: xuất file Excel mới có cùng cột/dữ liệu như file đã import. */
+function ik_reprint_output($row)
+{
+	$name = basename((string)($row['file_path'] ?? ''));
+	$dir = ik_private_dir('import_archive');
+	if($name === '' || $dir === '' || !is_file($dir.'/'.$name)) return false;
+	@ini_set('memory_limit', '1024M');
+	require_once __DIR__.'/PHPExcel.php';
+	$ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+	$reader = PHPExcel_IOFactory::createReader($ext === 'xls' ? 'Excel5' : 'Excel2007');
+	$book = $reader->load($dir.'/'.$name);
+	$base = preg_replace('/\.[^.]+$/', '', (string)$row['filename']);
+	$out = preg_replace('/[^A-Za-z0-9_\-]+/', '_', remove_vietnamese_marks($base.' '.($row['ten_khoa'] ?? '')));
+	$out = trim($out, '_') ?: 'import';
+	while(ob_get_level()) @ob_end_clean();
+	header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+	header('Content-Disposition: attachment; filename="in-lai-'.(int)$row['id'].'-'.substr($out, 0, 80).'.xlsx"');
+	header('Cache-Control: max-age=0');
+	PHPExcel_IOFactory::createWriter($book, 'Excel2007')->save('php://output');
+	return true;
 }
 
 /* Lượt import gần nhất còn hiệu lực của phạm vi (chỉ lượt này được hoàn tác, tránh ghi đè thay đổi của lượt sau). */

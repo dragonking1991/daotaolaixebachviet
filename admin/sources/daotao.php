@@ -40,6 +40,11 @@ function dt_p($section, $action = 'view')
 {
 	$sec = 'daotao_'.$section;
 	$allow = array('daotao_man'); // toàn quyền đào tạo
+	/* Tài chính: tách quyền nhập tạm ứng / nhập thanh toán (quyền "Sửa" cũ = cả hai); cấu hình đơn giá cần quyền riêng. */
+	if($section === 'taichinh' && $action === 'cauhinh') return array('daotao_man', $sec.'_cauhinh');
+	if($section === 'taichinh' && in_array($action, array('tamung', 'thanhtoan'), true)) return array('daotao_man', $sec, $sec.'_edit', $sec.'_'.$action);
+	if($section === 'taichinh' && $action === 'view') return array('daotao_man', 'daotao_tracuu', 'daotao_import', 'daotao_upload', $sec, $sec.'_view', $sec.'_edit', $sec.'_tamung', $sec.'_thanhtoan', $sec.'_cauhinh');
+	if($section === 'taichinh' && $action === 'edit') return array('daotao_man', $sec, $sec.'_edit', $sec.'_tamung', $sec.'_thanhtoan');
 	if($section === 'cabinkq') $allow[] = 'product_man_cabin'; // quyền Học Cabin chỉ mở mục cabin
 	$allow[] = $sec.'_'.$action; // quyền chi tiết theo mục + thao tác
 	if($action !== 'import') $allow[] = $sec; // quyền gộp "xem & quản lý" cũ = xem/sửa/xóa/xuất
@@ -107,6 +112,7 @@ switch($act)
 		exit;
 	case 'importHistory': dt_guard(dt_import_any_perms()); dt_import_history_page(); $template = 'import/history'; break;
 	case 'importErrors': dt_guard(dt_import_any_perms()); dt_import_errors_download(); break;
+	case 'importReprint': dt_guard(dt_import_any_perms()); dt_import_reprint(); break;
 	case 'importUndo': dt_guard(dt_import_any_perms()); dt_admin_guard(); dt_import_undo(); break;
 	case 'dieukienDat': dt_guard(dt_p('lythuyet','view')); dt_dat_entry_list(); $template='daotao/dat_eligibility/items'; break;
 	case 'exportDieukienDat': dt_guard(dt_p('lythuyet','export')); dt_dat_entry_export(); break;
@@ -117,7 +123,11 @@ switch($act)
 	case 'saveSathachNotes': dt_guard(dt_p('sathach','edit')); dt_sathach_note_selected(); break;
 	case 'sathachPending': dt_guard(dt_p('sathach','import')); dt_sathach_period_options(); dt_sh_pending_page(); $template='daotao/sathach/pending'; break;
 	case 'saveSathachPending': dt_guard(dt_p('sathach','import')); dt_sh_pending_save(); break;
-	case 'saveTaichinh': dt_guard(dt_p('taichinh','edit')); dt_finance_save(); break;
+	case 'saveTaichinh': dt_guard(dt_p('taichinh', ($_POST['loai'] ?? '') === 'thanh_toan' ? 'thanhtoan' : 'tamung')); dt_finance_save(); break;
+	case 'editTaichinhEntry': dt_guard(dt_p('taichinh','tamung')); dt_finance_entry_change(false); break;
+	case 'deleteTaichinhEntry': dt_guard(dt_p('taichinh','tamung')); dt_finance_entry_change(true); break;
+	case 'previewTaichinh': dt_guard(dt_p('taichinh','thanhtoan')); dt_finance_list(); dt_finance_preview(); $template='daotao/taichinh/items'; break;
+	case 'saveTaichinhConfig': dt_guard(dt_p('taichinh','cauhinh')); dt_tc_config_save(); break;
 	case 'exportTaichinh': dt_guard(dt_p('taichinh','export')); dt_finance_export(); break;
 	/* ---------- Khóa học ---------- */
 	case "khoa":       dt_guard(dt_p('khoa','view'));   dt_khoa_list();   $template = "daotao/khoa/items"; break;

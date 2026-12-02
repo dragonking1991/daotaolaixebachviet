@@ -400,9 +400,10 @@ function dt_backup_download_action()
 
 function dt_import_history_page()
 {
-	global $ikHistoryRows, $ikScope, $ikUndoableId, $ikCanUndo, $ikModuleTitles;
+	global $ikHistoryRows, $ikScope, $ikUndoableId, $ikCanUndo, $ikModuleTitles, $ikKeyword;
 	$ikScope = 'daotao';
-	$ikHistoryRows = ik_history_list('daotao', 150);
+	$ikKeyword = trim((string)($_GET['q'] ?? ''));
+	$ikHistoryRows = ik_history_list('daotao', 150, $ikKeyword);
 	$ikCanUndo = dt_is_admin();
 	$latest = ik_latest_done_id('daotao');
 	$ikUndoableId = 0;
@@ -414,6 +415,15 @@ function dt_import_history_page()
 		$spec = ik_spec(dt_import_spec_key($row['module']));
 		$ikModuleTitles[$row['module']] = $spec ? $spec['title'].(strpos($row['module'], 'lythuyet:') === 0 ? ' · '.substr($row['module'], 9) : '') : $row['module'];
 	}
+}
+
+function dt_import_reprint()
+{
+	global $func;
+	$row = ik_history_get((int)($_GET['id'] ?? 0), 'daotao');
+	if(!$row || !ik_reprint_output($row))
+		$func->transfer('Không tìm thấy file lưu trữ của lượt import này (chỉ có với các lượt import từ khi bật lưu trữ).', 'index.php?com=daotao&act=importHistory', false);
+	exit;
 }
 
 function dt_import_errors_download()

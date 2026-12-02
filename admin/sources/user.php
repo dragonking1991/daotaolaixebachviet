@@ -415,6 +415,19 @@
 		if(!$item['id']) $func->transfer("Dữ liệu không có thực", "index.php?com=user&act=man_admin&p=".$curPage, false);
 	}
 
+	/* Tạo nhóm quyền riêng cho 1 tài khoản, sao chép quyền từ nhóm đang chọn */
+	function user_clone_permission_group($name, $fromId)
+	{
+		global $d;
+		$name = trim(preg_replace('/\s+/u', ' ', (string)$name));
+		if($name === '') return 0;
+		$d->insert('permission_group', array('ten' => htmlspecialchars($name), 'stt' => 0, 'hienthi' => 1, 'ngaytao' => time()));
+		$newId = (int)$d->getLastInsertId();
+		if($newId <= 0) return 0;
+		if((int)$fromId > 0) $d->rawQuery("insert into #_permission (ma_nhom_quyen,quyen) select ?,quyen from #_permission where ma_nhom_quyen = ?", array($newId, (int)$fromId));
+		return $newId;
+	}
+
 	/* Save admin */
 	function save_item_admin()
 	{
@@ -435,6 +448,7 @@
 
 		/* Post dữ liệu */
 		$data = (isset($_POST['data'])) ? $_POST['data'] : null;
+		$newGroupId = 0;
 		if($data)
 		{
 			foreach($data as $column => $value)
@@ -473,8 +487,18 @@
 			}
 			else unset($data['password']);
 			
+			if(!empty($_POST['new_group']) && trim((string)($_POST['new_group_name'] ?? '')) !== '')
+			{
+				if(user_permission_denied('user_add_permission_group')) $func->transfer("Bạn không có quyền tạo nhóm quyền mới", "index.php?com=user&act=man_admin&p=".$curPage, false);
+				$newGroupId = user_clone_permission_group($_POST['new_group_name'], (int)($data['id_nhomquyen'] ?? 0));
+				if($newGroupId > 0) $data['id_nhomquyen'] = $newGroupId;
+			}
 			$d->where('id', $id);
-			if($d->update('user',$data)) $func->transfer("Cập nhật dữ liệu thành công", "index.php?com=user&act=man_admin&p=".$curPage);
+			if($d->update('user',$data))
+			{
+				if($newGroupId > 0) $func->transfer("Đã lưu tài khoản và tạo nhóm quyền riêng. Hãy chọn các quyền cần cấp.", "index.php?com=user&act=edit_permission_group&id=".$newGroupId."&p=".$curPage);
+				$func->transfer("Cập nhật dữ liệu thành công", "index.php?com=user&act=man_admin&p=".$curPage);
+			}
 			else $func->transfer("Cập nhật dữ liệu bị lỗi", "index.php?com=user&act=man_admin&p=".$curPage, false);
 		}
 		else
@@ -485,8 +509,18 @@
 			
 			if(isset($data['password']) && ($data['password'] == '')) $func->transfer("Chưa nhập mật khẩu", "index.php?com=user&act=add_admin&p=".$curPage, false);
 			$data['password'] = md5($config['website']['secret'].$data['password'].$config['website']['salt']);
+			if(!empty($_POST['new_group']) && trim((string)($_POST['new_group_name'] ?? '')) !== '')
+			{
+				if(user_permission_denied('user_add_permission_group')) $func->transfer("Bạn không có quyền tạo nhóm quyền mới", "index.php?com=user&act=man_admin&p=".$curPage, false);
+				$newGroupId = user_clone_permission_group($_POST['new_group_name'], (int)($data['id_nhomquyen'] ?? 0));
+				if($newGroupId > 0) $data['id_nhomquyen'] = $newGroupId;
+			}
 			
-			if($d->insert('user',$data)) $func->transfer("Lưu dữ liệu thành công", "index.php?com=user&act=man_admin&p=".$curPage);
+			if($d->insert('user',$data))
+			{
+				if($newGroupId > 0) $func->transfer("Đã tạo tài khoản và nhóm quyền riêng. Hãy chọn các quyền cần cấp.", "index.php?com=user&act=edit_permission_group&id=".$newGroupId."&p=".$curPage);
+				$func->transfer("Lưu dữ liệu thành công", "index.php?com=user&act=man_admin&p=".$curPage);
+			}
 			else $func->transfer("Lưu dữ liệu bị lỗi", "index.php?com=user&act=man_admin", false);
 		}
 	}

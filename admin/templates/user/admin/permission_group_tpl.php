@@ -67,9 +67,10 @@
                 'ketqua'   => array('label' => 'Kết quả đào tạo', 'actions' => array('view','export')),
                 'htkh'     => array('label' => 'Số giấy HTKH', 'actions' => array('view','edit','delete','import','export')),
                 'sathach'  => array('label' => 'Kết quả sát hạch', 'actions' => array('view','edit','delete','import','export')),
-				'taichinh' => array('label' => 'Học phí, tạm ứng, thanh toán', 'actions' => array('view','edit','export')),
+				'taichinh' => array('label' => 'Học phí, tạm ứng, thanh toán', 'actions' => array('view','tamung','thanhtoan','cauhinh','export')),
             );
-            $dt_action_labels = array('view' => 'Tra cứu', 'edit' => 'Sửa', 'delete' => 'Xóa', 'import' => 'Import', 'export' => 'Xuất excel');
+            $dt_action_labels = array('view' => 'Tra cứu', 'edit' => 'Sửa', 'delete' => 'Xóa', 'import' => 'Import', 'export' => 'Xuất excel',
+                'tamung' => 'Nhập tạm ứng', 'thanhtoan' => 'Nhập thanh toán', 'cauhinh' => 'Cấu hình đơn giá');
         ?>
         <div class="card card-permission card-primary card-outline text-sm" id="card-daotao-perm">
             <div class="card-header">
@@ -124,7 +125,9 @@
                     <div class="col-md-9">
                         <?php foreach($secActions as $act):
                             $permKey = 'daotao_'.$secKey.'_'.$act;
-                            $checked = (isset($ds_quyen) && in_array($permKey, $ds_quyen)) || ($legacyManage && $act !== 'import');
+                            $checked = (isset($ds_quyen) && in_array($permKey, $ds_quyen)) || ($legacyManage && !in_array($act, array('import', 'cauhinh'), true));
+                            // Quyền "Sửa" tài chính cũ = nhập tạm ứng + nhập thanh toán.
+                            if($secKey === 'taichinh' && in_array($act, array('tamung', 'thanhtoan'), true) && isset($ds_quyen) && in_array('daotao_taichinh_edit', $ds_quyen)) $checked = true;
                         ?>
                         <div class="custom-control custom-checkbox d-inline-block align-middle mb-2 mr-4 text-md">
                             <input type="checkbox" class="custom-control-input dt-perm-cb dt-perm-<?=$act?>" name="dataQuyen[]" id="quyen-daotao-<?=$secKey?>-<?=$act?>" value="<?=$permKey?>" <?=$checked?'checked':''?>>

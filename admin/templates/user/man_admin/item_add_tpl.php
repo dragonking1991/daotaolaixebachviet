@@ -27,13 +27,35 @@
                 <h3 class="card-title"><?=($act=="edit")?"Cập nhật":"Thêm mới";?> tài khoản</h3>
             </div>
             <div class="card-body">
-            	<div class="row">
-					<div class="form-group col-md-4">
-						<?php if(isset($config['permission']) && $config['permission'] == true) { ?>
-							<label for="permission">Danh sách nhóm quyền:</label>
-							<?=$func->get_permission(@$item['id_nhomquyen'])?>
-						<?php } ?>
+            			<?php if(isset($config['permission']) && $config['permission'] == true):
+				$curGroup = (int)@$item['id_nhomquyen'];
+				$groupUsers = $curGroup ? (int)($d->rawQueryOne("select count(*) c from #_user where id_nhomquyen = ?", array($curGroup))['c'] ?? 0) : 0;
+				$canNewGroup = !user_permission_denied('user_add_permission_group');
+				$canEditGroup = !user_permission_denied('user_edit_permission_group');
+			?>
+				<div class="border rounded p-3 mb-3 bg-light">
+					<h6 class="mb-3"><i class="fas fa-user-shield mr-2" aria-hidden="true"></i>Phân quyền</h6>
+					<div class="row">
+						<div class="form-group col-md-6 mb-2">
+							<label for="id_nhomquyen">Nhóm quyền đang dùng:</label>
+							<?=$func->get_permission($curGroup)?>
+							<small class="form-text text-muted" id="perm-shared-note"><?php if($curGroup && $groupUsers > 1): ?><i class="fas fa-users mr-1" aria-hidden="true"></i>Nhóm này đang dùng chung cho <?=$groupUsers?> tài khoản — sửa quyền sẽ ảnh hưởng tất cả.<?php endif; ?></small>
+							<?php if($curGroup && $canEditGroup): ?><a class="btn btn-sm btn-outline-primary mt-2" id="perm-edit-link" href="index.php?com=user&act=edit_permission_group&id=<?=$curGroup?>&p=<?=$curPage?>"><i class="fas fa-pen mr-1" aria-hidden="true"></i>Chỉnh quyền chi tiết của nhóm này</a><?php endif; ?>
+						</div>
+						<?php if($canNewGroup): ?>
+						<div class="form-group col-md-6 mb-2">
+							<div class="custom-control custom-checkbox mb-2">
+								<input type="checkbox" class="custom-control-input" name="new_group" value="1" id="perm-new-group">
+								<label for="perm-new-group" class="custom-control-label font-weight-bold">Tạo nhóm quyền riêng cho tài khoản này</label>
+							</div>
+							<input type="text" class="form-control" name="new_group_name" id="perm-new-name" placeholder="Tên nhóm quyền mới" maxlength="120" disabled>
+							<small class="form-text text-muted">Sao chép quyền từ nhóm đang chọn, sau khi lưu sẽ mở trang chọn quyền chi tiết để chỉnh riêng cho tài khoản này.</small>
+						</div>
+						<?php endif; ?>
 					</div>
+				</div>
+			<?php endif; ?>
+            	<div class="row">
 					<div class="form-group col-md-4">
 						<label for="username">Tài khoản: <span class="text-danger">*</span></label>
 						<input type="text" class="form-control" name="data[username]" id="username" placeholder="Tài khoản" value="<?=@$item['username']?>" <?=($act=="edit")?'readonly':'';?> required>
@@ -100,6 +122,12 @@
 <!-- User js -->
 <script type="text/javascript">
 	$(document).ready(function(){
+	    var $chk=$('#perm-new-group'),$name=$('#perm-new-name'),$user=$('#username'),$ten=$('#ten'),touched=false;
+	    function suggest(){return 'Quyền - '+($.trim($ten.val())||$.trim($user.val()));}
+	    $name.on('input',function(){touched=true;});
+	    $user.add($ten).on('input',function(){if($chk.is(':checked')&&!touched)$name.val(suggest());});
+	    $chk.on('change',function(){var on=this.checked;$name.prop('disabled',!on).prop('required',on);if(on){if(!touched||!$name.val())$name.val(suggest());$name.focus();}else $name.val('');});
+	    $('#id_nhomquyen').on('change',function(){$('#perm-edit-link,#perm-shared-note').hide();});
 	    $('#ngaysinh').datetimepicker({
 	        timepicker: false,
 	        format: 'd/m/Y',

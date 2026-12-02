@@ -615,6 +615,24 @@ function dt_ensure_gv_columns()
 	}
 }
 
+/* Tên khóa gắn với lượt import: khóa chọn trên form hoặc kỳ thi; để trống thì đọc từ cột Khóa trong file. */
+function dt_import_khoa_label($module)
+{
+	global $d;
+	$idKhoa = (int)($_REQUEST['id_khoa'] ?? 0);
+	if($idKhoa > 0)
+	{
+		$k = $d->rawQueryOne('select ma_khoa, ten_khoa from #_dt_khoa where id = ? limit 0,1', array($idKhoa));
+		if($k) return trim($k['ma_khoa'].' '.$k['ten_khoa']);
+	}
+	if(strpos((string)$module, 'ky_thi') === 0 && (int)($_REQUEST['id'] ?? 0) > 0)
+	{
+		$ky = $d->rawQueryOne('select ten from #_dt_ky_thi where id = ? limit 0,1', array((int)$_REQUEST['id']));
+		if($ky) return 'Kỳ thi: '.$ky['ten'];
+	}
+	return '';
+}
+
 /* Ghi một dòng nhật ký import. */
 function dt_log_import($module, $filename, $soDong, $soLoi)
 {
@@ -635,6 +653,7 @@ function dt_log_import($module, $filename, $soDong, $soLoi)
 		if($link !== '' && $idKhoa > 0) $link .= '&id_khoa='.$idKhoa;
 		ik_history_add('daotao', (string)$module, array('filename' => (string)$filename, 'so_them' => (int)$soDong, 'so_loi' => (int)$soLoi,
 			'backup' => (string)($GLOBALS['dt_import_backup'] ?? ''), 'link' => $link));
+		ik_history_archive($GLOBALS['ik_history_id'] ?? 0, dt_import_khoa_label($module));
 		ik_clear_staged();
 	}
 }

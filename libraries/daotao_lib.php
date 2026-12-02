@@ -127,7 +127,7 @@ if(!function_exists('dt_mb_lower'))
 		$hang = dt_norm_hang($hang);
 		$ng = dt_nguong_hinh();
 		if(!isset($ng[$hang])) return 0;
-		return ((float)$km >= $ng[$hang]['km'] && (float)$gio > $ng[$hang]['gio']) ? 1 : 0;
+		return ((float)$km >= $ng[$hang]['km'] && (float)$gio >= $ng[$hang]['gio']) ? 1 : 0;
 	}
 	function dt_dat_danhgia($hang, $agg)
 	{
@@ -367,7 +367,7 @@ if(!function_exists('dt_mb_lower'))
 		$h = dt_norm_hang($hang);
 		if(!isset($ng[$h])) return array();
 		$miss = array();
-		if((float)$gio <= $ng[$h]['gio']) $miss[] = 'Cần > '.$ng[$h]['gio'].' giờ';
+		if((float)$gio < $ng[$h]['gio']) $miss[] = 'Cần ≥ '.$ng[$h]['gio'].' giờ';
 		if((float)$km < $ng[$h]['km']) $miss[] = 'Cần ≥ '.$ng[$h]['km'].' km';
 		return $miss;
 	}
@@ -378,9 +378,16 @@ if(!function_exists('dt_mb_lower'))
 		$ng = dt_nguong_hinh();
 		$h = dt_norm_hang($hang);
 		if(!isset($ng[$h])) return array();
+		if((float)$gio == 0 && (float)$km == 0) return array();
+		$r = $ng[$h];
 		$w = array();
-		if(isset($ng[$h]['gio_max']) && (float)$gio > $ng[$h]['gio_max']) $w[] = 'Giờ vượt trần '.$ng[$h]['gio_max'].'h';
-		if(isset($ng[$h]['km_max']) && (float)$km > $ng[$h]['km_max']) $w[] = 'Km vượt trần '.$ng[$h]['km_max'].'km';
+		foreach(array(array('Giờ', (float)$gio, $r['gio'], $r['gio_max'], 'h'), array('Km', (float)$km, $r['km'], $r['km_max'], 'km')) as $c)
+		{
+			list($label, $v, $min, $max, $unit) = $c;
+			if($v != floor($v)) $w[] = $label.' phải là số nguyên (không nhập số lẻ)';
+			elseif($v > $max) $w[] = $label.' ('.(int)$v.') vượt trần '.$max.$unit;
+			elseif($v < $min) $w[] = $label.' ('.(int)$v.') thấp hơn mức tối thiểu '.$min.$unit;
+		}
 		return $w;
 	}
 

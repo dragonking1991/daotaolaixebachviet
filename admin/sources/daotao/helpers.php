@@ -210,18 +210,25 @@ function dt_hinh_dat($hang, $gio, $km, $override = null)
 	$hang = dt_norm_hang($hang);
 	$ng = dt_nguong_hinh();
 	if(!isset($ng[$hang])) return 0;
-	return ((float)$km >= $ng[$hang]['km'] && (float)$gio > $ng[$hang]['gio']) ? 1 : 0;
+	return ((float)$km >= $ng[$hang]['km'] && (float)$gio >= $ng[$hang]['gio']) ? 1 : 0;
 }
 
-/* Lý do vượt trần theo hạng, dùng để chặn lưu thực hành hình. */
+/* Ràng buộc nhập giờ/km theo hạng: số nguyên, nằm trong [min, max]. Cả hai bằng 0 = chưa nhập. */
 function dt_hinh_cap_warn($hang, $gio, $km)
 {
 	$h = dt_norm_hang($hang);
 	$ng = dt_nguong_hinh();
 	if(!isset($ng[$h])) return array();
+	if((float)$gio == 0 && (float)$km == 0) return array();
+	$r = $ng[$h];
 	$w = array();
-	if(isset($ng[$h]['gio_max']) && (float)$gio > $ng[$h]['gio_max']) $w[] = 'Giờ ('.rtrim(rtrim(number_format((float)$gio,2,'.',''),'0'),'.').') vượt trần '.$ng[$h]['gio_max'].'h';
-	if(isset($ng[$h]['km_max']) && (float)$km > $ng[$h]['km_max']) $w[] = 'Km ('.rtrim(rtrim(number_format((float)$km,2,'.',''),'0'),'.').') vượt trần '.$ng[$h]['km_max'].'km';
+	foreach(array(array('Giờ', (float)$gio, $r['gio'], $r['gio_max'], 'h'), array('Km', (float)$km, $r['km'], $r['km_max'], 'km')) as $c)
+	{
+		list($label, $v, $min, $max, $unit) = $c;
+		if($v != floor($v)) $w[] = $label.' phải là số nguyên (không nhập số lẻ)';
+		elseif($v > $max) $w[] = $label.' ('.(int)$v.') vượt trần '.$max.$unit;
+		elseif($v < $min) $w[] = $label.' ('.(int)$v.') thấp hơn mức tối thiểu '.$min.$unit;
+	}
 	return $w;
 }
 

@@ -133,7 +133,7 @@ foreach($lo_dk as $r) $loHangMiss[$r['hang']] = ($loHangMiss[$r['hang']] ?? 0) +
 							<small class="d-block text-truncate text-muted"><?=$loEsc($r['gv_hoten'])?><?=(int)$r['id_gv'] < 0 ? ' · ngoài HT' : ''?></small>
 							<?php if($xn): ?><small class="d-block text-truncate text-info"><i class="fas <?=$xn['icon']?> mr-1"></i><?=$loEsc($xn['short'])?></small><?php endif; ?>
 							<?php if($r['ghi_chu'] !== '' || $r['uu_tien_ngay'] || $r['uu_tien_gio_bd'] !== null): ?>
-							<small class="d-block text-truncate lo-gv-note" title="<?=$loEsc($r['ghi_chu'])?>"><i class="far fa-comment-dots mr-1"></i><?=$loEsc($r['ghi_chu'] !== '' ? $r['ghi_chu'] : 'Có yêu cầu xếp lịch')?></small>
+							<small class="d-block lo-gv-note" title="<?=$loEsc($r['ghi_chu'])?>"><i class="far fa-comment-dots mr-1"></i><b>Ghi chú:</b> <?=$loEsc($r['ghi_chu'] !== '' ? $r['ghi_chu'] : 'Có yêu cầu xếp lịch')?></small>
 							<?php endif; ?>
 						</span>
 						<span class="badge <?=$miss ? 'badge-danger' : 'badge-success'?> lo-gv-badge" data-lo-badge><?=$miss ? '−'.$miss.'h' : '✓'?></span>

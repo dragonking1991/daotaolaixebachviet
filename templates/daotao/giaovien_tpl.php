@@ -260,7 +260,7 @@
 						<thead><tr><th>Hạng</th><th>Giờ thực hành</th><th>Quãng đường (km)</th></tr></thead>
 						<tbody>
 							<?php foreach(array('B11' => 'B (TĐ)', 'B1' => 'B (SS)', 'C1' => 'C1', 'C' => 'C', 'CE' => 'CE') as $hinhKey => $hinhLabel): $rule = dt_nguong_hinh()[$hinhKey]; ?>
-							<tr><th><?=$hinhLabel?></th><td>&gt;<?=$rule['gio']?> đến <?=$rule['gio_max']?></td><td><?=$rule['km']?>–<?=$rule['km_max']?></td></tr>
+							<tr><th><?=$hinhLabel?></th><td><?=$rule['gio']?> – <?=$rule['gio_max']?></td><td><?=$rule['km']?> – <?=$rule['km_max']?></td></tr>
 							<?php endforeach; ?>
 						</tbody>
 					</table>
@@ -320,9 +320,9 @@
 								<input type="hidden" name="khoa" value="<?=(int)$dtFilterKhoa?>">
 								<input type="hidden" name="kw" value="<?=htmlspecialchars($dtFilterKw)?>">
 								<input type="hidden" name="hinh_thieu" value="<?=$dtFilterHinhThieu?>">
-								<?php if($hinhLimit): ?><div class="dt-gv-hinh-rule">Hạng <?=htmlspecialchars($hv['hang'])?>: cần &gt;<?=$hinhLimit['gio']?> đến <?=$hinhLimit['gio_max']?> giờ · <?=$hinhLimit['km']?>–<?=$hinhLimit['km_max']?> km</div><?php endif; ?>
-								<label class="dt-gv-field"><span>Giờ thực hành (giờ)</span><input type="number" name="gio" min="0" <?=isset($hinhLimit['gio_max']) ? 'max="'.$hinhLimit['gio_max'].'"' : ''?> step="0.1" value="<?=htmlspecialchars((string)$s['hinh']['gio'])?>" required></label>
-								<label class="dt-gv-field"><span>Quãng đường (km)</span><input type="number" name="km" min="0" <?=isset($hinhLimit['km_max']) ? 'max="'.$hinhLimit['km_max'].'"' : ''?> step="0.1" value="<?=htmlspecialchars((string)$s['hinh']['km'])?>" required></label>
+								<?php if($hinhLimit): ?><div class="dt-gv-hinh-rule">Hạng <?=htmlspecialchars($hv['hang'])?>: số nguyên <?=$hinhLimit['gio']?> – <?=$hinhLimit['gio_max']?> giờ · <?=$hinhLimit['km']?> – <?=$hinhLimit['km_max']?> km</div><?php endif; ?>
+								<label class="dt-gv-field"><span>Giờ thực hành (giờ)</span><input type="number" name="gio" <?=isset($hinhLimit['gio']) ? 'min="'.$hinhLimit['gio'].'" max="'.$hinhLimit['gio_max'].'"' : 'min="0"'?> step="1" inputmode="numeric" value="<?=htmlspecialchars((string)$s['hinh']['gio'])?>" required></label>
+								<label class="dt-gv-field"><span>Quãng đường (km)</span><input type="number" name="km" <?=isset($hinhLimit['km']) ? 'min="'.$hinhLimit['km'].'" max="'.$hinhLimit['km_max'].'"' : 'min="0"'?> step="1" inputmode="numeric" value="<?=htmlspecialchars((string)$s['hinh']['km'])?>" required></label>
 								<div class="dt-gv-hinh-entry-note">Nhập đúng số liệu thực tế. Hồ sơ chỉ được đánh giá đạt khi đủ yêu cầu theo hạng.</div>
 								<button type="submit"><i class="fas fa-save" aria-hidden="true"></i> Lưu</button>
 							</form>

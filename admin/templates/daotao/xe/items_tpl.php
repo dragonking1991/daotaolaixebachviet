@@ -74,6 +74,7 @@
 						<td class="dt-sub"><i class="fas fa-chalkboard-teacher"></i><?=htmlspecialchars($it['gv_hoten'] ?: '—')?></td>
 						<td class="dt-sub">
 							<?php if(!empty($it['so_gpxtl'])): ?>Số GP: <strong><?=htmlspecialchars($it['so_gpxtl'])?></strong><br><?php endif; ?>
+							<?php if(!empty($it['ngay_cap_gpxtl'])): ?>Ngày cấp: <strong><?=htmlspecialchars($it['ngay_cap_gpxtl'])?></strong><br><?php endif; ?>
 							<?php if(!empty($it['ngay_hethan'])): ?>HH: <strong><?=htmlspecialchars($it['ngay_hethan'])?></strong><br>
 								<?php if($exp && $exp['status']==='het_han'): ?><span class="badge badge-danger">Hết hạn <?=abs($exp['days'])?> ngày</span>
 								<?php elseif($exp && $exp['status']==='sap_het'): ?><span class="badge badge-warning">Còn <?=$exp['days']?> ngày</span>
