@@ -404,7 +404,8 @@
 	/* Edit admin */
 	function get_item_admin()
 	{
-		global $d, $func, $curPage, $item;
+		global $d, $func, $curPage, $item, $ds_quyen;
+		$ds_quyen = array();
 
 		$id = (isset($_GET['id'])) ? htmlspecialchars($_GET['id']) : 0;
 
@@ -413,19 +414,29 @@
 		$item = $d->rawQueryOne("select * from #_user where id = ? limit 0,1",array($id));
 
 		if(!$item['id']) $func->transfer("Dữ liệu không có thực", "index.php?com=user&act=man_admin&p=".$curPage, false);
+
+		if(!empty($item['id_nhomquyen'])) foreach((array)$d->rawQuery("select quyen from #_permission where ma_nhom_quyen = ?", array($item['id_nhomquyen'])) as $quyen) $ds_quyen[] = $quyen['quyen'];
 	}
 
-	/* Tạo nhóm quyền riêng cho 1 tài khoản, sao chép quyền từ nhóm đang chọn */
-	function user_clone_permission_group($name, $fromId)
+	/* Lưu bộ quyền riêng của 1 tài khoản (nhóm quyền ẩn, mỗi tài khoản một nhóm) */
+	function user_save_own_permissions($userId, $username, $perms)
 	{
 		global $d;
-		$name = trim(preg_replace('/\s+/u', ' ', (string)$name));
-		if($name === '') return 0;
-		$d->insert('permission_group', array('ten' => htmlspecialchars($name), 'stt' => 0, 'hienthi' => 1, 'ngaytao' => time()));
-		$newId = (int)$d->getLastInsertId();
-		if($newId <= 0) return 0;
-		if((int)$fromId > 0) $d->rawQuery("insert into #_permission (ma_nhom_quyen,quyen) select ?,quyen from #_permission where ma_nhom_quyen = ?", array($newId, (int)$fromId));
-		return $newId;
+		$perms = array_values(array_unique(array_filter(array_map('strval', (array)$perms), function($q){ return preg_match('/^[a-z0-9_]+$/i', $q); })));
+		$user = $d->rawQueryOne("select id_nhomquyen from #_user where id = ? limit 0,1", array($userId));
+		$group = (int)($user['id_nhomquyen'] ?? 0);
+		$shared = $group > 0 ? (int)($d->rawQueryOne("select count(*) c from #_user where id_nhomquyen = ? and id <> ?", array($group, $userId))['c'] ?? 0) : 0;
+		if($group <= 0 || $shared > 0)
+		{
+			$d->insert('permission_group', array('ten' => htmlspecialchars('Quyền - '.$username), 'stt' => 0, 'hienthi' => 1, 'ngaytao' => time()));
+			$group = (int)$d->getLastInsertId();
+			if($group <= 0) return false;
+			$d->rawQuery("update #_user set id_nhomquyen = ? where id = ?", array($group, $userId));
+		}
+		else $d->rawQuery("update #_permission_group set ngaysua = ? where id = ?", array(time(), $group));
+		$d->rawQuery("delete from #_permission where ma_nhom_quyen = ?", array($group));
+		foreach($perms as $perm) $d->insert('permission', array('ma_nhom_quyen' => $group, 'quyen' => $perm));
+		return true;
 	}
 
 	/* Save admin */
@@ -448,7 +459,7 @@
 
 		/* Post dữ liệu */
 		$data = (isset($_POST['data'])) ? $_POST['data'] : null;
-		$newGroupId = 0;
+		$savePerms = isset($_POST['perm_form']) && !user_permission_denied('user_edit_permission_group');
 		if($data)
 		{
 			foreach($data as $column => $value)
@@ -487,16 +498,10 @@
 			}
 			else unset($data['password']);
 			
-			if(!empty($_POST['new_group']) && trim((string)($_POST['new_group_name'] ?? '')) !== '')
-			{
-				if(user_permission_denied('user_add_permission_group')) $func->transfer("Bạn không có quyền tạo nhóm quyền mới", "index.php?com=user&act=man_admin&p=".$curPage, false);
-				$newGroupId = user_clone_permission_group($_POST['new_group_name'], (int)($data['id_nhomquyen'] ?? 0));
-				if($newGroupId > 0) $data['id_nhomquyen'] = $newGroupId;
-			}
 			$d->where('id', $id);
 			if($d->update('user',$data))
 			{
-				if($newGroupId > 0) $func->transfer("Đã lưu tài khoản và tạo nhóm quyền riêng. Hãy chọn các quyền cần cấp.", "index.php?com=user&act=edit_permission_group&id=".$newGroupId."&p=".$curPage);
+				if($savePerms) user_save_own_permissions($id, $data['username'], $_POST['dataQuyen'] ?? array());
 				$func->transfer("Cập nhật dữ liệu thành công", "index.php?com=user&act=man_admin&p=".$curPage);
 			}
 			else $func->transfer("Cập nhật dữ liệu bị lỗi", "index.php?com=user&act=man_admin&p=".$curPage, false);
@@ -509,19 +514,27 @@
 			
 			if(isset($data['password']) && ($data['password'] == '')) $func->transfer("Chưa nhập mật khẩu", "index.php?com=user&act=add_admin&p=".$curPage, false);
 			$data['password'] = md5($config['website']['secret'].$data['password'].$config['website']['salt']);
-			if(!empty($_POST['new_group']) && trim((string)($_POST['new_group_name'] ?? '')) !== '')
-			{
-				if(user_permission_denied('user_add_permission_group')) $func->transfer("Bạn không có quyền tạo nhóm quyền mới", "index.php?com=user&act=man_admin&p=".$curPage, false);
-				$newGroupId = user_clone_permission_group($_POST['new_group_name'], (int)($data['id_nhomquyen'] ?? 0));
-				if($newGroupId > 0) $data['id_nhomquyen'] = $newGroupId;
-			}
 			
 			if($d->insert('user',$data))
 			{
-				if($newGroupId > 0) $func->transfer("Đã tạo tài khoản và nhóm quyền riêng. Hãy chọn các quyền cần cấp.", "index.php?com=user&act=edit_permission_group&id=".$newGroupId."&p=".$curPage);
+				if($savePerms) user_save_own_permissions((int)$d->getLastInsertId(), $username, $_POST['dataQuyen'] ?? array());
 				$func->transfer("Lưu dữ liệu thành công", "index.php?com=user&act=man_admin&p=".$curPage);
 			}
 			else $func->transfer("Lưu dữ liệu bị lỗi", "index.php?com=user&act=man_admin", false);
+		}
+	}
+
+	/* Xóa tài khoản và nhóm quyền riêng của nó (nếu không ai khác dùng) */
+	function user_delete_with_own_group($id)
+	{
+		global $d;
+		$user = $d->rawQueryOne("select id_nhomquyen from #_user where id = ? limit 0,1", array($id));
+		$d->rawQuery("delete from #_user where id = ?", array($id));
+		$group = (int)($user['id_nhomquyen'] ?? 0);
+		if($group > 0 && (int)($d->rawQueryOne("select count(*) c from #_user where id_nhomquyen = ?", array($group))['c'] ?? 0) === 0)
+		{
+			$d->rawQuery("delete from #_permission where ma_nhom_quyen = ?", array($group));
+			$d->rawQuery("delete from #_permission_group where id = ?", array($group));
 		}
 	}
 
@@ -534,7 +547,7 @@
 
 		if($id)
 		{
-			$d->rawQuery("delete from #_user where id = ?",array($id));
+			user_delete_with_own_group($id);
 			$func->transfer("Xóa dữ liệu thành công", "index.php?com=user&act=man_admin&p=".$curPage);
 		}
 		elseif(isset($_GET['listid']))
@@ -544,7 +557,7 @@
 			for($i=0;$i<count($listid);$i++)
 			{
 				$id = htmlspecialchars($listid[$i]);
-				$d->rawQuery("delete from #_user where id = ?",array($id));
+				user_delete_with_own_group($id);
 			}
 
 			$func->transfer("Xóa dữ liệu thành công","index.php?com=user&act=man_admin&p=".$curPage);

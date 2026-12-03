@@ -970,13 +970,6 @@
                             </p>
                         </a>
                         <ul class="nav nav-treeview">
-                            <?php if(isset($config['permission']) && $config['permission'] == true) {
-                                $none = "";
-                                $active = "";
-                                if(isset($kiemtra) && $kiemtra == true) if($func->check_access('user', 'permission_group', '', null, 'phrase-1')) $none = "d-none";
-                                if($act=='permission_group' || $act=='add_permission_group' || $act=='edit_permission_group') $active = "active"; ?>
-                                <li class="nav-item <?=$none?>"><a class="nav-link <?=$active?>" href="index.php?com=user&act=permission_group" title="Nhóm quyền"><i class="nav-icon text-sm far fa-caret-square-right"></i><p>Nhóm quyền</p></a></li>
-                            <?php } ?>
                             <?php
                                 $active = "";
                                 if($act=='admin_edit') $active = "active";
