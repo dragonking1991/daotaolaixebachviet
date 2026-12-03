@@ -32,6 +32,7 @@
 						<a class="dropdown-item" href="#" onclick="var s=document.querySelectorAll('.dt-kythi-pick:checked');if(!s.length){alert('Vui lòng tick chọn học viên trong danh sách.');return false;}var q=[];s.forEach(function(c){q.push('ids[]='+encodeURIComponent(c.value));});location.href='index.php?com=daotao&act=exportKythiKetqua&id=<?=$kyId?>&kq=all&'+q.join('&');return false;"><i class="fas fa-check-square mr-1"></i>Mục đã chọn</a>
 					</div>
 				</div>
+				<a class="btn btn-sm bg-gradient-primary" href="index.php?com=daotao&act=exportKythiMau3&id=<?=$kyId?>" title="Mỗi học viên đã có dữ liệu Hình và đạt DAT một file Word (báo cáo thực hành trong hình + bản cam kết) để ký"><i class="fas fa-file-word mr-1"></i>Xuất Mẫu</a>
 				<?php endif; ?>
 				<?php if(dt_can('kythi','import')): ?>
 				<div class="btn-group">

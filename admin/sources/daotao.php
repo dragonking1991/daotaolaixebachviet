@@ -23,6 +23,7 @@ require_once SOURCES.'daotao/export.php';
 require_once SOURCES.'daotao/crud.php';
 require_once SOURCES.'daotao/taichinh.php';
 require_once SOURCES.'daotao/kythi.php';
+require_once SOURCES.'daotao/kythi_mau3.php';
 require_once SOURCES.'daotao/ketquadaotao.php';
 require_once SOURCES.'daotao/htkh.php';
 require_once SOURCES.'daotao/sathach.php';
@@ -128,6 +129,8 @@ switch($act)
 	case 'deleteTaichinhEntry': dt_guard(dt_p('taichinh','tamung')); dt_finance_entry_change(true); break;
 	case 'previewTaichinh': dt_guard(dt_p('taichinh','thanhtoan')); dt_finance_list(); dt_finance_preview(); $template='daotao/taichinh/items'; break;
 	case 'saveTaichinhConfig': dt_guard(dt_p('taichinh','cauhinh')); dt_tc_config_save(); break;
+	case 'deleteTaichinhEntries': dt_guard(dt_p('taichinh','edit')); dt_finance_entries_delete(); break;
+	case 'exportTaichinhMau': dt_guard(dt_p('taichinh','export')); dt_finance_export_mau(); break;
 	case 'exportTaichinh': dt_guard(dt_p('taichinh','export')); dt_finance_export(); break;
 	/* ---------- Khóa học ---------- */
 	case "khoa":       dt_guard(dt_p('khoa','view'));   dt_khoa_list();   $template = "daotao/khoa/items"; break;
@@ -221,6 +224,7 @@ switch($act)
 	case "kythiRemoveSelected": dt_guard(dt_p('kythi','delete')); dt_kythi_remove_selected(); break;    case "kythiSyncKhoa":    dt_guard(dt_p('kythi','edit'));   dt_kythi_sync_khoa(); break;
     case "kythiClearResults": dt_guard(dt_p('kythi','delete')); dt_kythi_clear_results(); break;
     case "kythiClearHtkh":   dt_guard(dt_p('htkh','delete'));  dt_kythi_clear_htkh(); break;	case "exportKythi":      dt_guard(dt_p('kythi','export')); dt_kythi_export(); break;
+	case "exportKythiMau3": dt_guard(dt_p('kythi','export')); dt_kythi_export_mau3(); break;
 	case "exportKythiKetqua": dt_guard(dt_p('kythi','export')); dt_kythi_export_results(); break;
 	case "kythiUpload":      dt_guard(dt_p('kythi','import'));   dt_kythi_upload_form(); $template = "daotao/kythi/upload"; break;
 	case "kythiImportExcel": dt_guard(dt_p('kythi','import'));   dt_kythi_import_excel(); break;

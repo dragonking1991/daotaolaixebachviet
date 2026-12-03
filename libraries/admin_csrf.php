@@ -10,12 +10,12 @@ function admin_csrf_modules()
 {
 	return array(
 		'daotao' => array(
-			'', 'dashboard', 'dieukienDat', 'exportDieukienDat', 'taichinh', 'exportTaichinh', 'sathachPending',
+			'', 'dashboard', 'dieukienDat', 'exportDieukienDat', 'taichinh', 'exportTaichinh', 'exportTaichinhMau', 'sathachPending',
 			'khoa', 'exportKhoa', 'khoaAdd', 'khoaEdit', 'uploadKhoa', 'crudEdit',
 			'hocvien', 'exportHocvien', 'uploadHocvien', 'xe', 'xeSuachua', 'exportXe', 'uploadXe',
 			'giaovien', 'gvLuong', 'exportGiaovien', 'uploadGiaovien', 'lythuyet', 'exportLythuyet', 'uploadLythuyet',
 			'cabinkq', 'exportCabin', 'uploadCabin', 'hinh', 'exportHinh', 'dat', 'exportDat', 'uploadDat',
-			'tonghop', 'exportTonghop', 'kythi', 'kythiDetail', 'exportKythi', 'exportKythiKetqua', 'kythiUpload', 'kythiRoster', 'kythiTracuu',
+			'tonghop', 'exportTonghop', 'kythi', 'kythiDetail', 'exportKythi', 'exportKythiKetqua', 'exportKythiMau3', 'kythiUpload', 'kythiRoster', 'kythiTracuu',
 			'ketquadaotao', 'exportKetqua', 'htkh', 'uploadHtkh', 'exportHtkh', 'htkhPrint', 'htkhPrintKy', 'htkhExcelKy', 'htkhWordKy', 'importTemplate', 'importHistory', 'importErrors',
 			'sathach', 'sathachTracuu', 'uploadSathach', 'exportSathach', 'lichon', 'lichonDetail', 'exportLichon', 'exportLichonDk', 'audit', 'backup', 'backupDownload', 'congGvConfig',
 		),

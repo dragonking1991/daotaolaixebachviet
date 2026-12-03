@@ -13,7 +13,7 @@ function dt_tc_defaults()
 	$defaults = array(
 		'luong_A' => 2500, 'luong_B' => 2300, 'luong_C1' => 3000, 'luong_E' => 3300,
 		'km_b1_san' => 770, 'km_b1_td' => 40, 'km_b11_td' => 710, 'km_c1_san' => 795, 'km_c1_td' => 30, 'km_c_san' => 210,
-		'hao_xang' => 11, 'hao_dau' => 14, 'hinh_lit_gio' => 2, 'hinh_gio' => 10,
+		'hao_xang' => 11, 'hao_xang_7' => 13, 'xe_mac_dinh' => 7, 'hao_dau' => 14, 'hinh_lit_gio' => 2, 'hinh_gio' => 10, 'hinh_don_gia' => 55000,
 		'nhac_b' => 30, 'nhac_c' => 5, 'nhac_gan_day' => 180,
 	);
 	foreach(array_keys(dt_tc_hang_list()) as $hang)
@@ -21,11 +21,22 @@ function dt_tc_defaults()
 	return $defaults;
 }
 
+/* Tiêu đề / người ký trên bảng Excel xuất theo mẫu (chuỗi, sửa được trong Cấu hình). */
+function dt_tc_text_defaults()
+{
+	return array(
+		'don_vi' => 'TRUNG TÂM GDNN BÁCH VIỆT', 'cong_ty' => 'CÔNG TY CPĐT TRÂM ANH GROUP',
+		'ky_giam_doc' => 'Nguyễn Quang Huy', 'ky_bp2' => 'Nguyễn Thị Thu Hà', 'ky_nguoi_lap' => 'Trần Thị Thanh Nhã',
+	);
+}
+
 function dt_tc_config()
 {
-	$config = dt_tc_defaults();
+	$config = dt_tc_defaults() + dt_tc_text_defaults();
+	$text = dt_tc_text_defaults();
 	$saved = function_exists('dt_setting_get') ? json_decode((string)dt_setting_get('taichinh_tinh', ''), true) : null;
-	if(is_array($saved)) foreach($saved as $key => $value) if(array_key_exists($key, $config)) $config[$key] = (float)$value;
+	if(is_array($saved)) foreach($saved as $key => $value)
+		if(array_key_exists($key, $config)) $config[$key] = isset($text[$key]) ? trim((string)$value) : (float)$value;
 	return $config;
 }
 
@@ -42,6 +53,11 @@ function dt_tc_config_save()
 		if($value === '' || !is_numeric($value) || (float)$value < 0 || (float)$value > 9999999999)
 			$func->transfer('Giá trị cấu hình không hợp lệ: '.$key, $back, false);
 		$config[$key] = (float)$value;
+	}
+	foreach(dt_tc_text_defaults() as $key => $default)
+	{
+		$value = trim(preg_replace('/\s+/u', ' ', (string)($_POST['cfg'][$key] ?? '')));
+		$config[$key] = $value !== '' ? mb_substr($value, 0, 120) : $default;
 	}
 	dt_setting_set('taichinh_tinh', json_encode($config));
 	dt_audit('config', 'taichinh', 1, 'Cập nhật cấu hình tạm ứng/thanh toán GV');
@@ -75,10 +91,32 @@ function dt_tc_avg_price($advancePrice, $paymentPrice)
 	return $advancePrice > 0 ? ($advancePrice + $paymentPrice) / 2 : $paymentPrice;
 }
 
+/* Loại xe 7 chỗ (hao_xang_7) hoặc 4 chỗ (hao_xang); mặc định theo cấu hình. */
+function dt_tc_car_seats($value, $config)
+{
+	$value = (int)$value;
+	if($value !== 4 && $value !== 7) $value = (int)$config['xe_mac_dinh'] === 4 ? 4 : 7;
+	return $value;
+}
+
+function dt_tc_gasoline_rate($config, $seats)
+{
+	return (float)($seats === 4 ? $config['hao_xang'] : $config['hao_xang_7']);
+}
+
+/* Lương học hình tự tính cho nhóm CK (B, B tự động, C1): số giờ × đơn giá/giờ. */
+function dt_tc_hinh_salary($student, $config)
+{
+	$hang = dt_norm_hang($student['hang'] ?? '');
+	if(dt_tc_group($student) !== 'CK' || in_array($hang, array('C', 'CE'), true)) return 0;
+	return (int)round($config['hinh_gio'] * $config['hinh_don_gia']);
+}
+
 /**
  * Tính phiếu thanh toán tốt nghiệp cho 1 học viên.
- * $input: gia_xang, gia_dau (lúc thanh toán), gia_xang_tu, gia_dau_tu (lúc tạm ứng), luong_hinh, khau_hao, san_tho, chi_phi_khac, chieu_sinh, luong_bt (tùy chọn)
- * Trả về mảng: lines (chi tiết), tong_luong, tong_nhien_lieu, tam_ung, nhien_lieu_con_lai, thuc_chi.
+ * Lương học đường = đơn giá × định mức km của hạng (không phụ thuộc số giờ DAT); lương học hình CK = giờ × đơn giá.
+ * $input: gia_xang, gia_dau (lúc thanh toán), gia_xang_tu, gia_dau_tu (lúc tạm ứng), xe (4|7), luong_hinh (ghi đè), khau_hao, san_tho, chi_phi_khac, chieu_sinh, luong_bt (tùy chọn)
+ * Trả về mảng: lines (chi tiết, có khóa 'loai'), tong_luong, tong_nhien_lieu, tam_ung, nhien_lieu_con_lai, thuc_chi.
  */
 function dt_tc_calc($student, $aggregate, $config, $input, $advance)
 {
@@ -87,10 +125,10 @@ function dt_tc_calc($student, $aggregate, $config, $input, $advance)
 	$group = dt_tc_group($student);
 	$xang = dt_tc_avg_price($input['gia_xang_tu'] ?? 0, $input['gia_xang'] ?? 0);
 	$dau = dt_tc_avg_price($input['gia_dau_tu'] ?? 0, $input['gia_dau'] ?? 0);
-	$hoursManual = (float)($aggregate['d'] ?? 0); $hoursAuto = (float)($aggregate['c'] ?? 0); $hoursTotal = (float)($aggregate['a'] ?? 0);
+	$seats = dt_tc_car_seats($input['xe'] ?? 0, $config);
 	$lines = array();
-	$add = function($label, $salary, $price = 0, $fuel = 0, $note = '') use (&$lines) {
-		$lines[] = array('noi_dung' => $label, 'luong' => (int)round($salary), 'gia' => (int)round($price), 'nhien_lieu' => (int)round($fuel), 'ghi_chu' => $note);
+	$add = function($type, $label, $salary, $price = 0, $fuel = 0, $note = '') use (&$lines) {
+		$lines[] = array('loai' => $type, 'noi_dung' => $label, 'luong' => (int)round($salary), 'gia' => (int)round($price), 'nhien_lieu' => (int)round($fuel), 'ghi_chu' => $note);
 	};
 	$h = function($value) { return rtrim(rtrim(number_format((float)$value, 2, ',', '.'), '0'), ','); };
 	$manualHinh = (float)($input['luong_hinh'] ?? 0);
@@ -98,31 +136,37 @@ function dt_tc_calc($student, $aggregate, $config, $input, $advance)
 	if($group === 'BT')
 	{
 		$salary = isset($input['luong_bt']) && $input['luong_bt'] !== '' ? (float)$input['luong_bt'] : (float)$config['bt_'.$hang.'_luong'];
-		$add('Lương cố định nhóm BT ('.dt_tc_hang_list()[$hang].')', $salary, 0, 0, 'Nhiên liệu BT thanh toán qua HĐ XD');
+		$add('bt', 'Lương cố định nhóm BT ('.dt_tc_hang_list()[$hang].')', $salary, 0, 0, 'Nhiên liệu BT thanh toán qua HĐ XD');
 	}
 	else
 	{
 		$hinhFuelPrice = $hang === 'C1' ? $dau : $xang;
+		$isHinh = !in_array($hang, array('C', 'CE'), true) && ($group === 'CK' || $manualHinh > 0);
 		$hinhFuel = ($group === 'CK' && !in_array($hang, array('C', 'CE'), true)) ? $hinhFuelPrice * $config['hinh_lit_gio'] * $config['hinh_gio'] : 0;
-		if(!in_array($hang, array('C', 'CE'), true) && ($group === 'CK' || $manualHinh > 0)) $add('Học hình', $manualHinh, $hinhFuel > 0 ? $hinhFuelPrice : 0, $hinhFuel, $group === 'CK' ? 'Nhiên liệu chỉ áp dụng CK' : 'Nhóm DAT không tính nhiên liệu hình');
-		$xangPer = $config['hao_xang'] / 100; $dauPer = $config['hao_dau'] / 100;
+		if($isHinh)
+		{
+			$hinhSalary = $manualHinh > 0 ? $manualHinh : dt_tc_hinh_salary($student, $config);
+			$add('hinh', 'Học hình ('.$h($config['hinh_gio']).' giờ)', $hinhSalary, $hinhFuel > 0 ? $hinhFuelPrice : 0, $hinhFuel, $group === 'CK' ? 'Nhiên liệu chỉ áp dụng CK' : 'Nhóm DAT không tính nhiên liệu hình');
+		}
+		$xangPer = dt_tc_gasoline_rate($config, $seats) / 100; $dauPer = $config['hao_dau'] / 100;
+		$seatNote = 'xe '.$seats.' chỗ';
 		if($hang === 'B1')
 		{
-			$add('Học đường số sàn ('.$h($hoursManual).' giờ × A; '.$h($config['km_b1_san']).' km)', $config['luong_A'] * $hoursManual, $xang, $xang * $config['km_b1_san'] * $xangPer);
-			$add('Học đường số tự động ('.$h($hoursAuto).' giờ × B; '.$h($config['km_b1_td']).' km)', $config['luong_B'] * $hoursAuto, $xang, $xang * $config['km_b1_td'] * $xangPer);
+			$add('san', 'Học đường số sàn ('.$h($config['km_b1_san']).' km × A)', $config['luong_A'] * $config['km_b1_san'], $xang, $xang * $config['km_b1_san'] * $xangPer, $seatNote);
+			$add('td', 'Học đường số tự động ('.$h($config['km_b1_td']).' km × B)', $config['luong_B'] * $config['km_b1_td'], $xang, $xang * $config['km_b1_td'] * $xangPer, $seatNote);
 		}
 		elseif($hang === 'B11')
-			$add('Học đường số tự động ('.$h($hoursTotal).' giờ × B; '.$h($config['km_b11_td']).' km)', $config['luong_B'] * $hoursTotal, $xang, $xang * $config['km_b11_td'] * $xangPer);
+			$add('td', 'Học đường số tự động ('.$h($config['km_b11_td']).' km × B)', $config['luong_B'] * $config['km_b11_td'], $xang, $xang * $config['km_b11_td'] * $xangPer, $seatNote);
 		elseif($hang === 'C1')
 		{
-			$add('Học đường số sàn ('.$h($hoursManual).' giờ × C1; '.$h($config['km_c1_san']).' km)', $config['luong_C1'] * $hoursManual, $dau, $dau * $config['km_c1_san'] * $dauPer);
-			$add('Học đường số tự động ('.$h($hoursAuto).' giờ × B; '.$h($config['km_c1_td']).' km)', $config['luong_B'] * $hoursAuto, $xang, $xang * $config['km_c1_td'] * $xangPer);
+			$add('san', 'Học đường số sàn ('.$h($config['km_c1_san']).' km × C1)', $config['luong_C1'] * $config['km_c1_san'], $dau, $dau * $config['km_c1_san'] * $dauPer);
+			$add('td', 'Học đường số tự động ('.$h($config['km_c1_td']).' km × B)', $config['luong_B'] * $config['km_c1_td'], $xang, $xang * $config['km_c1_td'] * $xangPer, $seatNote);
 		}
 		else
-			$add('Học đường số sàn ('.$h($hoursTotal).' giờ × E; '.$h($config['km_c_san']).' km)', $config['luong_E'] * $hoursTotal, $dau, $dau * $config['km_c_san'] * $dauPer);
+			$add('san', 'Học đường số sàn ('.$h($config['km_c_san']).' km × E)', $config['luong_E'] * $config['km_c_san'], $dau, $dau * $config['km_c_san'] * $dauPer);
 	}
 	foreach(array('khau_hao' => 'Khấu hao xe tập lái', 'san_tho' => 'Tiền sân thô', 'chi_phi_khac' => 'Chi phí khác', 'chieu_sinh' => 'Chi phí chiêu sinh') as $key => $label)
-		if((float)($input[$key] ?? 0) > 0) $add($label, (float)$input[$key]);
+		if((float)($input[$key] ?? 0) > 0) $add($key, $label, (float)$input[$key]);
 
 	$salaryTotal = 0; $fuelTotal = 0;
 	foreach($lines as $line) { $salaryTotal += $line['luong']; $fuelTotal += $line['nhien_lieu']; }
@@ -130,20 +174,21 @@ function dt_tc_calc($student, $aggregate, $config, $input, $advance)
 	$deduct = $group === 'BT' ? 0 : (int)$advance;
 	$fuelRemain = $fuelTotal - $deduct;
 	return array(
-		'hang' => $hang, 'nhom' => $group, 'gia_xang_bq' => (int)round($xang), 'gia_dau_bq' => (int)round($dau),
+		'hang' => $hang, 'nhom' => $group, 'xe' => $seats, 'gia_xang_bq' => (int)round($xang), 'gia_dau_bq' => (int)round($dau),
 		'lines' => $lines, 'tong_luong' => $salaryTotal, 'tong_nhien_lieu' => $fuelTotal, 'tam_ung' => (int)$advance,
 		'tam_ung_tru' => $deduct, 'nhien_lieu_con_lai' => $fuelRemain, 'thuc_chi' => $salaryTotal + $fuelRemain,
 	);
 }
 
 /* Lít xăng / dầu theo định mức km (+ học hình CK) — dùng cho công thức tạm ứng: số lít × giá X1 / D1. */
-function dt_tc_fuel_liters($student, $config)
+function dt_tc_fuel_liters($student, $config, $seats = 0)
 {
+	$seats = dt_tc_car_seats($seats, $config);
 	$hang = dt_norm_hang($student['hang'] ?? '');
 	$group = dt_tc_group($student);
 	$out = array('xang' => 0.0, 'dau' => 0.0);
 	if($group === 'BT' || !isset(dt_tc_hang_list()[$hang])) return $out;
-	$xangPer = $config['hao_xang'] / 100; $dauPer = $config['hao_dau'] / 100;
+	$xangPer = dt_tc_gasoline_rate($config, $seats) / 100; $dauPer = $config['hao_dau'] / 100;
 	if($hang === 'B1') $out['xang'] = ($config['km_b1_san'] + $config['km_b1_td']) * $xangPer;
 	elseif($hang === 'B11') $out['xang'] = $config['km_b11_td'] * $xangPer;
 	elseif($hang === 'C1') { $out['dau'] = $config['km_c1_san'] * $dauPer; $out['xang'] = $config['km_c1_td'] * $xangPer; }
@@ -199,4 +244,56 @@ function dt_tc_due_courses($config, $today = null)
 	$courses = array_values(array_filter($courses, function($course) { return $course['chua_tam_ung'] > 0; }));
 	usort($courses, function($a, $b) { return strcmp($a['han'], $b['han']); });
 	return $courses;
+}
+
+/* So sánh tên người Việt kiểu danh sách lớp: theo TÊN (từ cuối), sau đó họ đệm. */
+function dt_vn_name_cmp($a, $b)
+{
+	static $collator = null;
+	if($collator === null) $collator = class_exists('Collator') ? new Collator('vi_VN') : false;
+	$split = function($name) {
+		$name = trim(preg_replace('/\s+/u', ' ', (string)$name));
+		$pos = mb_strrpos($name, ' ');
+		return $pos === false ? array($name, '') : array(mb_substr($name, $pos + 1), mb_substr($name, 0, $pos));
+	};
+	list($firstA, $restA) = $split($a); list($firstB, $restB) = $split($b);
+	foreach(array(array($firstA, $firstB), array($restA, $restB)) as $pair)
+	{
+		$cmp = $collator ? $collator->compare($pair[0], $pair[1]) : strcasecmp($pair[0], $pair[1]);
+		if($cmp !== 0) return $cmp;
+	}
+	return 0;
+}
+
+function dt_vn_sort_by(&$rows, $key)
+{
+	usort($rows, function($x, $y) use ($key) { return dt_vn_name_cmp($x[$key] ?? '', $y[$key] ?? ''); });
+}
+
+/* Đọc số tiền thành chữ tiếng Việt (VNĐ). */
+function dt_vn_money_words($number)
+{
+	$number = (int)round($number);
+	if($number <= 0) return 'Không đồng';
+	$digits = array('không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín');
+	$units = array('', 'nghìn', 'triệu', 'tỷ', 'nghìn tỷ', 'triệu tỷ');
+	$triple = function($n, $full) use ($digits) {
+		$h = intdiv($n, 100); $t = intdiv($n % 100, 10); $o = $n % 10; $out = array();
+		if($h > 0 || $full) $out[] = $digits[$h].' trăm';
+		if($t > 1) { $out[] = $digits[$t].' mươi'; if($o === 1) $out[] = 'mốt'; elseif($o === 5) $out[] = 'lăm'; elseif($o > 0) $out[] = $digits[$o]; }
+		elseif($t === 1) { $out[] = 'mười'; if($o === 5) $out[] = 'lăm'; elseif($o > 0) $out[] = $digits[$o]; }
+		elseif($o > 0) { if($h > 0 || $full) $out[] = 'lẻ'; $out[] = $digits[$o]; }
+		return implode(' ', $out);
+	};
+	$groups = array();
+	while($number > 0) { $groups[] = $number % 1000; $number = intdiv($number, 1000); }
+	$parts = array();
+	for($i = count($groups) - 1; $i >= 0; $i--)
+	{
+		if($groups[$i] === 0) continue;
+		$full = $i < count($groups) - 1;
+		$parts[] = trim($triple($groups[$i], $full).' '.$units[$i]);
+	}
+	$text = implode(' ', $parts);
+	return mb_strtoupper(mb_substr($text, 0, 1)).mb_substr($text, 1).' đồng';
 }
