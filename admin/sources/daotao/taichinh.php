@@ -53,12 +53,18 @@ function dt_finance_ensure_schema()
 	global $d;
 	static $done = false;
 	if($done) return;
-	$columns = array('gia_xang' => 'DECIMAL(12,0) NOT NULL DEFAULT 0', 'gia_dau' => 'DECIMAL(12,0) NOT NULL DEFAULT 0', 'chi_tiet' => 'TEXT NULL');
+	$columns = array(
+		'gia_xang' => 'DECIMAL(12,0) NOT NULL DEFAULT 0',
+		'gia_dau' => 'DECIMAL(12,0) NOT NULL DEFAULT 0',
+		'chi_tiet' => 'TEXT NULL',
+		'duyet_boi' => "VARCHAR(255) NOT NULL DEFAULT ''",
+		'duyet_luc' => 'INT NOT NULL DEFAULT 0',
+	);
 	foreach($columns as $column => $definition)
 	{
 		$exists = $d->rawQueryOne("select column_name from information_schema.columns where table_schema=database() and table_name='table_dt_taichinh' and column_name=? limit 0,1", array($column));
 		if(!$exists) $d->rawQuery("alter table table_dt_taichinh add column `$column` $definition");
-		if($d->getLastErrorCode() !== '00000') throw new RuntimeException('Không thể cập nhật sổ tài chính (giá nhiên liệu).');
+		if($d->getLastErrorCode() !== '00000') throw new RuntimeException('Không thể cập nhật cấu trúc sổ tài chính.');
 	}
 	$done = true;
 }
@@ -237,6 +243,7 @@ function dt_finance_entries_delete()
 	$back = 'index.php?com=daotao&act=taichinh&id_khoa='.$course.($group !== '' ? '&nhom='.$group : '');
 	if(empty($_SESSION['dt_finance_csrf']) || !hash_equals($_SESSION['dt_finance_csrf'], (string)($_POST['csrf'] ?? '')))
 		$func->transfer('Phiên thao tác không hợp lệ.', $back, false);
+	if(!dt_can('taichinh', 'change')) $func->transfer('Bạn không có quyền sửa/xóa giao dịch.', $back, false);
 	$ids = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['entry_ids'] ?? array())))));
 	if(!$ids) $func->transfer('Chưa chọn dòng nào để xóa.', $back, false);
 	sort($ids);
@@ -244,14 +251,13 @@ function dt_finance_entries_delete()
 	try
 	{
 		$in = implode(',', array_fill(0, count($ids), '?'));
-		$entries = (array)$d->rawQuery("select f.id,f.id_hocvien,f.loai,f.so_tien,h.hoten,h.id_khoa from #_dt_taichinh f inner join #_dt_hocvien h on h.id=f.id_hocvien where f.id in ($in) for update", $ids);
+		$entries = (array)$d->rawQuery("select f.id,f.id_hocvien,f.loai,f.so_tien,f.duyet_boi,f.duyet_luc,h.hoten,h.id_khoa from #_dt_taichinh f inner join #_dt_hocvien h on h.id=f.id_hocvien where f.id in ($in) for update", $ids);
 		if(count($entries) !== count($ids)) throw new RuntimeException('Có dòng giao dịch không còn tồn tại.');
 		$deletingPay = array();
 		foreach($entries as $entry)
 		{
 			if((int)$entry['id_khoa'] !== $course) throw new RuntimeException('Có dòng không thuộc khóa này.');
-			$need = $entry['loai'] === 'thanh_toan' ? 'thanhtoan' : 'tamung';
-			if(!dt_can('taichinh', $need)) throw new RuntimeException('Bạn không có quyền xóa '.($need === 'thanhtoan' ? 'thanh toán' : 'tạm ứng').'.');
+			if((int)$entry['duyet_luc'] > 0) throw new RuntimeException($entry['hoten'].' có giao dịch đã được admin duyệt, không thể xóa.');
 			if($entry['loai'] === 'thanh_toan') $deletingPay[(int)$entry['id_hocvien']] = true;
 		}
 		foreach($entries as $entry)
@@ -379,12 +385,14 @@ function dt_finance_entry_change($delete)
 	$back = 'index.php?com=daotao&act=taichinh&id_khoa='.$course.($group !== '' ? '&nhom='.$group : '');
 	if(empty($_SESSION['dt_finance_csrf']) || !hash_equals($_SESSION['dt_finance_csrf'], (string)($_POST['csrf'] ?? '')))
 		$func->transfer('Phiên thao tác không hợp lệ.', $back, false);
+	if(!dt_can('taichinh', 'change')) $func->transfer('Bạn không có quyền sửa/xóa giao dịch.', $back, false);
 	$id = (int)($_POST['entry_id'] ?? 0);
 	$d->startTransaction();
 	try
 	{
 		$entry = $d->rawQueryOne('select f.*,h.hoten,h.id_khoa from #_dt_taichinh f inner join #_dt_hocvien h on h.id=f.id_hocvien where f.id=? for update', array($id));
 		if(!$entry || (int)$entry['id_khoa'] !== $course) throw new RuntimeException('Không tìm thấy giao dịch trong khóa này.');
+		if((int)$entry['duyet_luc'] > 0) throw new RuntimeException($entry['hoten'].' có giao dịch đã được admin duyệt, không thể sửa/xóa.');
 		if($entry['loai'] !== 'tam_ung') throw new RuntimeException('Chỉ sửa / xóa được giao dịch tạm ứng.');
 		if(dt_finance_ledger($entry['id_hocvien'], true)['da_tt'] > 0) throw new RuntimeException($entry['hoten'].' đã thanh toán tốt nghiệp, không thể sửa / xóa tạm ứng.');
 		if($delete) $d->rawQuery('delete from #_dt_taichinh where id=?', array($id));
@@ -407,6 +415,35 @@ function dt_finance_entry_change($delete)
 	}
 	dt_audit('payment', 'taichinh', 1, ($delete ? 'xoa' : 'sua').'_tam_ung entry='.$id.' old='.(int)$entry['so_tien']);
 	$func->transfer($delete ? 'Đã xóa tạm ứng.' : 'Đã cập nhật tạm ứng.', $back);
+}
+
+function dt_finance_entry_approve()
+{
+	global $d, $func;
+	dt_finance_ensure_schema();
+	$course = (int)($_POST['id_khoa'] ?? 0);
+	$back = 'index.php?com=daotao&act=taichinh&id_khoa='.$course;
+	if(!dt_is_admin()) $func->transfer('Chỉ admin mới được duyệt giao dịch.', $back, false);
+	if(empty($_SESSION['dt_finance_csrf']) || !hash_equals($_SESSION['dt_finance_csrf'], (string)($_POST['csrf'] ?? '')))
+		$func->transfer('Phiên thao tác không hợp lệ.', $back, false);
+	$id = (int)($_POST['entry_id'] ?? 0);
+	$d->startTransaction();
+	try
+	{
+		$entry = $d->rawQueryOne('select f.*,h.hoten,h.id_khoa from #_dt_taichinh f inner join #_dt_hocvien h on h.id=f.id_hocvien where f.id=? for update', array($id));
+		if(!$entry || (int)$entry['id_khoa'] !== $course) throw new RuntimeException('Không tìm thấy giao dịch trong khóa này.');
+		if((int)$entry['duyet_luc'] > 0) throw new RuntimeException('Giao dịch này đã được duyệt trước đó.');
+		$d->rawQuery('update #_dt_taichinh set duyet_boi=?,duyet_luc=? where id=? and duyet_luc=0', array(dt_username(), time(), $id));
+		if($d->getLastErrorCode() !== '00000') throw new RuntimeException('Không thể duyệt giao dịch.');
+		if($d->commit() === false) throw new RuntimeException('Không thể hoàn tất thao tác duyệt.');
+	}
+	catch(Exception $error)
+	{
+		$d->rollback();
+		$func->transfer($error->getMessage(), $back, false);
+	}
+	dt_audit('payment', 'taichinh', 1, 'duyet entry='.$id.' id_khoa='.$course.' nguoi_duyet='.dt_username());
+	$func->transfer('Đã duyệt giao dịch của '.$entry['hoten'].'. Giao dịch này không thể sửa hoặc xóa.', $back);
 }
 
 /* Phiếu thanh toán tốt nghiệp chi tiết theo GV (các học viên đã thanh toán trong khóa). */

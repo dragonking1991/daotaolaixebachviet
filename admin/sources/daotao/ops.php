@@ -113,7 +113,16 @@ function dt_conggv_config()
 /* Các bảng dữ liệu đào tạo được phép sao lưu (whitelist an toàn). */
 function dt_backup_tables_list()
 {
-	return array('dt_khoa','dt_hocvien','dt_xe','dt_xe_suachua','dt_giaovien','dt_lythuyet','dt_mophong','dt_cabin_kq','dt_dat_phien','dt_dat_override','dt_thuchanh_hinh','dt_ky_thi_hv','dt_sat_hach','dt_sh_ky','dt_taichinh','dt_sh_import_row','dt_htkh');
+	return array('dt_khoa','dt_hocvien','dt_xe','dt_xe_suachua','dt_giaovien','dt_lythuyet','dt_mophong','dt_cabin_kq','dt_dat_phien','dt_dat_override','dt_thuchanh_hinh','dt_ky_thi_hv','dt_sat_hach','dt_sh_ky','dt_taichinh','dt_sh_import_row','dt_htkh','dt_luutru_giaovu');
+}
+
+function dt_backup_sql_value($table, $column, $value)
+{
+	global $d;
+	if($value === null) return 'NULL';
+	if($table === 'dt_luutru_giaovu' && $column === 'file_data')
+		return "FROM_BASE64('".base64_encode((string)$value)."')";
+	return $d->escape($value);
 }
 
 /**
@@ -151,7 +160,7 @@ function dt_backup_tables($tables, $tag = 'daotao')
 			foreach($cols as $c)
 			{
 				$v = $row[$c];
-				$vals[] = ($v === null) ? 'NULL' : $d->escape($v);
+				$vals[] = dt_backup_sql_value($t, $c, $v);
 			}
 			if(fwrite($fh, "INSERT INTO `$real` ($colList) VALUES (".implode(',', $vals).");\n") === false) { fclose($fh); @unlink($file); return ''; }
 		}

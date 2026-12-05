@@ -22,7 +22,7 @@ function menu_dom($html)
     $document->loadHTML('<?xml encoding="UTF-8"><html><body><ul>'.$html.'</ul></body></html>');
     return new DOMXPath($document);
 }
-$expected = array('dashboard','khoa','hocvien','giaovien','xe','importHistory','lythuyet','dieukienDat','cabinkq','hinh','dat',
+$expected = array('dashboard','khoa','hocvien','giaovien','xe','luutru','importHistory','lythuyet','dieukienDat','cabinkq','hinh','dat',
     'lichon','tonghop','kythi','ketquadaotao','htkh','sathach','taichinh','audit','backup','congGvConfig');
 $html = training_menu_render(array('daotao_man'));
 $xpath = menu_dom($html);
@@ -45,6 +45,7 @@ foreach(array_slice($expected, 1) as $action)
 }
 $pages = array(
     array('hocvien','daotao/hocvien/items',array(),'records','hocvien'),
+    array('luutru','daotao/luutru/items',array(),'records','luutru'),
     array('uploadHocvien','daotao/hocvien/upload',array(),'records','hocvien'),
     array('khoaEdit','daotao/khoa/item_add',array(),'records','khoa'),
     array('uploadLythuyet','daotao/lythuyet/upload',array(),'study','lythuyet'),
@@ -88,6 +89,13 @@ $xpath = menu_dom(training_menu_render(array('daotao_tracuu')));
 menu_check($xpath->query('//li[@data-training-group]')->length === 5 &&
     $xpath->query('//a[contains(@href,"act=dashboard") or contains(@href,"act=audit") or contains(@href,"act=backup") or contains(@href,"act=congGvConfig")]')->length === 0,
     'Lookup permission exposed administration links');
+$xpath = menu_dom(training_menu_render(array('daotao_luutru_import'), 'luutru'));
+menu_check($xpath->query('//a[contains(@href,"com=daotao")]')->length === 1 &&
+    $xpath->query('//a[contains(@href,"act=luutru")]')->length === 1,
+    'Archive import permission must expose only the archive page');
+menu_check(trim(training_menu_render(array('daotao_khoa_view'), 'luutru')) !== '' &&
+    strpos(training_menu_render(array('daotao_khoa_view'), 'luutru'), 'act=luutru') === false,
+    'Unrelated course permissions must not expose the archive page');
 menu_check(trim(training_menu_render(array())) === '', 'No permissions must not render an empty training menu');
 menu_check(trim(training_menu_render(array('daotao_unknown_view'))) === '', 'Unrelated permission must not expose empty groups');
 $xpath = menu_dom(training_menu_render(array(), 'dashboard', '', array(), false));
@@ -98,4 +106,4 @@ menu_check($xpath->query('//li[contains(@class,"menu-open")]')->length === 0 &&
     $xpath->query('//a[@aria-current="page"]')->length === 0, 'Another module must not open training groups');
 $outer = file_get_contents(dirname(__DIR__).'/admin/templates/layout/menu.php');
 menu_check(strpos($outer, "include __DIR__.'/daotao_menu.php'") !== false, 'Training menu partial not wired into sidebar');
-echo "PASS training menu: all 20 links, six groups, primary/subpage/CRUD highlighting, theory/cabin/lookup/admin permissions, no empty groups and other-module isolation\n";
+echo "PASS training menu: all ".count($expected)." links, six groups, archive permission, primary/subpage/CRUD highlighting, theory/cabin/lookup/admin permissions, no empty groups and other-module isolation\n";

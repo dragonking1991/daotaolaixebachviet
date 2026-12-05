@@ -24,7 +24,7 @@
                 </li>
 
                 <!-- Group -->
-                <?php $disabled = array(); if(isset($config['group'])) { foreach($config['group'] as $key => $value) { ?>
+                <?php $disabled = array('product' => array('qr' => 1)); if(isset($config['group'])) { foreach($config['group'] as $key => $value) { ?>
                     <li class="nav-item has-treeview menu-group">
                         <a class="nav-link" href="#" title="Quản lý <?=$key?>">
                             <i class="nav-icon text-sm fas fa-layer-group"></i>
@@ -36,6 +36,7 @@
                         <ul class="nav nav-treeview">
                             <?php if(isset($value['product'])) { foreach($value['product'] as $k) { ?>
                                 <?php
+                                    if($k === 'qr') continue;
                                     if($k === 'cabin') continue;
                                     $disabled['product'][$k] = 1;
                                     $v = $config['product'][$k];

@@ -16,6 +16,7 @@ $dt_menu = array(
     'khoa' => 'Khóa đào tạo',
     'hocvien' => 'Học viên',
     'xe' => 'Xe tập lái',
+    'luutru' => 'Lưu trữ giáo vụ',
     'importHistory' => 'Lưu trữ import',
     'giaovien' => 'Giáo viên',
     'lythuyet' => 'Lý thuyết',
@@ -35,14 +36,14 @@ $dt_menu = array(
     'congGvConfig' => 'Cấu hình cổng GV',
 );
 $dt_menu_sec = array(
-    'dashboard' => '_man', 'khoa' => 'khoa', 'hocvien' => 'hocvien', 'xe' => 'xe', 'importHistory' => 'hocvien',
+    'dashboard' => '_man', 'khoa' => 'khoa', 'hocvien' => 'hocvien', 'xe' => 'xe', 'luutru' => 'luutru', 'importHistory' => 'hocvien',
     'giaovien' => 'giaovien', 'lythuyet' => 'lythuyet', 'dieukienDat' => 'lythuyet', 'cabinkq' => 'cabinkq', 'hinh' => 'hinh',
     'dat' => 'dat', 'tonghop' => 'tonghop', 'kythi' => 'kythi', 'lichon' => 'lichon', 'ketquadaotao' => 'ketqua',
     'htkh' => 'htkh', 'sathach' => 'sathach', 'audit' => '_man', 'backup' => '_man',
     'congGvConfig' => '_man', 'taichinh' => 'taichinh',
 );
 $dt_groups = array(
-    'records' => array('label'=>'Hồ sơ & nguồn lực', 'icon'=>'users', 'items'=>array('khoa','hocvien','giaovien','xe','importHistory')),
+    'records' => array('label'=>'Hồ sơ & nguồn lực', 'icon'=>'users', 'items'=>array('khoa','hocvien','giaovien','xe','luutru','importHistory')),
     'study' => array('label'=>'Quá trình học', 'icon'=>'book', 'items'=>array('lythuyet','dieukienDat','cabinkq','hinh','dat')),
     'schedule' => array('label'=>'Lịch ôn & sát hạch', 'icon'=>'calendar-alt', 'items'=>array('lichon')),
     'completion' => array('label'=>'Kiểm tra & hoàn tất', 'icon'=>'clipboard-check', 'items'=>array('tonghop','kythi','ketquadaotao','htkh','sathach')),

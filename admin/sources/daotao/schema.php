@@ -189,6 +189,27 @@ function dt_ensure_tables()
 		ngaytao INT DEFAULT 0
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
+	$d->rawQuery("CREATE TABLE IF NOT EXISTS table_dt_luutru_giaovu (
+		id INT AUTO_INCREMENT PRIMARY KEY,
+		ten_khoa VARCHAR(255) NOT NULL,
+		loai_tai_lieu VARCHAR(50) NOT NULL,
+		so_cong_van VARCHAR(120) DEFAULT '',
+		ngay_cong_van DATE NULL DEFAULT NULL,
+		noi_dung TEXT NOT NULL,
+		noi_nhan VARCHAR(500) DEFAULT '',
+		ghi_chu TEXT NULL,
+		ten_file VARCHAR(255) NOT NULL,
+		duoi_file VARCHAR(10) NOT NULL,
+		file_mime VARCHAR(100) NOT NULL,
+		file_size BIGINT UNSIGNED NOT NULL DEFAULT 0,
+		file_data LONGBLOB NOT NULL,
+		nguoi_tao VARCHAR(255) DEFAULT '',
+		ngaytao INT DEFAULT 0,
+		KEY idx_dt_luutru_khoa (ten_khoa(100)),
+		KEY idx_dt_luutru_loai (loai_tai_lieu),
+		KEY idx_dt_luutru_ngay (ngay_cong_van)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
 	$d->rawQuery("CREATE TABLE IF NOT EXISTS table_dt_ky_thi (
 		id INT AUTO_INCREMENT PRIMARY KEY,
 		ten VARCHAR(255) DEFAULT '',

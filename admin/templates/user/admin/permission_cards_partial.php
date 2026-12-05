@@ -14,10 +14,11 @@
                 'ketqua'   => array('label' => 'Kết quả đào tạo', 'actions' => array('view','export')),
                 'htkh'     => array('label' => 'Số giấy HTKH', 'actions' => array('view','edit','delete','import','export')),
                 'sathach'  => array('label' => 'Kết quả sát hạch', 'actions' => array('view','edit','delete','import','export')),
-				'taichinh' => array('label' => 'Học phí, tạm ứng, thanh toán', 'actions' => array('view','tamung','thanhtoan','cauhinh','export')),
+                'luutru'   => array('label' => 'Lưu trữ giáo vụ', 'actions' => array('view','import','delete')),
+				'taichinh' => array('label' => 'Học phí, tạm ứng, thanh toán', 'actions' => array('view','tamung','thanhtoan','change','cauhinh','export')),
             );
             $dt_action_labels = array('view' => 'Tra cứu', 'edit' => 'Sửa', 'delete' => 'Xóa', 'import' => 'Import', 'export' => 'Xuất excel',
-                'tamung' => 'Nhập tạm ứng', 'thanhtoan' => 'Nhập thanh toán', 'cauhinh' => 'Cấu hình đơn giá');
+                'tamung' => 'Nhập tạm ứng', 'thanhtoan' => 'Nhập thanh toán', 'change' => 'Sửa tạm ứng / xóa giao dịch', 'cauhinh' => 'Cấu hình đơn giá');
         ?>
         <div class="card card-permission card-primary card-outline text-sm" id="card-daotao-perm">
             <div class="card-header">
@@ -72,7 +73,7 @@
                     <div class="col-md-9">
                         <?php foreach($secActions as $act):
                             $permKey = 'daotao_'.$secKey.'_'.$act;
-                            $checked = (isset($ds_quyen) && in_array($permKey, $ds_quyen)) || ($legacyManage && !in_array($act, array('import', 'cauhinh'), true));
+                            $checked = (isset($ds_quyen) && in_array($permKey, $ds_quyen)) || ($legacyManage && !in_array($act, array('import', 'cauhinh', 'change'), true));
                             // Quyền "Sửa" tài chính cũ = nhập tạm ứng + nhập thanh toán.
                             if($secKey === 'taichinh' && in_array($act, array('tamung', 'thanhtoan'), true) && isset($ds_quyen) && in_array('daotao_taichinh_edit', $ds_quyen)) $checked = true;
                         ?>
@@ -100,7 +101,7 @@
                 bView = card.querySelector('#dt-perm-view-all'), bImport = card.querySelector('#dt-perm-import-all'),
                 search = card.querySelector('#dt-perm-search'), empty = card.querySelector('.dt-perm-empty');
             // "Chọn tất cả" chỉ tick quyền chi tiết theo mục (không tick quyền thô "mọi mục") để tránh gán quá rộng.
-            if(bAll) bAll.addEventListener('click', function(){ setAll('.dt-perm-view, .dt-perm-edit, .dt-perm-delete, .dt-perm-import, .dt-perm-export', true); });
+            if(bAll) bAll.addEventListener('click', function(){ setAll('.dt-perm-view, .dt-perm-edit, .dt-perm-delete, .dt-perm-change, .dt-perm-import, .dt-perm-export', true); });
             if(bNone) bNone.addEventListener('click', function(){ setAll('.dt-perm-cb', false); });
             if(bView) bView.addEventListener('click', function(){ setAll('.dt-perm-view', true); });
             if(bImport) bImport.addEventListener('click', function(){ setAll('.dt-perm-import', true); });

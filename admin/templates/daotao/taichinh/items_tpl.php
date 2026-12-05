@@ -39,7 +39,7 @@
         </details>
         <hr>
         <?php
-            $tcCanAdvance = dt_can('taichinh','tamung'); $tcCanPay = dt_can('taichinh','thanhtoan'); $tcCanConfig = dt_can('taichinh','cauhinh');
+            $tcCanAdvance = dt_can('taichinh','tamung'); $tcCanPay = dt_can('taichinh','thanhtoan'); $tcCanChange = dt_can('taichinh','change'); $tcCanApprove = dt_is_admin(); $tcCanConfig = dt_can('taichinh','cauhinh');
             $tcCanEdit = $tcCanAdvance || $tcCanPay;
             $tcForm = $finance_form ?? array();
             $tcVal = function($key, $default = '') use ($tcForm) { return htmlspecialchars((string)($tcForm[$key] ?? $default)); };
@@ -242,8 +242,31 @@
         <div class="text-muted text-center py-3"><i class="fas fa-hand-pointer mr-1" aria-hidden="true"></i>Chọn khóa để tạm ứng / thanh toán cho giáo viên.</div>
         <?php endif; ?>
         </div>
-        <?php if($finance_history): ?><h6 class="mt-3"><i class="fas fa-history mr-1" aria-hidden="true"></i>Lịch sử giao dịch trong khóa</h6><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Ngày</th><th>Học viên / GV</th><th>Giao dịch</th><th class="text-right">Giá xăng / dầu</th><th class="text-right">Lương</th><th class="text-right">Nhiên liệu</th><th class="text-right">Số tiền thực chi</th><th>Người nhập</th><?php if($tcCanEdit): ?><th class="text-nowrap"><input type="checkbox" id="tc-del-all" title="Chọn tất cả" aria-label="Chọn tất cả dòng lịch sử"></th><?php endif; ?></tr></thead><tbody><?php foreach($finance_history as $entry): $entryOk = $entry['loai']==='tam_ung' ? $tcCanAdvance : $tcCanPay; ?><tr><td><?=date('d/m/Y', strtotime($entry['ngay']))?></td><td><?=htmlspecialchars($entry['hoten'].' / '.$entry['cccd'])?><div class="dt-sub"><?=htmlspecialchars($entry['gv_hoten'] ?? '')?></div></td><td><?=$entry['loai']==='tam_ung'?'<span class="badge badge-info">Tạm ứng</span>':'<span class="badge badge-success">Thanh toán</span>'?></td><td class="text-right"><?=(float)($entry['gia_xang'] ?? 0) || (float)($entry['gia_dau'] ?? 0) ? $tcMoney($entry['gia_xang'] ?? 0).' / '.$tcMoney($entry['gia_dau'] ?? 0) : ''?></td><?php foreach(array('tien_luong','tien_nhien_lieu','so_tien') as $field): ?><td class="text-right"><?=$tcMoney($entry[$field])?></td><?php endforeach; ?><td><?=htmlspecialchars($entry['nguoi_nhap'])?></td><?php if($tcCanEdit): ?><td class="text-nowrap"><?php if($entryOk): ?><input type="checkbox" class="tc-del-item" value="<?=(int)$entry['id']?>" data-student="<?=(int)$entry['id_hocvien']?>" data-loai="<?=htmlspecialchars($entry['loai'])?>" data-name="<?=htmlspecialchars($entry['hoten'])?>" aria-label="Chọn dòng của <?=htmlspecialchars($entry['hoten'])?>"> <?php if($entry['loai']==='tam_ung' && empty($tcPaidIds[$entry['id_hocvien']])): ?><button type="button" class="btn btn-sm btn-outline-primary tc-entry-edit" data-id="<?=(int)$entry['id']?>" data-amount="<?=(int)$entry['so_tien']?>" data-date="<?=htmlspecialchars($entry['ngay'])?>" title="Sửa tạm ứng"><i class="fas fa-pen" aria-hidden="true"></i></button> <?php endif; ?><button type="button" class="btn btn-sm btn-outline-danger tc-entry-del" data-id="<?=(int)$entry['id']?>" data-name="<?=htmlspecialchars($entry['hoten'])?>" data-loai="<?=htmlspecialchars($entry['loai'])?>" title="Xóa <?=$entry['loai']==='tam_ung'?'tạm ứng':'thanh toán'?>"><i class="fas fa-trash" aria-hidden="true"></i></button><?php endif; ?></td><?php endif; ?></tr><?php endforeach; ?></tbody></table></div>
-        <?php if($tcCanEdit): ?><div class="tc-del-bar mb-2"><button type="button" id="tc-del-selected" class="btn btn-sm btn-outline-danger" disabled><i class="fas fa-trash mr-1" aria-hidden="true"></i>Xóa <b id="tc-del-count">0</b> dòng đã chọn</button> <small class="text-muted">Nhập sai thì chọn dòng rồi xóa (có xác nhận). Muốn xóa tạm ứng của người đã thanh toán, hãy xóa dòng thanh toán trước.</small></div><?php endif; ?><?php endif; ?>
+        <?php if($finance_history): ?>
+        <h6 class="mt-3"><i class="fas fa-history mr-1" aria-hidden="true"></i>Lịch sử giao dịch trong khóa</h6>
+        <div class="table-responsive"><table class="table table-sm">
+            <thead><tr><th>Ngày</th><th>Học viên / GV</th><th>Giao dịch</th><th>Trạng thái</th><th class="text-right">Giá xăng / dầu</th><th class="text-right">Lương</th><th class="text-right">Nhiên liệu</th><th class="text-right">Số tiền thực chi</th><th>Người nhập</th><?php if($tcCanChange || $tcCanApprove): ?><th class="text-nowrap"><?php if($tcCanChange): ?><input type="checkbox" id="tc-del-all" title="Chọn tất cả" aria-label="Chọn tất cả dòng lịch sử"><?php endif; ?></th><?php endif; ?></tr></thead>
+            <tbody><?php foreach($finance_history as $entry): $entryApproved = (int)($entry['duyet_luc'] ?? 0) > 0; ?>
+            <tr>
+                <td><?=date('d/m/Y', strtotime($entry['ngay']))?></td>
+                <td><?=htmlspecialchars($entry['hoten'].' / '.$entry['cccd'])?><div class="dt-sub"><?=htmlspecialchars($entry['gv_hoten'] ?? '')?></div></td>
+                <td><?=$entry['loai']==='tam_ung'?'<span class="badge badge-info">Tạm ứng</span>':'<span class="badge badge-success">Thanh toán</span>'?></td>
+                <td><?php if($entryApproved): ?><span class="badge badge-success">Đã duyệt</span><div class="dt-sub"><?=htmlspecialchars($entry['duyet_boi'])?> · <?=date('d/m/Y H:i', (int)$entry['duyet_luc'])?></div><?php else: ?><span class="badge badge-warning">Chờ duyệt</span><?php endif; ?></td>
+                <td class="text-right"><?=(float)($entry['gia_xang'] ?? 0) || (float)($entry['gia_dau'] ?? 0) ? $tcMoney($entry['gia_xang'] ?? 0).' / '.$tcMoney($entry['gia_dau'] ?? 0) : ''?></td>
+                <?php foreach(array('tien_luong','tien_nhien_lieu','so_tien') as $field): ?><td class="text-right"><?=$tcMoney($entry[$field])?></td><?php endforeach; ?>
+                <td><?=htmlspecialchars($entry['nguoi_nhap'])?></td>
+                <?php if($tcCanChange || $tcCanApprove): ?><td class="text-nowrap">
+                    <?php if($tcCanChange && !$entryApproved): ?>
+                        <input type="checkbox" class="tc-del-item" value="<?=(int)$entry['id']?>" data-student="<?=(int)$entry['id_hocvien']?>" data-loai="<?=htmlspecialchars($entry['loai'])?>" data-name="<?=htmlspecialchars($entry['hoten'])?>" aria-label="Chọn dòng của <?=htmlspecialchars($entry['hoten'])?>">
+                        <?php if($entry['loai']==='tam_ung' && empty($tcPaidIds[$entry['id_hocvien']])): ?><button type="button" class="btn btn-sm btn-outline-primary tc-entry-edit" data-id="<?=(int)$entry['id']?>" data-amount="<?=(int)$entry['so_tien']?>" data-date="<?=htmlspecialchars($entry['ngay'])?>" title="Sửa tạm ứng"><i class="fas fa-pen" aria-hidden="true"></i></button><?php endif; ?>
+                        <button type="button" class="btn btn-sm btn-outline-danger tc-entry-del" data-id="<?=(int)$entry['id']?>" data-name="<?=htmlspecialchars($entry['hoten'])?>" data-loai="<?=htmlspecialchars($entry['loai'])?>" title="Xóa <?=$entry['loai']==='tam_ung'?'tạm ứng':'thanh toán'?>"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                    <?php endif; ?>
+                    <?php if($tcCanApprove && !$entryApproved): ?><form method="post" action="index.php?com=daotao&amp;act=approveTaichinhEntry" class="d-inline" onsubmit="return confirm('Admin duyệt giao dịch này? Sau khi duyệt sẽ không thể sửa hoặc xóa.');"><input type="hidden" name="id_khoa" value="<?=$finance_course?>"><input type="hidden" name="entry_id" value="<?=(int)$entry['id']?>"><input type="hidden" name="csrf" value="<?=htmlspecialchars($_SESSION['dt_finance_csrf'])?>"><button type="submit" class="btn btn-sm btn-outline-success" title="Duyệt và khóa giao dịch"><i class="fas fa-check" aria-hidden="true"></i> Duyệt</button></form><?php endif; ?>
+                </td><?php endif; ?>
+            </tr><?php endforeach; ?></tbody>
+        </table></div>
+        <?php if($tcCanChange): ?><div class="tc-del-bar mb-2"><button type="button" id="tc-del-selected" class="btn btn-sm btn-outline-danger" disabled><i class="fas fa-trash mr-1" aria-hidden="true"></i>Xóa <b id="tc-del-count">0</b> dòng đã chọn</button> <small class="text-muted">Chỉ giao dịch chưa được admin duyệt mới sửa hoặc xóa được. Muốn xóa tạm ứng của người đã thanh toán, hãy xóa dòng thanh toán trước.</small></div><?php endif; ?>
+        <?php endif; ?>
     </div>
 </div>
 </section>
@@ -280,7 +303,7 @@
 .tc-xe-item select{width:auto}
 .tc-del-bar{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
 </style>
-<?php if($finance_course && $tcCanEdit): ?>
+<?php if($finance_course && $tcCanChange): ?>
 <form id="tc-entry-form" method="post" action="" class="d-none"><input type="hidden" name="id_khoa" value="<?=(int)$finance_course?>"><input type="hidden" name="nhom" value="<?=htmlspecialchars($finance_group)?>"><input type="hidden" name="csrf" value="<?=htmlspecialchars($_SESSION['dt_finance_csrf'])?>"><input type="hidden" name="entry_id"><input type="hidden" name="so_tien"><input type="hidden" name="ngay"></form>
 <script>
 (function(){var f=document.getElementById('tc-entry-form');if(!f)return;
