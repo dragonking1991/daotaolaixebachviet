@@ -80,6 +80,24 @@
             <span><i class="fas fa-calculator" aria-hidden="true"></i><b>3. Thanh toán</b> = Tổng lương + (Nhiên liệu − Đã tạm ứng)</span>
         </div>
 
+        <?php if(!empty($finance_waiting)): $waitSum = 0; foreach($finance_waiting as $w) $waitSum += (float)$w['tam_ung']; ?>
+        <details class="tc-due mb-3" <?=$finance_course ? '' : 'open'?>>
+            <summary><i class="fas fa-hourglass-half mr-1" aria-hidden="true"></i><strong><?=count($finance_waiting)?> học viên chờ thanh toán</strong>
+                <small class="text-muted ml-1">Đã tạm ứng + đã đạt DAT, chưa thanh toán · tổng tạm ứng <?=$tcMoney($waitSum)?> đ. Bấm vào dòng để mở khóa.</small></summary>
+            <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Học viên</th><th>Khóa</th><th>Hạng · Nhóm</th><th>Giáo viên</th><th>Ngày tạm ứng</th><th class="text-right">Đã tạm ứng (đ)</th><th></th></tr></thead><tbody>
+            <?php foreach($finance_waiting as $w): ?>
+                <tr><td><strong><?=htmlspecialchars($w['hoten'])?></strong><div class="dt-sub"><?=htmlspecialchars($w['cccd'])?></div></td>
+                    <td><?=htmlspecialchars(trim((string)$w['ten_khoa']) !== '' ? $w['ten_khoa'] : $w['ma_khoa'])?></td>
+                    <td><?=htmlspecialchars($w['hang'])?> <span class="dt-tag <?=$w['nhom']==='BT'?'is-muted':''?>"><?=htmlspecialchars($w['nhom'])?></span></td>
+                    <td><?=htmlspecialchars($w['gv_hoten'])?></td>
+                    <td><?=$w['ngay_tu'] ? date('d/m/Y', strtotime($w['ngay_tu'])) : ''?></td>
+                    <td class="text-right"><?=$tcMoney($w['tam_ung'])?></td>
+                    <td class="text-right"><a class="btn btn-xs btn-outline-primary" href="<?=htmlspecialchars('index.php?'.http_build_query(array('com'=>'daotao','act'=>'taichinh','id_khoa'=>(int)$w['id_khoa'],'hl'=>$w['cccd'])))?>#tc-list">Thanh toán <i class="fas fa-chevron-right" aria-hidden="true"></i></a></td></tr>
+            <?php endforeach; ?>
+            </tbody></table></div>
+        </details>
+        <?php endif; ?>
+
         <?php if(!empty($finance_due)): $dueLate = count(array_filter($finance_due, function($x) { return $x['con_lai'] < 0; })); ?>
         <details class="tc-due mb-3" <?=$finance_course ? '' : 'open'?>>
             <summary><i class="fas fa-bell mr-1" aria-hidden="true"></i><strong><?=count($finance_due)?> khóa cần tạm ứng</strong>
@@ -111,9 +129,9 @@
                 <div class="form-row"><?=$tcField('luong_A','A · B số sàn','đ/km')?><?=$tcField('luong_B','B · số tự động','đ/km')?><?=$tcField('luong_C1','C1 · số sàn','đ/km')?><?=$tcField('luong_E','E · B lên C, CE','đ/km')?></div>
                 <div class="tc-config-title"><i class="fas fa-road" aria-hidden="true"></i>Định mức km tính nhiên liệu</div>
                 <div class="form-row"><?=$tcField('km_b1_san','B số sàn · số sàn','km')?><?=$tcField('km_b1_td','B số sàn · tự động','km')?><?=$tcField('km_b11_td','B tự động','km')?><?=$tcField('km_c1_san','C1 · số sàn','km')?><?=$tcField('km_c1_td','C1 · tự động','km')?><?=$tcField('km_c_san','B lên C, CE','km')?></div>
-                <div class="tc-config-title"><i class="fas fa-gas-pump" aria-hidden="true"></i>Tiêu hao &amp; học hình (CK)</div>
+                <div class="tc-config-title"><i class="fas fa-gas-pump" aria-hidden="true"></i>Tiêu hao &amp; học hình (CK; khóa chưa nhập hệ đào tạo tính như CK)</div>
                 <div class="form-row"><?=$tcField('hao_xang_7','Xăng xe 7 chỗ','lít/100km')?><?=$tcField('hao_xang','Xăng xe 4 chỗ','lít/100km')?><?=$tcField('hao_dau','Dầu','lít/100km')?><?=$tcField('hinh_lit_gio','Học hình','lít/giờ')?><?=$tcField('hinh_gio','Học hình','giờ')?><?=$tcField('hinh_don_gia','Lương học hình / HV','đ')?>
-                <div class="col-6 col-md-3 col-xl-2 form-group mb-2"><label class="small mb-0">Xe mặc định</label><select class="form-control form-control-sm" name="cfg[xe_mac_dinh]"<?=$tcIsAdmin ? '' : ' disabled'?>><option value="7" <?=(int)$tcCfg['xe_mac_dinh']!==4?'selected':''?>>Xe 7 chỗ</option><option value="4" <?=(int)$tcCfg['xe_mac_dinh']===4?'selected':''?>>Xe 4 chỗ</option></select></div></div>
+                <div class="col-6 col-md-3 col-xl-2 form-group mb-2"><label class="small mb-0">Loại xe mặc định (GV chưa chọn)</label><select class="form-control form-control-sm" name="cfg[xe_mac_dinh]"<?=$tcIsAdmin ? '' : ' disabled'?>><option value="7" <?=(int)$tcCfg['xe_mac_dinh']!==4?'selected':''?>>Xe 7 chỗ</option><option value="4" <?=(int)$tcCfg['xe_mac_dinh']===4?'selected':''?>>Xe 4 chỗ</option></select></div></div>
                 <div class="tc-config-title"><i class="fas fa-file-signature" aria-hidden="true"></i>Tiêu đề &amp; người ký trên Excel xuất theo mẫu</div>
                 <div class="form-row"><?php foreach(array('don_vi'=>'Đơn vị (dòng 1)','cong_ty'=>'Công ty (dòng 2)','ky_giam_doc'=>'Giám đốc','ky_bp2'=>'BP tiếp nhận hồ sơ / Chiêu sinh','ky_nguoi_lap'=>'Người lập') as $key => $label): ?><div class="col-12 col-md-6 col-xl-4 form-group mb-2"><label class="small mb-0"><?=$label?></label><input type="text" maxlength="120" class="form-control form-control-sm" name="cfg[<?=$key?>]" value="<?=htmlspecialchars((string)$tcCfg[$key])?>"<?=$tcIsAdmin ? '' : ' disabled'?>></div><?php endforeach; ?></div>
                 <div class="tc-config-title"><i class="fas fa-bell" aria-hidden="true"></i>Nhắc tạm ứng</div>

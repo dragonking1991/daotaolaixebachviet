@@ -81,7 +81,7 @@ try
     }
     u8_check(count(u8_query('select id from #_dt_taichinh where id_hocvien in (?,?)',array_values($ids)))===0,'Invalid CK advance amounts / missing X1 must not be saved');
     $formulaStudent=$d->rawQueryOne('select h.*,k.he_daotao as he_khoa from #_dt_hocvien h inner join #_dt_khoa k on k.id=h.id_khoa where h.id=?',array($ids[1]));
-    $expectAdvance=dt_tc_group($formulaStudent)==='CK' ? (int)round(20000*(2*10+770*0.13+40*0.13)) : (int)round(20000*(770*0.13+40*0.13));
+    $expectAdvance=dt_tc_group($formulaStudent)==='CK' ? (int)round(20000*(2*10+770*0.14+40*0.14)) : (int)round(20000*(770*0.14+40*0.14));
     u8_check(dt_tc_advance_formula($formulaStudent,dt_tc_config(),20000,18000)===$expectAdvance,'Advance formula must be fixed-km fuel (+ CK yard) at X1/D1');
     $_POST['so_tien_tu']=array_fill_keys(array_values($ids),'500000');
     u8_action('dt_finance_save');
@@ -101,11 +101,11 @@ try
     $_POST['gia_xang']='24000'; $_POST['request_key']=bin2hex(random_bytes(16));
     u8_action('dt_finance_save');
     $payments=u8_query("select id_hocvien,so_tien,tien_luong,tien_nhien_lieu,gia_xang,chi_tiet from #_dt_taichinh where id_hocvien in (?,?) and loai='thanh_toan' order by id_hocvien",array_values($ids));
-    // X=(20000+24000)/2=22000; lương = hình 100000 (nhập tay) + A 2500×770 km + B 2300×40 km + khấu hao 50000; NL xe 7 chỗ = 22000×(2×10 + 770×0,13 + 40×0,13)
-    u8_check(count($payments)===2 && (int)$payments[0]['tien_luong']===2167000 && (int)$payments[0]['tien_nhien_lieu']===2756600 && (int)$payments[0]['so_tien']===4423600,'B số sàn CK payment formula mismatch: '.json_encode($payments[0]));
-    u8_check((int)$payments[1]['tien_luong']===2167000 && (int)$payments[1]['so_tien']===4423600 && (int)$payments[1]['gia_xang']===24000,'Second student (DAT override, no DAT hours) must still get fixed-km salary and fuel minus advance: '.json_encode($payments[1]));
+    // X=(20000+24000)/2=22000; lương = hình 100000 (nhập tay) + A 2500×770 km + B 2300×40 km + khấu hao 50000; NL xe 7 chỗ = 22000×(2×10 + 770×0,14 + 40×0,14)
+    u8_check(count($payments)===2 && (int)$payments[0]['tien_luong']===2167000 && (int)$payments[0]['tien_nhien_lieu']===2934800 && (int)$payments[0]['so_tien']===4601800,'B số sàn CK payment formula mismatch: '.json_encode($payments[0]));
+    u8_check((int)$payments[1]['tien_luong']===2167000 && (int)$payments[1]['so_tien']===4601800 && (int)$payments[1]['gia_xang']===24000,'Second student (DAT override, no DAT hours) must still get fixed-km salary and fuel minus advance: '.json_encode($payments[1]));
     $detail=json_decode($payments[0]['chi_tiet'],true);
-    u8_check($detail['gia_xang_bq']===22000 && $detail['tam_ung_tru']===500000 && $detail['nhien_lieu_con_lai']===2256600,'Stored payment detail must keep the average price and fuel after advance');
+    u8_check($detail['gia_xang_bq']===22000 && $detail['tam_ung_tru']===500000 && $detail['nhien_lieu_con_lai']===2434800,'Stored payment detail must keep the average price and fuel after advance');
     $_POST['request_key']=bin2hex(random_bytes(16)); u8_action('dt_finance_save',false);
     $_POST['ids']=array($studentIds['CE'][1]); u8_action('dt_finance_save',false);
     echo "PASS finance: advance before DAT with fuel prices, DAT gate, fixed-km salary, fuel by average price minus advance, duplicates and cross-course rejection\n";
@@ -114,7 +114,7 @@ try
     $bt=dt_tc_calc(array('hang'=>'B11','he_daotao'=>'BT','hoten'=>'BT'),array('a'=>12,'c'=>12,'d'=>0),$config,array('gia_xang'=>24000),400000);
     u8_check($bt['nhom']==='BT' && $bt['tong_luong']===900000 && $bt['tong_nhien_lieu']===0 && $bt['thuc_chi']===900000,'BT payment must use fixed salary and not deduct the tracked advance');
     $c1=dt_tc_calc(array('hang'=>'C1','he_daotao'=>'GTT'),array('a'=>24,'c'=>1,'d'=>23),$config,array('gia_xang'=>20000,'gia_dau'=>20000,'gia_dau_tu'=>18000),0);
-    u8_check($c1['nhom']==='DAT' && $c1['tong_luong']===3000*795+2300*30 && $c1['tong_nhien_lieu']===(int)round(19000*795*0.14)+(int)round(20000*30*0.13),'C1 DAT must use diesel for manual km, petrol for auto km and no yard fuel');
+    u8_check($c1['nhom']==='DAT' && $c1['tong_luong']===3000*795+2300*30 && $c1['tong_nhien_lieu']===(int)round(19000*795*0.14)+(int)round(20000*30*0.14),'C1 DAT must use diesel for manual km, petrol for auto km and no yard fuel');
     $ceCalc=dt_tc_calc(array('hang'=>'CE','he_daotao'=>'CK'),array('a'=>6,'c'=>0,'d'=>6),$config,array('gia_dau'=>20000),0);
     u8_check($ceCalc['tong_luong']===3300*210 && $ceCalc['tong_nhien_lieu']===(int)round(20000*210*0.14) && count($ceCalc['lines'])===1,'CE must use E × 210 km and 210 km diesel only');
     echo "PASS finance formulas: BT fixed salary, C1 diesel/petrol split, CE rate E\n";

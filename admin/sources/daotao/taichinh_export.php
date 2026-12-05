@@ -15,7 +15,7 @@ function dt_finance_mau_rows($kind, $course, $from, $to, $config)
 {
 	global $d;
 	$sql = "select f.id as fid, f.so_tien as f_so_tien, f.gia_xang as f_xang, f.gia_dau as f_dau, f.chi_tiet as f_ct, f.ngay as f_ngay,
-		h.*, k.he_daotao as he_khoa, k.ma_khoa as k_ma, k.ten_khoa as k_ten
+		h.*, coalesce(nullif(h.gv_hoten,''),(select x.gv_hoten from #_xd_hocvien x where x.cccd=h.cccd and x.gv_hoten<>'' limit 1),'') as gv_hoten, k.he_daotao as he_khoa, k.ma_khoa as k_ma, k.ten_khoa as k_ten
 		from #_dt_taichinh f inner join #_dt_hocvien h on h.id=f.id_hocvien inner join #_dt_khoa k on k.id=h.id_khoa
 		where f.loai=? and h.id_khoa=?";
 	$params = array($kind, $course);

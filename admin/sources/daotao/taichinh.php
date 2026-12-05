@@ -129,7 +129,7 @@ function dt_finance_calc_student($student, $ledger, $config, $input)
 function dt_finance_list()
 {
 	global $d, $func, $tcPaidIds, $finance_students, $finance_courses, $finance_history, $finance_course, $finance_group,
-		$finance_source, $finance_source_courses, $finance_source_course, $finance_source_paging, $finance_config, $finance_due, $finance_search, $finance_search_rows, $finance_teachers;
+		$finance_source, $finance_source_courses, $finance_source_course, $finance_source_paging, $finance_config, $finance_due, $finance_waiting, $finance_search, $finance_search_rows, $finance_teachers;
 	dt_finance_ensure_schema();
 	$finance_teachers = array();
 	$finance_search = trim((string)dt_req('q'));
@@ -140,6 +140,7 @@ function dt_finance_list()
 	$finance_students = array(); $finance_history = array();
 	$finance_config = dt_tc_config();
 	$finance_due = dt_tc_due_courses($finance_config);
+	$finance_waiting = dt_finance_waiting_list();
 	$finance_source_course = trim((string)dt_req('source_khoa'));
 	$finance_source_courses = $d->rawQuery("select x.khoa,count(distinct x.id) as total,max(k.ten_khoa) as ten_khoa,
 		sum(x.hoc_phi>0 or x.hoc_phi_da_dong>0 or x.hoc_phi_con_thieu>0 or x.tam_ung_nguon>0 or x.thanh_toan_luong_nguon>0 or x.mien_giam>0) as co_so_lieu
@@ -152,7 +153,7 @@ function dt_finance_list()
 	$finance_source_paging = $func->pagination($finance_source['total'],30,max(1,(int)dt_req('p',1)),$sourceUrl);
 	if(empty($_SESSION['dt_finance_csrf'])) $_SESSION['dt_finance_csrf'] = bin2hex(random_bytes(24));
 	if(!$finance_course) return;
-	$rows = $d->rawQuery("select h.*, k.he_daotao as he_khoa, coalesce(f.tam_ung,0) as tam_ung, coalesce(f.thanh_toan,0) as thanh_toan, coalesce(f.da_tt,0) as da_tt
+	$rows = $d->rawQuery("select h.*, coalesce(nullif(h.gv_hoten,''),(select x.gv_hoten from #_xd_hocvien x where x.cccd=h.cccd and x.gv_hoten<>'' limit 1),'') as gv_hoten, k.he_daotao as he_khoa, coalesce(f.tam_ung,0) as tam_ung, coalesce(f.thanh_toan,0) as thanh_toan, coalesce(f.da_tt,0) as da_tt
 		from #_dt_hocvien h inner join #_dt_khoa k on k.id=h.id_khoa left join
 		(select id_hocvien, sum(case when loai='tam_ung' then so_tien else 0 end) as tam_ung,
 		sum(case when loai='thanh_toan' then so_tien else 0 end) as thanh_toan,
@@ -181,11 +182,33 @@ function dt_finance_list()
 	}
 	$tcPaidIds = array();
 	foreach((array)$d->rawQuery('select distinct f.id_hocvien from #_dt_taichinh f inner join #_dt_hocvien h on h.id=f.id_hocvien where h.id_khoa=? and f.loai=\'thanh_toan\'', array($finance_course)) as $paid) $tcPaidIds[(int)$paid['id_hocvien']] = true;
-	$finance_history = $d->rawQuery('select f.*,h.hoten,h.cccd,h.gv_hoten from #_dt_taichinh f inner join #_dt_hocvien h on h.id=f.id_hocvien where h.id_khoa=? order by f.id desc limit 500', array($finance_course));
+	$finance_history = $d->rawQuery("select f.*,h.hoten,h.cccd,coalesce(nullif(h.gv_hoten,''),(select x.gv_hoten from #_xd_hocvien x where x.cccd=h.cccd and x.gv_hoten<>'' limit 1),'') as gv_hoten from #_dt_taichinh f inner join #_dt_hocvien h on h.id=f.id_hocvien where h.id_khoa=? order by f.id desc limit 500", array($finance_course));
 	$finance_teachers = array();
 	foreach($finance_students as $student) { $teacher = trim((string)$student['gv_hoten']); if($teacher !== '') $finance_teachers[$teacher] = true; }
 	$finance_teachers = array_keys($finance_teachers);
 	usort($finance_teachers, 'dt_vn_name_cmp');
+}
+
+/* Học viên đã tạm ứng, đã đạt DAT nhưng chưa thanh toán (mọi khóa) để theo dõi thanh toán. */
+function dt_finance_waiting_list()
+{
+	global $d;
+	$rows = (array)$d->rawQuery("select h.*, k.he_daotao as he_khoa, k.ma_khoa, k.ten_khoa, coalesce(nullif(h.gv_hoten,''),(select x.gv_hoten from #_xd_hocvien x where x.cccd=h.cccd and x.gv_hoten<>'' limit 1),'') as gv_hoten,
+		f.tam_ung, f.ngay_tu from #_dt_hocvien h inner join #_dt_khoa k on k.id=h.id_khoa
+		inner join (select id_hocvien, sum(case when loai='tam_ung' then so_tien else 0 end) as tam_ung, max(case when loai='tam_ung' then ngay end) as ngay_tu,
+			sum(loai='thanh_toan') as da_tt from #_dt_taichinh group by id_hocvien) f on f.id_hocvien=h.id
+		where f.tam_ung>0 and f.da_tt=0 order by k.id desc");
+	$out = array();
+	foreach($rows as $row)
+	{
+		if(!isset(dt_tc_hang_list()[dt_norm_hang($row['hang'])])) continue;
+		list($passed) = dt_tc_dat_status($row);
+		if(!$passed) continue;
+		$row['nhom'] = dt_tc_group($row);
+		$out[] = $row;
+	}
+	usort($out, function($a, $b) { $c = strcmp($a['ten_khoa'], $b['ten_khoa']); return $c !== 0 ? $c : dt_vn_name_cmp($a['hoten'], $b['hoten']); });
+	return $out;
 }
 
 /* Tìm tổng trên mọi khóa: học viên (tên / CCCD) hoặc giáo viên. */
@@ -193,13 +216,13 @@ function dt_finance_search($keyword)
 {
 	global $d;
 	$like = '%'.str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), mb_substr($keyword, 0, 80)).'%';
-	$rows = (array)$d->rawQuery("select h.id,h.id_khoa,h.hoten,h.cccd,h.hang,h.gv_hoten,k.ma_khoa,k.ten_khoa,
+	$rows = (array)$d->rawQuery("select h.id,h.id_khoa,h.hoten,h.cccd,h.hang,coalesce(nullif(h.gv_hoten,''),(select x.gv_hoten from #_xd_hocvien x where x.cccd=h.cccd and x.gv_hoten<>'' limit 1),'') as gv_hoten,k.ma_khoa,k.ten_khoa,
 		coalesce(sum(case when f.loai='tam_ung' then f.so_tien end),0) as tam_ung,
 		coalesce(sum(case when f.loai='thanh_toan' then f.so_tien end),0) as thanh_toan,
 		coalesce(sum(f.loai='thanh_toan'),0) as da_tt
 		from #_dt_hocvien h inner join #_dt_khoa k on k.id=h.id_khoa left join #_dt_taichinh f on f.id_hocvien=h.id
-		where h.hoten like ? or h.cccd like ? or h.gv_hoten like ?
-		group by h.id order by k.id desc limit 300", array($like, $like, $like));
+		where h.hoten like ? or h.cccd like ? or h.gv_hoten like ? or exists (select 1 from #_xd_hocvien x where x.cccd=h.cccd and x.gv_hoten like ?)
+		group by h.id order by k.id desc limit 300", array($like, $like, $like, $like));
 	dt_vn_sort_by($rows, 'hoten');
 	return $rows;
 }
@@ -390,7 +413,7 @@ function dt_finance_entry_change($delete)
 function dt_finance_export_payments($course)
 {
 	global $d;
-	$rows = $d->rawQuery("select f.*,h.hoten,h.cccd,h.hang,h.gv_hoten,k.ma_khoa,k.ten_khoa from #_dt_taichinh f
+	$rows = $d->rawQuery("select f.*,h.hoten,h.cccd,h.hang,coalesce(nullif(h.gv_hoten,''),(select x.gv_hoten from #_xd_hocvien x where x.cccd=h.cccd and x.gv_hoten<>'' limit 1),'') as gv_hoten,k.ma_khoa,k.ten_khoa from #_dt_taichinh f
 		inner join #_dt_hocvien h on h.id=f.id_hocvien inner join #_dt_khoa k on k.id=h.id_khoa
 		where f.loai='thanh_toan' and h.id_khoa=? order by h.gv_hoten asc, h.hoten asc", array($course));
 	$out = array();

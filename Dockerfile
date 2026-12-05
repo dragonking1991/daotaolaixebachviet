@@ -38,6 +38,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-dejavu \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
+# LibreOffice Writer + font Liberation để xuất PDF Mẫu 03/BV. Bullseye đã EOL nên lấy gói từ archive;
+# lỗi cài đặt không làm hỏng build (hệ thống tự chuyển sang xuất .docx gộp).
+RUN (apt-get update && curl -fsSL -o /tmp/lo-writer.deb http://archive.debian.org/debian-security/pool/updates/main/libr/libreoffice/libreoffice-writer_7.0.4-4+deb11u13_$(dpkg --print-architecture).deb \
+    && apt-get install -y --no-install-recommends /tmp/lo-writer.deb fonts-liberation) || echo "Bo qua cai libreoffice-writer"; \
+    rm -f /tmp/lo-writer.deb; apt-get clean; rm -rf /var/lib/apt/lists/*
+
 # Set PHP config
 RUN echo "upload_max_filesize = 64M" > /usr/local/etc/php/conf.d/uploads.ini \
     && echo "post_max_size = 64M" >> /usr/local/etc/php/conf.d/uploads.ini \
