@@ -3,6 +3,11 @@ if(!defined('SOURCES')) die("Error");
 
 /* ============================ Xuất Excel bảng kê (mỗi giáo viên 1 sheet) ============================ */
 
+function xd_export_bangke_hocviens($d, $idBangke)
+{
+	return $d->rawQuery("select * from #_xd_hocvien where id_bangke = ? and ".xd_not_ce_sql()." order by gv_hoten asc, ".xd_hocvien_order_clause(), array((int)$idBangke));
+}
+
 function xd_export_bangke_excel($d, $idBangke, $today, $ky, $onlyGvKey = '', $previewSelected = array(), $fromDate = '', $toDate = '', $allPreview = false)
 {
 	require_once LIBRARIES.'PHPExcel.php';
@@ -13,7 +18,7 @@ function xd_export_bangke_excel($d, $idBangke, $today, $ky, $onlyGvKey = '', $pr
 	if($idBangke > 0)
 	{
 		$hoadons = $d->rawQuery("select * from #_xd_hoadon where id_bangke = ? order by gv_hoten asc, ngay_hoa_don asc, id asc", array($idBangke));
-		$hocviens = $d->rawQuery("select * from #_xd_hocvien where id_bangke = ? order by gv_hoten asc, ".xd_hocvien_order_clause(), array($idBangke));
+		$hocviens = xd_export_bangke_hocviens($d, $idBangke);
 	}
 	else
 	{
