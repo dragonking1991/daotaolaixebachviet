@@ -11,9 +11,10 @@
                 'tonghop'  => array('label' => 'Tổng hợp', 'actions' => array('view','export')),
                 'kythi'    => array('label' => 'Ngày kiểm tra', 'actions' => array('view','edit','delete','import','export')),
                 'lichon'   => array('label' => 'Lịch ôn sát hạch', 'actions' => array('view','edit','delete','export')),
-                'ketqua'   => array('label' => 'Kết quả đào tạo', 'actions' => array('view','export')),
+                'ketqua'   => array('label' => 'Kết quả đào tạo', 'actions' => array('view','export','import')),
                 'htkh'     => array('label' => 'Số giấy HTKH', 'actions' => array('view','edit','delete','import','export')),
                 'sathach'  => array('label' => 'Kết quả sát hạch', 'actions' => array('view','edit','delete','import','export')),
+                'thongke'  => array('label' => 'Thống kê hồ sơ', 'actions' => array('view','export')),
                 'luutru'   => array('label' => 'Lưu trữ giáo vụ', 'actions' => array('view','import','delete')),
 				'taichinh' => array('label' => 'Học phí, tạm ứng, thanh toán', 'actions' => array('view','tamung','thanhtoan','change','cauhinh','export')),
             );

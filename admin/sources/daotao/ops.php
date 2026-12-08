@@ -56,7 +56,7 @@ function dt_import_module_from_act()
 {
 	$act = (string)($_GET['act'] ?? '');
 	$map = array('uploadKhoaExcel' => 'khoa', 'uploadHocvienExcel' => 'hocvien', 'uploadXeExcel' => 'xe', 'uploadGiaovienExcel' => 'giaovien',
-		'uploadLythuyetExcel' => 'lythuyet', 'uploadCabinExcel' => 'cabin', 'uploadDatExcel' => 'dat', 'kythiImportExcel' => 'ky_thi',
+		'uploadLythuyetExcel' => 'lythuyet', 'uploadCabinExcel' => 'cabin', 'uploadDatExcel' => 'dat', 'kythiImportExcel' => 'ky_thi', 'ketquaImportExcel' => 'ky_thi',
 		'kythiImportRoster' => 'ky_thi_roster', 'uploadHtkhExcel' => 'htkh', 'uploadSathachExcel' => 'sat_hach_tong_hop');
 	return $map[$act] ?? $act;
 }

@@ -23,7 +23,7 @@ function menu_dom($html)
     return new DOMXPath($document);
 }
 $expected = array('dashboard','khoa','hocvien','giaovien','xe','luutru','importHistory','lythuyet','dieukienDat','cabinkq','hinh','dat',
-    'lichon','tonghop','kythi','ketquadaotao','htkh','sathach','taichinh','audit','backup','congGvConfig');
+    'lichon','tonghop','kythi','ketquadaotao','htkh','sathach','thongke','taichinh','audit','backup','congGvConfig');
 $html = training_menu_render(array('daotao_man'));
 $xpath = menu_dom($html);
 menu_check($xpath->query('//li[@data-training-group]')->length === 6, 'Expected exactly six themed groups');

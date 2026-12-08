@@ -16,9 +16,9 @@ function admin_csrf_modules()
 			'giaovien', 'gvLuong', 'exportGiaovien', 'uploadGiaovien', 'lythuyet', 'exportLythuyet', 'uploadLythuyet',
 			'cabinkq', 'exportCabin', 'uploadCabin', 'hinh', 'exportHinh', 'dat', 'exportDat', 'uploadDat',
 			'tonghop', 'exportTonghop', 'kythi', 'kythiDetail', 'exportKythi', 'exportKythiKetqua', 'exportKythiMau3', 'kythiUpload', 'kythiRoster', 'kythiTracuu',
-			'ketquadaotao', 'exportKetqua', 'htkh', 'uploadHtkh', 'exportHtkh', 'htkhPrint', 'htkhPrintKy', 'htkhExcelKy', 'htkhWordKy', 'importTemplate', 'importHistory', 'importErrors',
+			'ketquadaotao', 'exportKetqua', 'ketquaImport', 'htkh', 'uploadHtkh', 'exportHtkh', 'htkhPrint', 'htkhPrintKy', 'htkhExcelKy', 'htkhWordKy', 'importTemplate', 'importHistory', 'importErrors',
 			'luutru', 'luutruFile',
-			'sathach', 'sathachTracuu', 'uploadSathach', 'exportSathach', 'lichon', 'lichonDetail', 'exportLichon', 'exportLichonDk', 'audit', 'backup', 'backupDownload', 'congGvConfig',
+			'sathach', 'sathachTracuu', 'uploadSathach', 'exportSathach', 'thongke', 'exportThongke', 'lichon', 'lichonDetail', 'exportLichon', 'exportLichonDk', 'audit', 'backup', 'backupDownload', 'congGvConfig',
 		),
 		'xangdau' => array(
 			'', 'khoa', 'config', 'hoadon', 'uploadHoadon', 'hocvien', 'ce', 'ceInvoiceTemplate', 'uploadHocvien', 'importTemplate', 'importHistory', 'importErrors',

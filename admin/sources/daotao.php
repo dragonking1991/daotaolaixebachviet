@@ -28,6 +28,7 @@ require_once SOURCES.'daotao/ketquadaotao.php';
 require_once SOURCES.'daotao/htkh.php';
 require_once SOURCES.'daotao/luutru.php';
 require_once SOURCES.'daotao/sathach.php';
+require_once SOURCES.'daotao/thongke.php';
 require_once SOURCES.'daotao/conggv.php';
 require_once SOURCES.'daotao/lichon.php';
 $DT_MAN = array('daotao_man');
@@ -257,7 +258,13 @@ switch($act)
 
 	/* ---------- Thông tin kết quả đào tạo ---------- */
 	case "ketquadaotao":  dt_guard(dt_p('ketqua','view')); dt_ketqua_list();   $template = "daotao/ketquadaotao/items"; break;
+	case "ketquaImport":  dt_guard(dt_p('ketqua','import')); $template = "daotao/ketquadaotao/import"; break;
+	case "ketquaImportExcel": dt_guard(dt_p('ketqua','import')); dt_ketqua_import(); break;
 	case "exportKetqua":  dt_guard(dt_p('ketqua','export')); dt_ketqua_export(); break;
+
+	/* ---------- Thống kê hồ sơ kiểm tra - sát hạch ---------- */
+	case "thongke":       dt_guard(dt_p('thongke','view')); dt_thongke_list(); $template = "daotao/thongke/items"; break;
+	case "exportThongke": dt_guard(dt_p('thongke','export')); dt_thongke_export(); break;
 
 	/* ---------- Số giấy HTKH ---------- */
 	case "htkh":            dt_guard(dt_p('htkh','view')); dt_htkh_list();   $template = "daotao/htkh/items"; break;

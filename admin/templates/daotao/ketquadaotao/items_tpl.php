@@ -12,7 +12,7 @@
 		<div class="card-header">
 			<h3 class="card-title"><strong>Thông tin kết quả đào tạo</strong> <span class="dt-count"><?=number_format((int)$total_items)?></span></h3>
 			<?php if((int)$total_items > count($items)): ?><div class="alert alert-warning py-1 px-2 mb-0 mt-2 small w-100">Đang hiển thị <?=number_format(count($items))?> / <?=number_format((int)$total_items)?> học viên. Thu hẹp bộ lọc (khóa, CCCD, họ tên) hoặc bấm Xuất Excel để lấy đầy đủ.</div><?php endif; ?>
-			<div class="card-tools"><?php if(dt_can('ketqua','export')): ?><a href="<?=dt_export_link('exportKetqua', array('id_ky','id_khoa','cccd','hoten','ma_khoa'))?>" class="btn btn-sm bg-gradient-info" title="<?=$filters['id_ky'] ? 'Xuất cùng mẫu TTSH như Xuất kết quả kiểm tra của Ngày kiểm tra' : ''?>"><i class="fas fa-file-excel mr-1"></i><?=$filters['id_ky'] ? 'Xuất Excel (mẫu TTSH)' : 'Xuất Excel'?></a><?php endif; ?></div>
+			<div class="card-tools"><?php if(dt_can('ketqua','import')): ?><a href="index.php?com=daotao&act=ketquaImport" class="btn btn-sm bg-gradient-success mr-1"><i class="fas fa-file-import mr-1"></i>Import Excel</a><?php endif; ?><?php if(dt_can('ketqua','export')): ?><a href="<?=dt_export_link('exportKetqua', array('id_ky','id_khoa','cccd','hoten','ma_khoa'))?>" class="btn btn-sm bg-gradient-info" title="<?=$filters['id_ky'] ? 'Xuất cùng mẫu TTSH như Xuất kết quả kiểm tra của Ngày kiểm tra' : ''?>"><i class="fas fa-file-excel mr-1"></i><?=$filters['id_ky'] ? 'Xuất Excel (mẫu TTSH)' : 'Xuất Excel'?></a><?php endif; ?></div>
 		</div>
 		<div class="card-body">
 			<form method="get" class="form-inline mb-3">
@@ -37,11 +37,11 @@
 					<tr>
 						<th rowspan="2">Học viên</th><th rowspan="2">Hạng</th><th rowspan="2">Khóa</th><th rowspan="2">Giáo viên</th>
 						<th colspan="2" class="text-center">Thực hành hình</th><th colspan="2" class="text-center">DAT</th>
-						<th colspan="5" class="text-center">Kết quả kiểm tra</th>
+						<th rowspan="2">Ngày KT</th><th colspan="6" class="text-center">Kết quả kiểm tra</th>
 					</tr>
 					<tr>
 						<th>Giờ</th><th>Km</th><th>Giờ</th><th>Km</th>
-						<th>LT</th><th>Hình</th><th>Đường</th><th>Chữ chi</th><th>Kết luận</th>
+						<th>LT</th><th>MP</th><th>Hình</th><th>Đường</th><th>Chữ chi</th><th>Kết luận</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -55,14 +55,16 @@
 						<td><?=htmlspecialchars($s['hinh']['km'])?></td>
 						<td><?=htmlspecialchars($agg['a'])?></td>
 						<td><?=htmlspecialchars($agg['e'])?></td>
+						<td><?=($ex && !empty($ex['ngay_kt'])) ? date('d/m/Y', strtotime($ex['ngay_kt'])) : '—'?></td>
 						<td><?=$ex?htmlspecialchars($ex['diem_lt'].' / '.$ex['lt']):'—'?></td>
+						<td><?=($ex && (($ex['diem_mp'] ?? '') !== '' || ($ex['mp'] ?? '') !== '')) ? htmlspecialchars(trim(($ex['diem_mp'] ?? '').' / '.($ex['mp'] ?? ''), ' /')) : '—'?></td>
 						<td><?=$ex?htmlspecialchars($ex['diem_hinh'].' / '.$ex['hinh']):'—'?></td>
 						<td><?=$ex?htmlspecialchars($ex['diem_duong'].' / '.$ex['duong']):'—'?></td>
 						<td><?=$ex?htmlspecialchars($ex['chu_chi']):'—'?></td>
 						<td><?php if($ex && $ex['ket_luan']!==''): ?><span class="badge badge-<?=($ex['ket_luan']==='Đạt')?'success':'danger'?>"><?=htmlspecialchars($ex['ket_luan'])?></span><?php else: ?>—<?php endif; ?></td>
 					</tr>
 					<?php endforeach; else: ?>
-					<tr><td colspan="13" class="text-center text-muted p-3">Chọn ngày kiểm tra, khóa hoặc nhập điều kiện để xem kết quả đào tạo kết hợp kết quả kiểm tra.</td></tr>
+					<tr><td colspan="15" class="text-center text-muted p-3">Chọn ngày kiểm tra, khóa hoặc nhập điều kiện để xem kết quả đào tạo kết hợp kết quả kiểm tra.</td></tr>
 					<?php endif; ?>
 				</tbody>
 			</table>

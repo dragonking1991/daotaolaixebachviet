@@ -30,6 +30,7 @@ $dt_menu = array(
     'ketquadaotao' => 'Kết quả đào tạo',
     'htkh' => 'Số giấy HTKH',
     'sathach' => 'Kết quả sát hạch',
+    'thongke' => 'Thống kê hồ sơ',
     'taichinh' => 'Học phí, tạm ứng, thanh toán',
     'audit' => 'Nhật ký thao tác',
     'backup' => 'Sao lưu & khôi phục',
@@ -39,14 +40,14 @@ $dt_menu_sec = array(
     'dashboard' => '_man', 'khoa' => 'khoa', 'hocvien' => 'hocvien', 'xe' => 'xe', 'luutru' => 'luutru', 'importHistory' => 'hocvien',
     'giaovien' => 'giaovien', 'lythuyet' => 'lythuyet', 'dieukienDat' => 'lythuyet', 'cabinkq' => 'cabinkq', 'hinh' => 'hinh',
     'dat' => 'dat', 'tonghop' => 'tonghop', 'kythi' => 'kythi', 'lichon' => 'lichon', 'ketquadaotao' => 'ketqua',
-    'htkh' => 'htkh', 'sathach' => 'sathach', 'audit' => '_man', 'backup' => '_man',
+    'htkh' => 'htkh', 'sathach' => 'sathach', 'thongke' => 'thongke', 'audit' => '_man', 'backup' => '_man',
     'congGvConfig' => '_man', 'taichinh' => 'taichinh',
 );
 $dt_groups = array(
     'records' => array('label'=>'Hồ sơ & nguồn lực', 'icon'=>'users', 'items'=>array('khoa','hocvien','giaovien','xe','luutru','importHistory')),
     'study' => array('label'=>'Quá trình học', 'icon'=>'book', 'items'=>array('lythuyet','dieukienDat','cabinkq','hinh','dat')),
     'schedule' => array('label'=>'Lịch ôn & sát hạch', 'icon'=>'calendar-alt', 'items'=>array('lichon')),
-    'completion' => array('label'=>'Kiểm tra & hoàn tất', 'icon'=>'clipboard-check', 'items'=>array('tonghop','kythi','ketquadaotao','htkh','sathach')),
+    'completion' => array('label'=>'Kiểm tra & hoàn tất', 'icon'=>'clipboard-check', 'items'=>array('tonghop','kythi','ketquadaotao','htkh','sathach','thongke')),
     'finance' => array('label'=>'Tài chính', 'icon'=>'hand-holding-usd', 'items'=>array('taichinh')),
     'management' => array('label'=>'Quản trị', 'icon'=>'cogs', 'items'=>array('audit','backup','congGvConfig')),
 );

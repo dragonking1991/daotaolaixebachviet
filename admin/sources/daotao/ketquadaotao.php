@@ -45,6 +45,7 @@ function dt_ketqua_rows($f, $limit = 1000, &$matched = null)
 	{
 		$out = array();
 		$rows = dt_ketqua_ky_rows($f);
+		$kyInfo = $d->rawQueryOne("select ngay_kt from #_dt_ky_thi where id = ? limit 0,1", array($f['id_ky']));
 		$matched = count($rows);
 		foreach($rows as $i => $r)
 		{
@@ -59,7 +60,7 @@ function dt_ketqua_rows($f, $limit = 1000, &$matched = null)
 				$sum = array('hinh' => array('gio' => $snap['gio_h'] ?? '', 'km' => $snap['km_h'] ?? ''), 'dat' => array('agg' => array('a' => $snap['gio_d'] ?? '', 'e' => $snap['km_d'] ?? '')));
 			}
 			$hv = array('hoten' => $id['hoten'], 'cccd' => $r['cccd'], 'hang' => $id['hang'], 'ma_khoa' => $id['ma_khoa'], 'ten_khoa' => $id['ten_khoa'], 'gv_hoten' => $id['giaovien']);
-			$out[] = array('hv' => $hv, 'sum' => $sum, 'exam' => (int)$r['co_ket_qua'] === 1 ? $r : null);
+			$out[] = array('hv' => $hv, 'sum' => $sum, 'exam' => (int)$r['co_ket_qua'] === 1 ? array_merge($r, array('ngay_kt' => $kyInfo['ngay_kt'] ?? '')) : null);
 		}
 		return $out;
 	}
@@ -122,4 +123,109 @@ function dt_ketqua_export()
 			$ex ? $ex['diem_hinh'] : '', $ex ? $ex['hinh'] : '', $ex ? $ex['diem_duong'] : '', $ex ? $ex['duong'] : '', $ex ? $ex['chu_chi'] : '', $ex ? $ex['diem_chu_chi'] : '', $ex ? $ex['ket_luan'] : '');
 	}
 	dt_xlsx_simple('Ket qua dao tao', 'ket-qua-dao-tao-'.date('Ymd_His').'.xlsx', $headers, $out, array(1, 4));
+}
+
+/* Ngày kiểm tra ghi ở phần đầu file ("ĐỦ ĐIỀU KIỆN KIỂM TRA NGÀY dd/mm/yyyy"), dạng Y-m-d. */
+function dt_ketqua_header_date($sheet, $headerRow, $highestCol)
+{
+	for($r = 1; $r < $headerRow; $r++)
+	{
+		for($c = 0; $c <= $highestCol; $c++)
+		{
+			$text = trim((string)$sheet->getCellByColumnAndRow($c, $r)->getValue());
+			if($text !== '' && strpos(dt_norm_header($text), 'ngay') !== false && preg_match('/\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{4}/', $text, $m))
+			{
+				$date = dt_parse_date($m[0]);
+				if($date) return $date;
+			}
+		}
+	}
+	return null;
+}
+
+/* Kỳ kiểm tra theo ngày: dùng kỳ có sẵn hoặc tạo mới. */
+function dt_ketqua_ky_by_date($date, &$created)
+{
+	global $d;
+	$ky = $d->rawQueryOne("select id from #_dt_ky_thi where ngay_kt = ? order by id asc limit 0,1", array($date));
+	if($ky) return (int)$ky['id'];
+	$id = $d->insert('dt_ky_thi', array('ten' => 'Kiểm tra ngày '.date('d/m/Y', strtotime($date)), 'ngay_kt' => $date, 'user_tao' => dt_username(), 'ngaytao' => time()));
+	if(!$id) throw new RuntimeException('Không thể tạo kỳ kiểm tra.');
+	$created++;
+	return (int)$id;
+}
+
+/* Import kết quả kiểm tra theo file mẫu: ngày kiểm tra lấy từ ô "Ngày kiểm tra", tiêu đề file hoặc kỳ đã chọn;
+ * hạng/khóa/giáo viên tự lấy từ hệ thống theo CCCD. */
+function dt_ketqua_import()
+{
+	global $d, $func;
+	$back = "index.php?com=daotao&act=ketquaImport";
+	$fixedKy = isset($_POST['id_ky']) ? (int)$_POST['id_ky'] : 0;
+	if($fixedKy && !$d->rawQueryOne("select id from #_dt_ky_thi where id = ? limit 0,1", array($fixedKy)))
+		dt_import_notice("Ngày kiểm tra đã chọn không tồn tại", $back, false);
+	if(!isset($_FILES['file-excel']) || $_FILES['file-excel']['error'] != 0)
+		dt_import_notice("Vui lòng chọn file Excel", $back, false);
+	$file = $_FILES['file-excel'];
+	$ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+	list($sheet, $highestRow, $highestCol) = dt_open_upload_sheet($file, $ext, $back);
+
+	list($headerRow, $map, $score) = dt_find_header_row($sheet, $highestRow, $highestCol, dt_kythi_import_aliases(), array('cccd' => array('cccd','cmt'), 'hoten' => array('hovaten'), 'giaovien' => array('giaovien')));
+	if($score <= 0 || !isset($map['cccd']) || !isset($map['hoten']))
+		dt_import_notice("Không nhận diện được cột 'Họ và tên' và 'CCCD' trong file.", $back, false);
+
+	$defaultDate = $fixedKy ? null : (dt_parse_date($_POST['ngay_kt'] ?? '') ?: dt_ketqua_header_date($sheet, $headerRow, $highestCol));
+	$progressInFile = array_values(array_filter(dt_kythi_progress_fields(), function($f) use ($map) { return isset($map[$f]); }));
+
+	$pending = array(); $seen = array();
+	for($r = $headerRow + 1; $r <= $highestRow; $r++)
+	{
+		$row = dt_read_row($sheet, $r, $highestCol);
+		$cccd = dt_normalize_cccd(dt_val($row, $map, 'cccd'));
+		if(strlen($cccd) < 9)
+		{
+			if(dt_val($row, $map, 'hoten') !== '' || $cccd !== '') dt_import_notice("Dòng $r thiếu hoặc sai CCCD. Chưa lưu dòng nào.", $back, false);
+			continue;
+		}
+		$date = null;
+		if(!$fixedKy)
+		{
+			$rawDate = isset($map['ngay_kt']) ? dt_kythi_cell_date(dt_val($row, $map, 'ngay_kt')) : '';
+			// Ô ngày không phải ngày hợp lệ (vd. ghi chú "KT Lý thuyết") thì dùng ngày chung của file.
+			$date = ($rawDate !== '' ? dt_parse_date($rawDate) : null) ?: $defaultDate;
+			if(!$date) dt_import_notice("Dòng $r chưa xác định được ngày kiểm tra. Chọn ngày kiểm tra bên dưới hoặc thêm cột 'Ngày kiểm tra'. Chưa lưu dòng nào.", $back, false);
+		}
+		$key = ($fixedKy ?: $date).'|'.$cccd;
+		if(isset($seen[$key])) dt_import_notice("Dòng $r trùng CCCD $cccd trong cùng ngày kiểm tra. Chưa lưu dòng nào.", $back, false);
+		$seen[$key] = true;
+		$pending[] = array('row' => $row, 'cccd' => $cccd, 'date' => $date);
+	}
+	if(!$pending) dt_import_notice('File không có học viên hợp lệ.', $back, false);
+	if(!dt_backup_tables(array('dt_ky_thi', 'dt_ky_thi_hv'), 'imp_ketqua')) dt_import_notice('Không thể sao lưu. Chưa lưu dòng nào.', $back, false);
+
+	$ok = 0; $moi = 0; $coKq = 0; $kyTao = 0; $ngoaiHeThong = 0; $kyIds = array();
+	$d->startTransaction();
+	try
+	{
+		foreach($pending as $p)
+		{
+			$idKy = $fixedKy ?: dt_ketqua_ky_by_date($p['date'], $kyTao);
+			$kyIds[$idKy] = true;
+			list($isNew, $hasResult) = dt_kythi_upsert_result_row($idKy, $p['row'], $map, $p['cccd'], $progressInFile);
+			if($isNew) $moi++; else $ok++;
+			if($hasResult) $coKq++;
+			if(!dt_kythi_sys_hocvien($p['cccd'])) $ngoaiHeThong++;
+		}
+		if($d->transactionFailed()) throw new RuntimeException('Lỗi ghi dữ liệu.');
+		if($d->commit() === false) throw new RuntimeException('Không thể hoàn tất import.');
+	}
+	catch(Exception $error)
+	{
+		$d->rollback();
+		dt_import_notice('Import thất bại; đã hoàn tác toàn bộ file, chưa lưu dòng nào. Vui lòng kiểm tra dữ liệu rồi thử lại.', $back, false);
+	}
+	dt_audit('import', 'ky_thi_hv', $ok + $moi, 'ketqua '.$file['name']);
+	dt_log_import('ky_thi', $file['name'], $ok + $moi, 0);
+	$target = count($kyIds) === 1 ? "index.php?com=daotao&act=ketquadaotao&id_ky=".key($kyIds) : "index.php?com=daotao&act=ketquadaotao";
+	dt_import_notice("Import kết quả: cập nhật $ok, thêm mới $moi học viên ($coKq dòng có điểm/kết quả) vào ".count($kyIds)." ngày kiểm tra".($kyTao ? " (tạo mới $kyTao)" : '').".".($ngoaiHeThong ? " $ngoaiHeThong học viên chưa có trong hệ thống Đào tạo (dùng thông tin trong file)." : ''), $target, true);
 }

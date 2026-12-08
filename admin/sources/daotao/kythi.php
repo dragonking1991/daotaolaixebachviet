@@ -268,7 +268,7 @@ function dt_kythi_import_roster()
 	if(!$pending) dt_import_notice('File không có học viên hợp lệ. Giữ nguyên danh sách hiện tại.', $back, false);
 	if(!dt_backup_tables(array('dt_ky_thi_hv'), 'imp_kythi_roster'))
 		dt_import_notice('Không thể sao lưu. Chưa thay đổi danh sách.', $back, false);
-	$them = 0; $capnhat = 0; $coKhoa = 0;
+	$them = 0; $capnhat = 0; $coKhoa = 0; $daDat = array();
 	$d->startTransaction();
 	try
 	{
@@ -278,6 +278,8 @@ function dt_kythi_import_roster()
 			$exist = $d->rawQueryOne('select * from #_dt_ky_thi_hv where id_ky = ? and cccd = ? limit 0,1', array($id, (string)$cccd));
 			$data = dt_kythi_identity($p['sys'], $p['file'], $exist);
 			if($data['ma_khoa'] !== '') $coKhoa++;
+			$prev = dt_kythi_passed_before($cccd, $id);
+			if($prev) $daDat[] = dt_kythi_first($data['hoten'], $prev['hoten']).' ('.$cccd.($prev['ngay_kt'] ? ', đạt ngày '.date('d/m/Y', strtotime($prev['ngay_kt'])) : '').')';
 			if($exist)
 			{
 				$d->where('id', $exist['id']);
@@ -306,7 +308,8 @@ function dt_kythi_import_roster()
 	dt_audit('import', 'ky_thi_hv', count($pending), ($replace ? 'replace ' : 'append ').$file['name'].' id_ky='.$id);
 	dt_log_import('ky_thi_roster', $file['name'], count($pending), 0);
 	$thieuKhoa = count($pending) - $coKhoa;
-	dt_import_notice(($replace ? 'Đã thay thế danh sách: '.count($pending).' học viên. ' : '')."Thêm $them, cập nhật $capnhat học viên. Có mã khóa: $coKhoa".($thieuKhoa ? " ($thieuKhoa học viên chưa có trong hệ thống Đào tạo và file không có mã khóa)" : '').'.', "index.php?com=daotao&act=kythiDetail&id=".$id, true);
+	$canhBao = $daDat ? ' ⚠ Có '.count($daDat).' học viên ĐÃ ĐẠT kiểm tra trước đó, cần kiểm tra lại việc đăng ký: '.implode('; ', array_slice($daDat, 0, 30)).(count($daDat) > 30 ? '; …' : '').'.' : '';
+	dt_import_notice(($replace ? 'Đã thay thế danh sách: '.count($pending).' học viên. ' : '')."Thêm $them, cập nhật $capnhat học viên. Có mã khóa: $coKhoa".($thieuKhoa ? " ($thieuKhoa học viên chưa có trong hệ thống Đào tạo và file không có mã khóa)" : '').'.'.$canhBao, "index.php?com=daotao&act=kythiDetail&id=".$id, true);
 }
 
 function dt_kythi_remove_selected()
@@ -517,6 +520,7 @@ function dt_kythi_import_aliases()
 		'diem_chu_chi' => array('diemchuchi','diemktchuchi'),
 		'ngay_dat_chu_chi' => array('ngaydatchuchi'),
 		'ket_luan' => array('ketluan','ketluancsdt'),
+		'ngay_kt' => array('ngaykiemtra','ngaykt'),
 		'tg_bat_dau' => array('tgbatdau','thoigianbatdau'),
 		'tg_ket_thuc' => array('tgketthuc','thoigianketthuc'),
 		'ghi_chu' => array('ghichu'),
@@ -729,6 +733,60 @@ function dt_kythi_upload_form()
 	if(!$ky) $func->transfer("Kỳ kiểm tra không tồn tại", "index.php?com=daotao&act=kythi", false);
 }
 
+/* Ghi (cập nhật/chèn) 1 dòng kết quả của file vào kỳ theo CCCD. Trả về [mới?, có điểm/kết quả?]. */
+function dt_kythi_upsert_result_row($id, $row, $map, $cccd, $progressInFile)
+{
+	global $d;
+	$resultFields = array_merge(dt_kythi_result_fields(), array('ket_qua_tong'));
+	$dateFields = array('ngay_dat_lt' => 1, 'ngay_dat_mp' => 1, 'ngay_dat_hinh' => 1, 'ngay_dat_duong' => 1, 'ngay_dat_chu_chi' => 1, 'tg_bat_dau' => 1, 'tg_ket_thuc' => 1);
+	// Chỉ ghi cột có trong file; dòng chưa có điểm/kết quả không bị đánh dấu "đã có kết quả".
+	$kq = array(); $hasResult = false;
+	foreach($resultFields as $f)
+	{
+		if(!isset($map[$f])) continue;
+		$v = dt_val($row, $map, $f);
+		if(isset($dateFields[$f])) $v = dt_kythi_cell_date($v);
+		$kq[$f] = mb_substr($v, 0, $f === 'ghi_chu' ? 255 : (in_array($f, array('ket_luan','ket_qua_tong','tg_bat_dau','tg_ket_thuc'), true) ? 30 : 20), 'UTF-8');
+		if($v !== '' && $f !== 'ghi_chu' && $f !== 'tg_bat_dau' && $f !== 'tg_ket_thuc') $hasResult = true;
+	}
+	if($hasResult) $kq['co_ket_qua'] = 1;
+
+	$exist = $d->rawQueryOne("select * from #_dt_ky_thi_hv where id_ky = ? and cccd in (".implode(',', array_fill(0, count(dt_cccd_variants($cccd)), '?')).") limit 0,1", array_merge(array($id), dt_cccd_variants($cccd)));
+	if($progressInFile)
+	{
+		$snap = json_decode((string)($exist['dl_daotao'] ?? ''), true);
+		if(!is_array($snap)) $snap = array();
+		foreach($progressInFile as $f) $snap[$f] = dt_val($row, $map, $f);
+		$kq['dl_daotao'] = json_encode($snap, JSON_UNESCAPED_UNICODE);
+	}
+	$fileRow = array(
+		'ma_hv' => dt_val($row, $map, 'ma_hv'), 'hoten' => dt_val($row, $map, 'hoten'),
+		'nam_sinh' => dt_kythi_cell_date(dt_val($row, $map, 'nam_sinh')), 'hang' => dt_val($row, $map, 'hang'),
+		'ma_khoa' => dt_val($row, $map, 'ma_khoa'), 'ten_khoa' => dt_val($row, $map, 'ten_khoa'), 'giaovien' => dt_val($row, $map, 'giaovien'),
+	);
+	$identity = dt_kythi_identity(dt_kythi_sys_hocvien($cccd, (int)($exist['id_khoa'] ?? 0)), $fileRow, $exist);
+	if($exist && $exist['id'])
+	{
+		$d->where('id', $exist['id']); $d->update('dt_ky_thi_hv', array_merge($kq, $identity));
+		return array(false, $hasResult);
+	}
+	// Khóa cũ/học viên chưa có trong kỳ: chèn mới để lưu trữ kết quả.
+	$d->insert('dt_ky_thi_hv', array_merge($kq, $identity, array('id_ky' => $id, 'cccd' => $cccd, 'ngaytao' => time())));
+	return array(true, $hasResult);
+}
+
+/* Kết quả đạt gần nhất của CCCD ở kỳ khác (null nếu chưa đạt kỳ nào). */
+function dt_kythi_passed_before($cccd, $excludeKy)
+{
+	global $d;
+	$variants = dt_cccd_variants($cccd);
+	if(!$variants) return null;
+	$in = implode(',', array_fill(0, count($variants), '?'));
+	$rows = $d->rawQuery("select h.*, ky.ngay_kt from #_dt_ky_thi_hv h join #_dt_ky_thi ky on ky.id = h.id_ky where h.id_ky <> ? and h.co_ket_qua = 1 and h.cccd in ($in) order by ky.ngay_kt desc, h.id desc", array_merge(array((int)$excludeKy), $variants));
+	foreach($rows as $r) if(dt_kythi_result_status($r) === 'dat') return $r;
+	return null;
+}
+
 /* Import file kết quả từ TTSH về kỳ kiểm tra (cập nhật/chèn theo CCCD). */
 function dt_kythi_import_excel()
 {
@@ -753,8 +811,6 @@ function dt_kythi_import_excel()
 	if($score <= 0 || !isset($map['cccd']) || !isset($map['hoten']))
 		dt_import_notice("Không nhận diện được cột 'Họ và tên' và 'CCCD' trong file kết quả.", $back, false);
 
-	$resultFields = array_merge(dt_kythi_result_fields(), array('ket_qua_tong'));
-	$dateFields = array('ngay_dat_lt' => 1, 'ngay_dat_mp' => 1, 'ngay_dat_hinh' => 1, 'ngay_dat_duong' => 1, 'ngay_dat_chu_chi' => 1, 'tg_bat_dau' => 1, 'tg_ket_thuc' => 1);
 	$progressInFile = array_values(array_filter(dt_kythi_progress_fields(), function($f) use ($map) { return isset($map[$f]); }));
 
 	dt_backup_tables(array('dt_ky_thi_hv'), 'imp_kythi');
@@ -767,43 +823,9 @@ function dt_kythi_import_excel()
 		if(strlen($cccd) < 9 || isset($seen[$cccd])) continue;
 		$seen[$cccd] = true;
 
-		// Chỉ ghi cột có trong file; dòng chưa có điểm/kết quả không bị đánh dấu "đã có kết quả".
-		$kq = array(); $hasResult = false;
-		foreach($resultFields as $f)
-		{
-			if(!isset($map[$f])) continue;
-			$v = dt_val($row, $map, $f);
-			if(isset($dateFields[$f])) $v = dt_kythi_cell_date($v);
-			$kq[$f] = mb_substr($v, 0, $f === 'ghi_chu' ? 255 : (in_array($f, array('ket_luan','ket_qua_tong','tg_bat_dau','tg_ket_thuc'), true) ? 30 : 20), 'UTF-8');
-			if($v !== '' && $f !== 'ghi_chu' && $f !== 'tg_bat_dau' && $f !== 'tg_ket_thuc') $hasResult = true;
-		}
-		if($hasResult) { $kq['co_ket_qua'] = 1; $coKq++; }
-
-		$exist = $d->rawQueryOne("select * from #_dt_ky_thi_hv where id_ky = ? and cccd in (".implode(',', array_fill(0, count(dt_cccd_variants($cccd)), '?')).") limit 0,1", array_merge(array($id), dt_cccd_variants($cccd)));
-		if($progressInFile)
-		{
-			$snap = json_decode((string)($exist['dl_daotao'] ?? ''), true);
-			if(!is_array($snap)) $snap = array();
-			foreach($progressInFile as $f) $snap[$f] = dt_val($row, $map, $f);
-			$kq['dl_daotao'] = json_encode($snap, JSON_UNESCAPED_UNICODE);
-		}
-		$fileRow = array(
-			'ma_hv' => dt_val($row, $map, 'ma_hv'), 'hoten' => dt_val($row, $map, 'hoten'),
-			'nam_sinh' => dt_kythi_cell_date(dt_val($row, $map, 'nam_sinh')), 'hang' => dt_val($row, $map, 'hang'),
-			'ma_khoa' => dt_val($row, $map, 'ma_khoa'), 'ten_khoa' => dt_val($row, $map, 'ten_khoa'), 'giaovien' => dt_val($row, $map, 'giaovien'),
-		);
-		$identity = dt_kythi_identity(dt_kythi_sys_hocvien($cccd, (int)($exist['id_khoa'] ?? 0)), $fileRow, $exist);
-		if($exist && $exist['id'])
-		{
-			$d->where('id', $exist['id']); $d->update('dt_ky_thi_hv', array_merge($kq, $identity));
-			$ok++;
-		}
-		else
-		{
-			// Khóa cũ/học viên chưa có trong kỳ: chèn mới để lưu trữ kết quả.
-			$d->insert('dt_ky_thi_hv', array_merge($kq, $identity, array('id_ky' => $id, 'cccd' => $cccd, 'ngaytao' => time())));
-			$moi++;
-		}
+		list($isNew, $hasResult) = dt_kythi_upsert_result_row($id, $row, $map, $cccd, $progressInFile);
+		if($isNew) $moi++; else $ok++;
+		if($hasResult) $coKq++;
 	}
 	if($d->transactionFailed()) { $d->rollback(); dt_import_notice('Import thất bại khi ghi cơ sở dữ liệu; đã hoàn tác toàn bộ file, chưa lưu dòng nào. Vui lòng kiểm tra dữ liệu (độ dài, định dạng) rồi thử lại.', $back, false); }
 	$d->commit();
