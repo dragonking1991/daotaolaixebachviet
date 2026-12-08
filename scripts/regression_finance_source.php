@@ -12,6 +12,7 @@ require SOURCES.'daotao/taichinh.php';
 function dt_req($key, $default = '') { return $_REQUEST[$key] ?? $default; }
 function dt_khoa_options() { return array(); }
 function dt_can($section, $action = 'view') { return $action === 'export'; }
+function dt_is_admin() { return false; }
 function dt_export_link($action, $keys) { return 'index.php?com=daotao&act='.$action; }
 function dt_xlsx_simple($title, $filename, $headers, $rows, $textCols = array())
 {

@@ -139,7 +139,16 @@
 						<td class="text-center"><strong><?=(int)$g['so_hv_da_thanh_toan']?></strong></td>
 						<td class="text-center"><?=(int)$g['so_hv_chua_thanh_toan']?></td>
 						<td class="text-right"><?=number_format((float)$g['dinh_muc_toi_da'], 0, ',', '.')?></td>
-						<td class="text-right"><span class="badge <?=abs((float)$g['chenh_lech']) <= 500000 ? 'badge-success' : 'badge-danger'?>"><?=number_format((float)$g['chenh_lech'], 0, ',', '.')?></span></td>
+						<?php
+							$xdChenh = (float)$g['chenh_lech'];
+							$xdBuTru = (int)$xd_loc_config['bu_tru'];
+							$xdChonThem = !empty($g['chon_them_do_du']);
+							$xdBadge = $xdChenh > 0 ? 'badge-warning' : (($xdChonThem || -$xdChenh <= $xdBuTru) ? 'badge-success' : 'badge-danger');
+							$xdChenhTitle = ($xdChenh < 0 ? 'Hụt ' : ($xdChenh > 0 ? 'Dư ' : 'Khớp ')).number_format(abs($xdChenh), 0, ',', '.').'đ';
+							if($xdChonThem) $xdChenhTitle .= ' · Chọn thêm 1 HV do phần dư trước đó vượt ngưỡng '.number_format((int)$xd_loc_config['nguong_du_thanh_toan'], 0, ',', '.').'đ, không dùng mức bù trừ';
+							elseif($xdChenh < 0) $xdChenhTitle .= ' · Mức bù trừ tối đa '.number_format($xdBuTru, 0, ',', '.').'đ';
+						?>
+						<td class="text-right"><span class="badge <?=$xdBadge?>" title="<?=htmlspecialchars($xdChenhTitle, ENT_QUOTES, 'UTF-8')?>"><?=number_format($xdChenh, 0, ',', '.')?></span><?php if($xdChonThem): ?><div class="small text-success">Chọn thêm 1 HV do dư vượt ngưỡng</div><?php elseif($xdChenh > 0): ?><div class="small text-muted">Dư ngân sách</div><?php elseif(-$xdChenh > $xdBuTru): ?><div class="small text-danger">Hụt vượt mức bù trừ</div><?php endif; ?></td>
 						<td class="text-right"><?=number_format((float)$g['tong_chi'], 0, ',', '.')?></td>
 						<td>
 							<?php if((int)$g['ke_toan_kiem_tra'] === 1) { ?><span class="badge badge-success">Đã kiểm tra</span><?php } else { ?><span class="badge badge-warning">Chưa kiểm tra</span><?php } ?>

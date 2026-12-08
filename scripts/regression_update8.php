@@ -239,17 +239,16 @@ try
     $fuel=$d->rawQueryOne('select * from #_xd_hocvien where id=?',array($fuel['id']));
     u8_check($fuel['ho_ten']===$tag.' paid' && $fuel['khoa']===$tag.'-B1' && $fuel['ngay_thanh_toan']==='2026-10-24' && (float)$fuel['so_tien_thanh_toan']==100,'Sync may correct the course code but must preserve paid history and amount');
     u8_query("update #_dt_hocvien set he_daotao='BT' where id=?",array($studentIds['CE'][1]));
+    /* CE có luồng hóa đơn CE riêng: đồng bộ DAT bỏ qua CE, không tạo hồ sơ XD thường hay CE-only. */
     $ceSync=xd_sync_training_students($courseIds['CE']);
-    u8_check($ceSync['ok'] && $ceSync['xd_added']===1 && $ceSync['ce_added']===0,'Passed CE must enter normal XD list, not CE-only storage');
-    u8_check(count(u8_query('select id from #_xd_hocvien where cccd=?',array($ce['cccd'])))===1,'CE missing from regular XD students');
-    u8_check(count(u8_query('select id from #_xd_ce_hocvien where id_khoa=?',array($courseIds['CE'])))===0,'CE-only storage must not receive new DAT students');
-        $ceFuel=$d->rawQueryOne('select * from #_xd_hocvien where cccd=?',array($ce['cccd']));
-        u8_check($ceFuel['khoa']===$tag.'-CE' && $ceFuel['nhom']==='DAT' && $ceFuel['gv_hoten']===$ceTeacher && $ceFuel['ngay_thanh_toan']===null,'CE sync must use the real course/teacher and remain unpaid in regular XD');
+    u8_check($ceSync['ok'] && $ceSync['xd_added']===0 && $ceSync['ce_added']===0 && (int)($ceSync['ce_skipped'] ?? 0)===2,'DAT sync must skip CE students (separate CE invoice flow)');
+    u8_check(count(u8_query('select id from #_xd_hocvien where cccd=?',array($ce['cccd'])))===0,'CE must not enter regular XD students');
+    u8_check(count(u8_query('select id from #_xd_ce_hocvien where id_khoa=?',array($courseIds['CE'])))===0,'CE-only storage must not receive DAT sync students');
     u8_query("update #_dt_hocvien set he_daotao='CK' where id=?",array($studentIds['CE'][1]));
     $ceCkSync=xd_sync_training_students($courseIds['CE']);
-    u8_check($ceCkSync['ok'] && $ceCkSync['xd_group_updated']===0 &&
-        $d->rawQueryOne('select * from #_xd_hocvien where id=?',array($ceFuel['id']))===$ceFuel,
-        'CK mapping for B1/B11/C1 must not change the existing CE DAT policy');
+    u8_check($ceCkSync['ok'] && $ceCkSync['xd_added']===0 && $ceCkSync['xd_group_updated']===0 &&
+        count(u8_query('select id from #_xd_hocvien where cccd=?',array($ce['cccd'])))===0,
+        'CK label must not make CE students enter XD through DAT sync');
     u8_query("update #_dt_hocvien set he_daotao='BT' where id=?",array($studentIds['CE'][1]));
     $_REQUEST=array('id_khoa'=>$courseIds['CE']);
     dt_finance_list();

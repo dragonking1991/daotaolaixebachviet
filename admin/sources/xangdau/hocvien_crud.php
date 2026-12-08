@@ -149,8 +149,14 @@ function xd_hocvien_course_label($course)
 	$name=trim((string)$course['khoa']);
 	$total=(int)$course['so'];
 	$trainingName=trim((string)($course['ten_khoa']??''));
-	$displayName=xd_course_rank_label($name)!==''?$name:($trainingName!==''?$trainingName:$name);
-	$label=course_option_label(array('khoa'=>$name,'ten_khoa'=>$displayName!==$name?$displayName:'','so'=>$total));
+	$rankLabel=xd_course_rank_label($name);
+	$normalized=preg_replace('/[^a-z0-9]+/','',xd_mb_lower($name));
+	if($rankLabel!==''&&in_array($normalized,array('bss','btd','c1','ce','c'),true))
+		$label=$name.' — '.$rankLabel.' · '.$total.' HV';
+	elseif($rankLabel!=='')
+		$label=$name.' · '.$total.' HV';
+	else
+		$label=course_option_label(array('khoa'=>$name,'ten_khoa'=>$trainingName,'so'=>$total));
 	if(isset($course['so_dat'])) $label.=' · '.(int)$course['so_dat'].' đạt DAT';
 	return $label;
 }

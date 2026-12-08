@@ -1,14 +1,14 @@
 <?php if(!defined('SOURCES')) die("Error");
 $tkMeta = dt_thongke_groups();
 $tkF = $thongke_filters;
-$tkKeys = array('nhom','id_khoa','tu_ngay','den_ngay','keyword','canh_bao');
+$tkKeys = array('nhom','id_khoa','hang','tu_ngay','den_ngay','keyword','canh_bao');
 $tkUrl = function($over = array()) use ($tkF) {
 	$q = array_merge(array('com' => 'daotao', 'act' => 'thongke'), array_filter(array_merge($tkF, $over), function($v) { return $v !== '' && $v !== 0 && $v !== null; }));
 	return 'index.php?'.htmlspecialchars(http_build_query($q));
 };
 $tkRange = function($from, $to) use ($tkUrl) { return $tkUrl(array('tu_ngay' => $from, 'den_ngay' => $to, 'canh_bao' => '')); };
 $tkToday = date('Y-m-d');
-$tkHasFilter = $tkF['id_khoa'] || $tkF['tu_ngay'] !== '' || $tkF['den_ngay'] !== '' || $tkF['keyword'] !== '';
+$tkHasFilter = $tkF['id_khoa'] || $tkF['hang'] !== '' || $tkF['tu_ngay'] !== '' || $tkF['den_ngay'] !== '' || $tkF['keyword'] !== '';
 $tkCur = $tkMeta[$tkF['nhom']];
 $tkShowCount = in_array($tkF['nhom'], array('kt_chua_dat','sh_chua_dat'), true);
 ?>
@@ -33,11 +33,16 @@ $tkShowCount = in_array($tkF['nhom'], array('kt_chua_dat','sh_chua_dat'), true);
 					<option value="0">— Tất cả khóa —</option>
 					<?php foreach($thongke_courses as $k): ?><option value="<?=(int)$k['id']?>" <?=$tkF['id_khoa']==$k['id']?'selected':''?>><?=htmlspecialchars(course_option_label($k))?></option><?php endforeach; ?>
 				</select>
+				<label for="tk-hang" class="mr-1 mb-1 text-muted small"><svg class="mr-1" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8Z"/><path d="m2 12 10 5 10-5M2 16l10 5 10-5"/></svg>Hạng</label>
+				<select id="tk-hang" name="hang" class="form-control form-control-sm mr-2 mb-1">
+					<option value="">— Tất cả hạng —</option>
+					<?php foreach($thongke_hangs as $hang => $label): ?><option value="<?=htmlspecialchars($hang)?>" <?=$tkF['hang']===$hang?'selected':''?>><?=htmlspecialchars($label)?></option><?php endforeach; ?>
+				</select>
 				<label class="mr-1 mb-1 text-muted small">Từ</label><input type="date" name="tu_ngay" class="form-control form-control-sm mr-2 mb-1" value="<?=htmlspecialchars($tkF['tu_ngay'])?>">
 				<label class="mr-1 mb-1 text-muted small">đến</label><input type="date" name="den_ngay" class="form-control form-control-sm mr-2 mb-1" value="<?=htmlspecialchars($tkF['den_ngay'])?>">
 				<input type="text" name="keyword" class="form-control form-control-sm mr-2 mb-1" placeholder="Họ tên / CCCD" value="<?=htmlspecialchars($tkF['keyword'])?>">
 				<button class="btn btn-sm bg-gradient-primary mb-1"><i class="fas fa-filter mr-1"></i>Lọc</button>
-				<?php if($tkHasFilter): ?><a href="<?=$tkUrl(array('id_khoa'=>0,'tu_ngay'=>'','den_ngay'=>'','keyword'=>'','canh_bao'=>''))?>" class="btn btn-sm btn-default ml-1 mb-1">Xóa lọc</a><?php endif; ?>
+				<?php if($tkHasFilter): ?><a href="<?=$tkUrl(array('id_khoa'=>0,'hang'=>'','tu_ngay'=>'','den_ngay'=>'','keyword'=>'','canh_bao'=>''))?>" class="btn btn-sm btn-default ml-1 mb-1">Xóa lọc</a><?php endif; ?>
 			</form>
 			<div class="mb-3 small">
 				<span class="text-muted mr-1"><i class="far fa-clock mr-1"></i>Chọn nhanh:</span>

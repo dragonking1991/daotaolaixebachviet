@@ -221,6 +221,7 @@ Quy tắc in:
 
 - Import file kết quả sát hạch (ghép theo CCCD, trùng khóa + CCCD → cập nhật): Ngày sát hạch, Số GPLX, Kết quả.
 - **Tra cứu** theo CCCD / họ tên / số GPLX / mã khóa. Xuất Excel theo khóa.
+- **Thống kê hồ sơ kiểm tra - sát hạch**: chọn **Hạng** để lọc đồng thời số lượng ở 4 nhóm, cảnh báo, danh sách và Excel. Danh sách hạng lấy từ dữ liệu thống kê, giữ riêng các mã như B, B.01, B1, C1; có lựa chọn *Chưa có hạng* nếu có hồ sơ thiếu thông tin. Khi đổi nhóm hoặc chọn nhanh khoảng thời gian, hạng đã chọn được giữ lại; **Xóa lọc** đưa về tất cả hạng.
 
 ### 3.10 Cổng giáo viên
 
@@ -266,13 +267,17 @@ flowchart TD
     D -. Hủy ngày này .-> L
 ```
 
-**Cách tính**: với mỗi giáo viên, hệ thống lấy **tổng tiền hóa đơn hợp lệ chưa quyết toán**, rồi đi lần lượt từng học viên chưa thanh toán (theo khóa A–Z, thứ tự import). Mỗi học viên "tiêu" một **định mức** theo nhóm (BT/CK/DAT) và hạng. Còn đủ tiền thì học viên được trích; không đủ thì bỏ qua học viên đó, xét tiếp học viên sau.
+**Cách tính**: với mỗi giáo viên, hệ thống lấy **tổng tiền hóa đơn hợp lệ chưa quyết toán**, rồi đi lần lượt từng học viên chưa thanh toán (theo khóa A–Z, thứ tự import). Mỗi học viên "tiêu" một **định mức** theo nhóm (BT/CK/DAT) và hạng. Còn đủ tiền thì học viên được trích; không đủ thì áp dụng mức bù trừ hoặc ngưỡng dư bên dưới. Nếu không thỏa điều kiện thì dừng, không nhảy qua học viên đó.
 
 ### 4.2 Cấu hình định mức
 
 - **Định mức XD** (số tiền hóa đơn cần cho 1 học viên): theo nhóm **BT / CK / DAT**; CK và DAT có thể đặt riêng theo hạng **bss, btd, c1, c, ce**. Ô để trống thì dùng mức chung của nhóm.
 - **Mức chi** cho mỗi học viên theo nhóm.
 - **Điều chỉnh cá nhân**: tìm học viên theo CCCD → đặt định mức riêng.
+
+- **Mức bù trừ tối đa** chỉ áp dụng khi **hụt**: vẫn chọn học viên kế tiếp nếu tổng phần hụt không quá mức này, giữ nguyên quy tắc cũ.
+- **Ngưỡng dư để thanh toán thêm** là ô riêng: nếu phần ngân sách còn dư **lớn hơn** ngưỡng này nhưng chưa đủ định mức học viên kế tiếp, vẫn chọn thêm học viên đó, kể cả khi phần hụt sau đó vượt mức bù trừ. Bằng ngưỡng thì không kích hoạt quy tắc dư; nhập **0** (mặc định) hoặc để trống để tắt. Ví dụ: ngân sách 5 triệu, định mức 3,5 triệu/HV, ngưỡng dư 1 triệu → chọn 2 HV, hụt 2 triệu. Khi ngưỡng dư tắt và mức bù trừ là 500.000đ → chỉ chọn 1 HV.
+- Lọc thanh toán ghi rõ *Chọn thêm 1 HV do dư vượt ngưỡng*; vẫn cần kế toán kiểm tra và quản lý duyệt, không tự ghi nhận thanh toán khi lưu cấu hình hoặc chạy lọc.
 
 ### 4.3 Hóa đơn XD
 

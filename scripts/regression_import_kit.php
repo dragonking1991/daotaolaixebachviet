@@ -21,7 +21,7 @@ require LIBRARIES.'admin_csrf.php';
 require LIBRARIES.'import_kit.php';
 require_once LIBRARIES.'course_options.php';
 foreach(array('schema','config_daotao','helpers','ops','excel_open','khoa','hocvien','xe','giaovien','htkh','taichinh','dat','lythuyet','cabin_kq','thuchanh_hinh') as $module) require_once SOURCES.'daotao/'.$module.'.php';
-foreach(array('classes','permissions','schema','daotao_sync','helpers','excel_cell','config','excel_convert','excel_stream','excel_open','hoadon_import','hocvien_crud','khoa','hocvien_import','hocvien_financial_import','import_kit','loc') as $module) require_once SOURCES.'xangdau/'.$module.'.php';
+foreach(array('classes','permissions','schema','daotao_sync','helpers','excel_cell','config','excel_convert','excel_stream','excel_open','hoadon_import','hocvien_crud','khoa','hocvien_import','hocvien_financial_import','import_kit','loc','algorithm') as $module) require_once SOURCES.'xangdau/'.$module.'.php';
 function dt_p($section, $action = 'view') { return array('daotao_man'); }
 function dt_can($section, $action = 'view') { return true; }
 
@@ -322,6 +322,96 @@ foreach(array('importTemplate', 'importHistory', 'importErrors') as $act)
 	ik_check(!admin_csrf_required('daotao', $act, 'GET') && !admin_csrf_required('xangdau', $act, 'GET'), 'Read-only act '.$act);
 ik_check(admin_csrf_required('daotao', 'importUndo', 'GET') && admin_csrf_required('xangdau', 'importUndo', 'POST') && admin_csrf_required('xangdau', 'syncTrainingDatPreview', 'GET'), 'Undo and sync preview need a token');
 echo "PASS shared UI: result card, guide, history page, upload pages, client validation, CSRF\n";
+
+/* 12. Ngưỡng dư chọn thêm học viên độc lập với mức bù trừ khi hụt. */
+$d->rawQuery('delete from #_xd_hoadon'); $d->rawQuery('delete from #_xd_hocvien');
+ik_temp_table('xd_config');
+ik_check(getXdConfig($d)['nguong_du_thanh_toan'] === 0, 'An unset surplus threshold must preserve the original selection rule');
+$configData = array('xd_dinh_muc' => '3.500.000', 'xd_dinh_muc_ck' => '3.500.000', 'xd_dinh_muc_dat' => '3.500.000',
+	'xd_muc_bt' => '1.200.000', 'xd_muc_ck' => '3.500.000', 'xd_muc_dat' => '3.500.000',
+	'xd_bu_tru' => '500.000', 'xd_nguong_du_thanh_toan' => '1.000.000');
+ik_reset_request(array('data' => $configData));
+$notice = ik_run('xd_save_config');
+$cfg = getXdConfig($d);
+ik_check($notice['success'] && $cfg['bu_tru'] === 500000 && $cfg['nguong_du_thanh_toan'] === 1000000, 'Configuration save must round-trip independent offset and surplus amounts');
+foreach(array('-100', 'invalid', array('1000000')) as $invalidThreshold)
+{
+	$invalidData = $configData; $invalidData['xd_nguong_du_thanh_toan'] = $invalidThreshold;
+	ik_reset_request(array('data' => $invalidData));
+	$notice = ik_run('xd_save_config');
+	ik_check(!$notice['success'] && getXdConfig($d) === $cfg, 'Invalid surplus threshold must report an error without changing configuration');
+}
+$legacyData = $configData; unset($legacyData['xd_nguong_du_thanh_toan']);
+ik_reset_request(array('data' => $legacyData));
+ik_run('xd_save_config');
+ik_check(getXdConfig($d) === $cfg, 'An older form without the surplus field must preserve its saved value');
+$cases = array(
+	'du_vuot' => array(5000000, 2),
+	'du_bang' => array(4500000, 1),
+	'du_duoi' => array(4499999, 1),
+	'hut_bang' => array(3000000, 1),
+	'hut_vuot' => array(2999999, 1),
+	'du_bang_chua_chon' => array(1000000, 0),
+	'het_ngan_sach' => array(0, 0),
+	'khop' => array(3500000, 1),
+	'du_hai_hv' => array(7000000, 2),
+	'het_hv' => array(5000000, 1),
+	'thu_tu' => array(5000000, 2),
+);
+$caseIndex = 0;
+foreach($cases as $key => $case)
+{
+	$caseIndex++;
+	$d->rawQuery("insert into #_xd_hoadon (gv_hoten, gv_key, ma_hoa_don, ngay_hoa_don, tong_tien, ky, da_quyettoan, hop_le, ngaytao) values (?, ?, ?, '2026-12-01', ?, 'TBT', 0, 1, 1)", array($key, $key, 'HD-'.$key, $case[0]));
+	foreach($key === 'het_hv' ? array(1) : array(1, 2, 3) as $n)
+		$d->rawQuery("insert into #_xd_hocvien (ho_ten, cccd, khoa, nhom, gv_hoten, gv_key, lan_import, thu_tu_file, dinh_muc_ca_nhan, da_dieu_chinh_tt) values (?, ?, 'K', 'BT', ?, ?, 1, ?, ?, ?)",
+			array($key.$n, '0995'.sprintf('%03d%03d', $caseIndex, $n), $key, $key, $n, $key === 'thu_tu' && $n === 2 ? 6000000 : 0, $key === 'thu_tu' && $n === 2 ? 1 : 0));
+}
+$studentsBefore = $d->rawQuery('select * from #_xd_hocvien order by id');
+$invoicesBefore = $d->rawQuery('select * from #_xd_hoadon order by id');
+list($sel, $sum) = xd_run_algorithm($d, 'TBT');
+$byKey = array(); foreach($sum as $row) $byKey[$row['gv_key']] = $row;
+foreach($cases as $key => $case)
+	ik_check($byKey[$key]['so_hv_chon'] === $case[1], 'Surplus/offset boundary selected the wrong number of students: '.$key);
+ik_check($byKey['du_vuot']['chenh_lech'] == -2000000 && $byKey['du_vuot']['tong_chi'] == 2400000 && $byKey['du_vuot']['chon_them_do_du'] === 1, 'Surplus rule must actually select and price the next student despite exceeding the shortfall offset');
+ik_check($byKey['du_bang']['chon_them_do_du'] === 0 && $byKey['hut_bang']['chenh_lech'] == -500000 && $byKey['hut_bang']['chon_them_do_du'] === 0, 'Surplus must strictly exceed its threshold; equal shortfall remains covered by the original offset');
+$ordered = array_values(array_filter($sel, function($student) { return $student['gv_key'] === 'thu_tu'; }));
+ik_check(array_column($ordered, 'ho_ten') === array('thu_tu1', 'thu_tu2') && $ordered[1]['dinh_muc'] == 6000000, 'The next student in file order and their individual quota must be honored, without jumping to a cheaper later student');
+ik_check($d->rawQuery('select * from #_xd_hocvien order by id') === $studentsBefore && $d->rawQuery('select * from #_xd_hoadon order by id') === $invoicesBefore, 'Preview must not record a payment or settle invoices');
+ik_reset_request(array(), array('ky' => 'TBT'));
+xd_loc_preview();
+ob_start(); include TEMPLATE.'xangdau/loc/items_tpl.php'; $locHtml = ob_get_clean();
+ik_check(strpos($locHtml, 'Chọn thêm 1 HV do dư vượt ngưỡng') !== false && strpos($locHtml, 'không dùng mức bù trừ') !== false && strpos($locHtml, 'Dư vượt mức') === false, 'Payment preview must explain surplus selection separately from the shortfall offset');
+xd_get_config();
+ob_start(); include TEMPLATE.'xangdau/config/item_edit_tpl.php'; $configHtml = ob_get_clean();
+ik_check((bool)preg_match('/name="data\\[xd_nguong_du_thanh_toan\\]"\\s+value="1\\.000\\.000"/', $configHtml) && (bool)preg_match('/name="data\\[xd_bu_tru\\]"\\s+value="500\\.000"/', $configHtml), 'Configuration form must render both persisted amounts in separate inputs');
+ik_reset_request(array('gv_key' => 'du_vuot', 'ky' => 'TBT'));
+$notice = ik_run('xd_duyet_giao_vien');
+ik_check(!$notice['success'] && $d->rawQuery('select * from #_xd_hocvien order by id') === $studentsBefore, 'Surplus selection must not bypass accountant checks');
+$d->rawQuery("update #_xd_hoadon set ke_toan_kiem_tra = 1 where gv_key = 'du_vuot'");
+$d->rawQuery("update #_xd_hocvien set ke_toan_kiem_tra = 1 where gv_key = 'du_vuot'");
+$notice = ik_run('xd_duyet_giao_vien');
+$settled = $d->rawQuery("select ho_ten, ngay_thanh_toan, so_tien_thanh_toan, id_bangke from #_xd_hocvien where gv_key = 'du_vuot' order by thu_tu_file");
+ik_check($notice['success'] && !empty($settled[0]['ngay_thanh_toan']) && !empty($settled[1]['ngay_thanh_toan']) && $settled[2]['ngay_thanh_toan'] === null &&
+	(int)$settled[0]['id_bangke'] > 0 && $settled[0]['id_bangke'] === $settled[1]['id_bangke'] && (int)$settled[1]['so_tien_thanh_toan'] === 1200000, 'Approval must persist the same two surplus-selected students in one payment batch');
+foreach(array('0', '') as $disabledThreshold)
+{
+	$configData['xd_nguong_du_thanh_toan'] = $disabledThreshold;
+	ik_reset_request(array('data' => $configData));
+	$notice = ik_run('xd_save_config');
+	list($disabledSelected, $disabledSummary, $disabledConfig) = xd_run_algorithm($d, 'TBT');
+	$disabledByKey = array(); foreach($disabledSummary as $row) $disabledByKey[$row['gv_key']] = $row;
+	ik_check($notice['success'] && $disabledConfig['nguong_du_thanh_toan'] === 0 && $disabledConfig['bu_tru'] === 500000 &&
+		$disabledByKey['thu_tu']['so_hv_chon'] === 1 && $disabledByKey['hut_bang']['so_hv_chon'] === 1 && $disabledByKey['hut_vuot']['so_hv_chon'] === 0, 'Zero/blank surplus threshold must restore the original selection and offset boundaries');
+}
+$configBeforeFailure = getXdConfig($d);
+$d->rawQuery('alter table #_xd_config rename column config_value to config_value_unavailable');
+ik_reset_request(array('data' => $configData));
+$notice = ik_run('xd_save_config');
+ik_check(!$notice['success'] && strpos($notice['message'], 'Không lưu được cấu hình XD') !== false, 'A database write failure must not report configuration success');
+$d->rawQuery('alter table #_xd_config rename column config_value_unavailable to config_value');
+ik_check(getXdConfig($d) === $configBeforeFailure, 'A failed configuration write must not overwrite saved thresholds');
+echo "PASS independent surplus threshold: save/reload, input/write errors, strict boundaries, file order, personal quota, disabled fallback, preview and checked approval\n";
 
 ik_cleanup();
 echo "ALL PASS import kit regression (temporary tables only; generated backups removed)\n";

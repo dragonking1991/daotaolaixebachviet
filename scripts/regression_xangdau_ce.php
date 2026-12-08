@@ -2,6 +2,7 @@
 define('SOURCES', true);
 
 require_once __DIR__.'/../admin/sources/xangdau/helpers.php';
+require_once __DIR__.'/../admin/sources/xangdau/hocvien_crud.php';
 require_once __DIR__.'/../admin/sources/xangdau/excel_cell.php';
 require_once __DIR__.'/../admin/sources/daotao/helpers.php';
 

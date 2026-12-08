@@ -32,7 +32,7 @@ function xd_normalize_cccd($value)
 function xd_course_rank_label($courseCode)
 {
 	$normalized = preg_replace('/[^a-z0-9]+/', '', xd_mb_lower(trim((string)$courseCode)));
-	if(preg_match('/\d*(bss|btd|c1|ce|c)$/', $normalized, $match))
+	if(preg_match('/(?:^|[0-9])(bss|btd|c1|ce|c)$/', $normalized, $match))
 	{
 		$labels = array('bss'=>'B số sàn','btd'=>'B tự động','c1'=>'C1','ce'=>'CE','c'=>'C');
 		return $labels[$match[1]] ?? '';

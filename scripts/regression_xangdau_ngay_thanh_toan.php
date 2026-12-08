@@ -29,6 +29,8 @@ class RegressionXdDatabase
 		return false;
 	}
 
+	public function getLastErrorCode() { return '00000'; }
+	public function transactionFailed() { return false; }
 	public function startTransaction() {}
 	public function commit() { $this->committed = true; }
 	public function rollback() { $this->rolledBack = true; }

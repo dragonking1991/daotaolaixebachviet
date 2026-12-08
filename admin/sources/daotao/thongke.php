@@ -29,6 +29,7 @@ function dt_thongke_filters()
 	return array(
 		'nhom' => isset($groups[$tab]) ? $tab : 'kt_chua_sh',
 		'id_khoa' => (int)dt_req('id_khoa', 0),
+		'hang' => strtoupper(dt_req('hang')),
 		'tu_ngay' => $date('tu_ngay'),
 		'den_ngay' => $date('den_ngay'),
 		'keyword' => dt_req('keyword'),
@@ -108,14 +109,17 @@ function dt_thongke_build($examRows, $shRows, $today = null)
 	return $out;
 }
 
-/* Áp dụng bộ lọc khóa / thời gian / từ khóa lên từng nhóm. */
+/* Áp dụng bộ lọc khóa / hạng / thời gian / từ khóa sau khi phân nhóm kết quả. */
 function dt_thongke_apply_filters($groups, $f)
 {
 	$kw = $f['keyword'] !== '' ? dt_strip_diacritics(mb_strtolower($f['keyword'], 'UTF-8')) : '';
+	$hang = strtoupper(trim((string)($f['hang'] ?? '')));
 	foreach($groups as $key => $list)
 	{
-		$groups[$key] = array_values(array_filter($list, function($r) use ($f, $kw) {
+		$groups[$key] = array_values(array_filter($list, function($r) use ($f, $kw, $hang) {
 			if($f['id_khoa'] && $r['id_khoa'] !== $f['id_khoa']) return false;
+			$rowHang = strtoupper(trim($r['hang']));
+			if($hang !== '' && ($rowHang === '' ? 'NONE' : $rowHang) !== $hang) return false;
 			if($f['tu_ngay'] !== '' && ($r['date'] === '' || $r['date'] < $f['tu_ngay'])) return false;
 			if($f['den_ngay'] !== '' && ($r['date'] === '' || $r['date'] > $f['den_ngay'])) return false;
 			if($kw !== '' && strpos(dt_strip_diacritics(mb_strtolower($r['hoten'], 'UTF-8')).' '.$r['cccd'], $kw) === false) return false;
@@ -135,10 +139,20 @@ function dt_thongke_load($f)
 
 function dt_thongke_list()
 {
-	global $thongke_groups, $thongke_filters, $thongke_items, $thongke_total, $thongke_courses, $thongke_warn, $thongke_shown;
+	global $thongke_groups, $thongke_filters, $thongke_items, $thongke_total, $thongke_courses, $thongke_warn, $thongke_shown, $thongke_hangs;
 	$thongke_filters = dt_thongke_filters();
 	$thongke_courses = dt_khoa_options();
-	$thongke_groups = dt_thongke_load($thongke_filters);
+	$thongke_groups = dt_thongke_load(array_merge($thongke_filters, array('hang' => '')));
+	$thongke_hangs = array();
+	foreach($thongke_groups as $list) foreach($list as $row)
+	{
+		$hang = strtoupper(trim($row['hang']));
+		$thongke_hangs[$hang === '' ? 'NONE' : $hang] = $hang === '' ? 'Chưa có hạng' : $hang;
+	}
+	if($thongke_filters['hang'] !== '' && !isset($thongke_hangs[$thongke_filters['hang']]))
+		$thongke_hangs[$thongke_filters['hang']] = $thongke_filters['hang'] === 'NONE' ? 'Chưa có hạng' : $thongke_filters['hang'];
+	ksort($thongke_hangs, SORT_NATURAL);
+	$thongke_groups = dt_thongke_apply_filters($thongke_groups, $thongke_filters);
 	$items = $thongke_groups[$thongke_filters['nhom']];
 	$thongke_warn = array('warn' => 0, 'over' => 0);
 	foreach($thongke_groups['kt_chua_dat'] as $r) if($r['warning'] !== '') $thongke_warn[$r['warning']]++;

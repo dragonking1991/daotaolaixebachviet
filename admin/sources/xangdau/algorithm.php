@@ -48,6 +48,7 @@ function xd_run_algorithm($d, $ky = '', $fromDate = '', $toDate = '')
 			'tong_chi' => 0.0,
 			'dinh_muc_toi_da' => 0.0,
 			'chenh_lech' => 0.0,
+			'chon_them_do_du' => 0,
 			'ke_toan_kiem_tra' => 0,
 			'quan_ly_duyet' => 0,
 		);
@@ -68,15 +69,19 @@ function xd_run_algorithm($d, $ky = '', $fromDate = '', $toDate = '')
 		$remaining = $sHd;
 		$dinhMucDaDung = 0.0;
 		$buTruToiDa = max(0, (int)($config['bu_tru'] ?? 0)); // Mức bù trừ cấu hình được để giữ đúng thứ tự file.
+		$nguongDuThanhToan = (int)$config['nguong_du_thanh_toan'];
 		if(!empty($hocviens))
 		{
 			foreach($hocviens as $hv)
 			{
 				$dinhMucNhom = xdDinhMucHocVien($config, $hv);
 				if($dinhMucNhom <= 0) continue; // Nhóm không có định mức thì không được chọn thanh toán.
-				// Ưu tiên thứ tự file: nếu học viên này không đủ ngân sách và phần thiếu vượt mức bù trừ thì dừng,
-				// không nhảy sang học viên rẻ hơn ở phía sau.
-				if($remaining < $dinhMucNhom && ($dinhMucNhom - $remaining) > $buTruToiDa) break;
+				if($remaining < $dinhMucNhom && ($dinhMucNhom - $remaining) > $buTruToiDa)
+				{
+					// Ngưỡng dư độc lập với mức bù trừ; không nhảy qua học viên kế tiếp trong file.
+					if($nguongDuThanhToan <= 0 || $remaining <= $nguongDuThanhToan) break;
+					$row['chon_them_do_du'] = 1;
+				}
 				$soTien = xdMucTheoNhom($config, $hv['nhom']);
 				$hv['dinh_muc'] = $dinhMucNhom;
 				$hv['so_tien_thanh_toan'] = $soTien;
@@ -90,7 +95,6 @@ function xd_run_algorithm($d, $ky = '', $fromDate = '', $toDate = '')
 		$row['n_max'] = $row['so_hv_chon'];
 		$row['dinh_muc_toi_da'] = $dinhMucDaDung;
 		$row['chenh_lech'] = $sHd - $dinhMucDaDung;
-
 		$summary[] = $row;
 	}
 

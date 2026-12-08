@@ -104,6 +104,21 @@
 							</div>
 						</div>
 					</div>
+					<div class="col-md-4 col-sm-12 mb-2">
+						<div class="card card-outline border-left-info mb-0 h-100">
+							<div class="card-body py-2 px-3">
+								<label class="mb-1" for="cfg_xd_nguong_du_thanh_toan"><svg class="mr-1 text-info" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></svg>Ngưỡng dư để thanh toán thêm</label>
+								<div class="input-group input-group-sm">
+									<input type="text" inputmode="numeric" class="form-control text-right money-input" id="cfg_xd_nguong_du_thanh_toan"
+										name="data[xd_nguong_du_thanh_toan]"
+										value="<?=number_format((int)($item['nguong_du_thanh_toan'] ?? 0), 0, ',', '.')?>"
+										placeholder="0 = tắt" aria-describedby="cfg_xd_nguong_du_help">
+									<div class="input-group-append"><span class="input-group-text">đ</span></div>
+								</div>
+								<small class="d-block text-muted mt-2" id="cfg_xd_nguong_du_help">Phần dư lớn hơn ngưỡng này thì chọn thêm 1 học viên kế tiếp, kể cả khi phần hụt sau đó vượt mức bù trừ. Nhập 0 để tắt. Vẫn cần kế toán kiểm tra và quản lý duyệt.</small>
+							</div>
+						</div>
+					</div>
 				</div>
 
 				<h6 class="text-uppercase text-muted font-weight-bold mb-3"><i class="fas fa-user-cog mr-1"></i>Điều chỉnh định mức XD theo học viên <small class="font-weight-normal">(ảnh hưởng trực tiếp Định mức tối đa và Tổng chi khi lọc thanh toán)</small></h6>

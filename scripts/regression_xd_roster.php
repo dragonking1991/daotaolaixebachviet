@@ -9,7 +9,7 @@ require LIBRARIES.'autoload.php';
 new AutoLoad();
 $d = new PDODb($config['database']);
 require LIBRARIES.'PHPExcel.php';
-foreach(array('helpers','classes','excel_cell','excel_stream','excel_convert','excel_open','hocvien_financial_import') as $module)
+foreach(array('helpers','classes','excel_cell','excel_stream','excel_convert','excel_open','hocvien_crud','hocvien_financial_import') as $module)
 	require SOURCES.'xangdau/'.$module.'.php';
 function roster_assert($condition, $message) { if(!$condition) throw new RuntimeException($message); }
 function roster_rejects($callback, $message)

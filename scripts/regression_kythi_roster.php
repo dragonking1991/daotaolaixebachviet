@@ -51,6 +51,7 @@ class RosterDatabase
 	}
 	public function rawQuery($sql, $params = array())
 	{
+		if(strpos($sql, 'select h.*, ky.ngay_kt from #_dt_ky_thi_hv') === 0) return array();
 		roster_check(strpos($sql, 'delete from #_dt_ky_thi_hv where ') === 0, 'Only roster rows can be deleted');
 		$this->error = '';
 		if($this->failDelete) { $this->error = 'delete failed'; return array(); }
@@ -143,7 +144,7 @@ foreach(array(true, false) as $can_delete)
 	$html = ob_get_clean();
 	roster_check((strpos($html, 'id="dt-bulk-kythi-roster"') !== false) === $can_delete, 'Delete form permission gating');
 	roster_check((strpos($html, 'name="delete_all"') !== false) === $can_delete, 'Delete-all permission gating');
-	roster_check((strpos($html, 'class="dt-bulk-item" form="dt-bulk-kythi-roster" name="ids[]"') !== false) === $can_delete, 'Checkbox must submit to the matching form');
+	roster_check((strpos($html, 'class="dt-bulk-item dt-kythi-pick" form="dt-bulk-kythi-roster" name="ids[]"') !== false) === $can_delete, 'Checkbox must submit to the matching form');
 }
 ob_start();
 require dirname(__DIR__).'/admin/templates/daotao/kythi/roster_tpl.php';

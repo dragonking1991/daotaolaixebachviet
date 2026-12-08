@@ -37,16 +37,38 @@ function xd_save_config()
 		'xd_dinh_muc_ck_bss', 'xd_dinh_muc_ck_btd', 'xd_dinh_muc_ck_c1', 'xd_dinh_muc_ck_c', 'xd_dinh_muc_ck_ce',
 		'xd_dinh_muc_dat_bss', 'xd_dinh_muc_dat_btd', 'xd_dinh_muc_dat_c1', 'xd_dinh_muc_dat_c', 'xd_dinh_muc_dat_ce',
 		'xd_muc_bt', 'xd_muc_ck', 'xd_muc_dat',
-		'xd_bu_tru'
+		'xd_bu_tru', 'xd_nguong_du_thanh_toan'
 	);
 	$data = isset($_POST['data']) ? $_POST['data'] : array();
+	if(!is_array($data))
+	{
+		$func->transfer("Dữ liệu cấu hình XD không hợp lệ.", "index.php?com=xangdau&act=config", false);
+		return;
+	}
+	if(array_key_exists('xd_nguong_du_thanh_toan', $data))
+	{
+		$rawThreshold = $data['xd_nguong_du_thanh_toan'];
+		$rawThreshold = is_scalar($rawThreshold) ? str_replace(array('.', ',', ' '), '', trim((string)$rawThreshold)) : '-1';
+		$threshold = $rawThreshold === '' ? 0 : filter_var($rawThreshold, FILTER_VALIDATE_INT, array('options' => array('min_range' => 0)));
+		if($threshold === false)
+		{
+			$func->transfer("Ngưỡng dư để thanh toán thêm phải là số nguyên đồng không âm.", "index.php?com=xangdau&act=config", false);
+			return;
+		}
+		$data['xd_nguong_du_thanh_toan'] = $threshold;
+	}
 
 	foreach($keys as $key)
 	{
+		if($key === 'xd_nguong_du_thanh_toan' && !array_key_exists($key, $data)) continue;
 		$rawVal = isset($data[$key]) ? $data[$key] : '';
 		$rawVal = str_replace(array('.', ',', ' '), '', trim($rawVal));
 		$value = (is_numeric($rawVal) && (int)$rawVal >= 0) ? (int)$rawVal : 0;
-		saveXdConfig($d, $key, $value);
+		if(!saveXdConfig($d, $key, $value) || $d->getLastErrorCode() !== '00000')
+		{
+			$func->transfer("Không lưu được cấu hình XD. Vui lòng tải lại trang, kiểm tra các giá trị đã lưu và thử lại.", "index.php?com=xangdau&act=config", false);
+			return;
+		}
 	}
 
 	$cccd = isset($_POST['cccd_hocvien']) ? trim((string)$_POST['cccd_hocvien']) : '';
