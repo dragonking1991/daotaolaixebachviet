@@ -118,6 +118,12 @@ function xd_gv_sort_key($name)
 	return ($pos === false ? $key : substr($key, $pos + 1)).' '.$key;
 }
 
+function xd_gv_name_compare($nameA, $keyA, $nameB, $keyB)
+{
+	$compare = strcmp(xd_gv_sort_key((string)$nameA), xd_gv_sort_key((string)$nameB));
+	return $compare !== 0 ? $compare : strcmp(xd_gv_key((string)$keyA), xd_gv_key((string)$keyB));
+}
+
 function xd_cccd_variants($cccd)
 {
 	$cccd = xd_normalize_cccd($cccd);

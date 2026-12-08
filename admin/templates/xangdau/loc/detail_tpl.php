@@ -1,6 +1,6 @@
 <?php
 	$isPaidDetail = !empty($xd_detail_da_thanh_toan);
-	$back = $isPaidDetail ? 'index.php?com=xangdau&act=locDaThanhToan' : 'index.php?com=xangdau&act=loc';
+	$back = $isPaidDetail ? 'index.php?com=xangdau&act=locDaThanhToan' : xd_loc_params_url('', 'loc');
 	$name = isset($xd_detail_gv['gv_hoten']) ? $xd_detail_gv['gv_hoten'] : '';
 	$gvKey = isset($xd_detail_gv['gv_key']) ? $xd_detail_gv['gv_key'] : '';
 	$kiemTraUrl = str_replace('act=loc', 'act=kiemTraGiaoVien', xd_loc_params_url($gvKey));

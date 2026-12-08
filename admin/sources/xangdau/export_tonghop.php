@@ -3,6 +3,14 @@ if(!defined('SOURCES')) die("Error");
 
 /* ============================ Xuất file tổng hợp thanh toán theo giáo viên ============================ */
 
+function xd_sort_gv_export_rows($rows)
+{
+	usort($rows, function($a, $b) {
+		return xd_gv_name_compare($a['gv_hoten'], $a['gv_key'], $b['gv_hoten'], $b['gv_key']);
+	});
+	return $rows;
+}
+
 function xd_xuat_tong_hop_giao_vien()
 {
 	global $d, $func;
@@ -19,7 +27,7 @@ function xd_xuat_tong_hop_giao_vien()
 	foreach($summary as $g) { if((int)$g['so_hv_chon'] > 0) $rows[] = $g; }
 	if(empty($rows)) $func->transfer("Không có giáo viên nào đủ điều kiện để xuất file tổng hợp.", "index.php?com=xangdau&act=loc", false);
 
-	usort($rows, function($a, $b) { return strcmp((string)$a['gv_hoten'], (string)$b['gv_hoten']); });
+	$rows = xd_sort_gv_export_rows($rows);
 
 	$companyName = 'TRUNG TÂM GIÁO DỤC NGHỀ NGHIỆP BÁCH VIỆT';
 
@@ -173,7 +181,7 @@ function xd_xuat_da_kiem_tra_giao_vien()
 
 	if(empty($rows)) $func->transfer("Không có giáo viên nào đã kiểm toán.", "index.php?com=xangdau&act=".($isPendingApproval ? 'locDuyet' : 'locDaThanhToan'), false);
 
-	usort($rows, function($a, $b) { return strcmp((string)$a['gv_hoten'], (string)$b['gv_hoten']); });
+	$rows = xd_sort_gv_export_rows($rows);
 
 	$companyName = 'TRUNG TÂM GIÁO DỤC NGHỀ NGHIỆP BÁCH VIỆT';
 
@@ -305,6 +313,7 @@ function xd_xuat_tong_hop_da_duyet()
 		array_merge($params, $joinParams)
 	);
 	if(empty($rows)) $func->transfer("Không có giáo viên nào đã duyệt để xuất.", "index.php?com=xangdau&act=locDaThanhToan", false);
+	$rows = xd_sort_gv_export_rows($rows);
 
 	$companyName = 'TRUNG TÂM GIÁO DỤC NGHỀ NGHIỆP BÁCH VIỆT';
 	$objPHPExcel = new PHPExcel();

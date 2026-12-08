@@ -38,8 +38,7 @@ function xd_export_bangke_excel($d, $idBangke, $today, $ky, $onlyGvKey = '', $pr
 
 	// Danh sách GV = các GV có học viên được trích (sắp theo TÊN — chữ cuối, kiểu Việt Nam A,B,C)
 	$gvKeys = array_keys($hvByGv);
-	$xdGiven = function($name) { $name = trim(preg_replace('/\s+/', ' ', (string)$name)); if($name === '') return ''; $parts = explode(' ', $name); return end($parts); };
-	usort($gvKeys, function($a, $b) use ($gvTen, $xdGiven) { $c = strcasecmp($xdGiven($gvTen[$a]), $xdGiven($gvTen[$b])); return $c !== 0 ? $c : strcasecmp((string)$gvTen[$a], (string)$gvTen[$b]); });
+	usort($gvKeys, function($a, $b) use ($gvTen) { return xd_gv_name_compare($gvTen[$a], $a, $gvTen[$b], $b); });
 	if(empty($gvKeys)) $gvKeys = array_keys($gvTen);
 
 	$objPHPExcel = new PHPExcel();

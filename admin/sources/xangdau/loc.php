@@ -14,6 +14,16 @@ function xd_loc_params_url($gvKey = '', $act = 'loc')
 	return $url;
 }
 
+function xd_loc_invoice_detail_scope($gvKey, $ky, $fromDate, $toDate)
+{
+	$where = 'gv_key = ? and da_quyettoan = 0';
+	$params = array($gvKey);
+	if($ky !== '') { $where .= ' and ky = ?'; $params[] = $ky; }
+	if($fromDate !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $fromDate)) { $where .= ' and ngay_hoa_don >= ?'; $params[] = $fromDate; }
+	if($toDate !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $toDate)) { $where .= ' and ngay_hoa_don <= ?'; $params[] = $toDate; }
+	return array($where, $params);
+}
+
 function xd_get_giao_vien_detail()
 {
 	global $d, $xd_detail_gv, $xd_detail_hoadons, $xd_detail_hocviens, $xd_detail_hoadons_da_thanh_toan, $xd_detail_hocviens_da_thanh_toan, $xd_detail_course_names, $xd_detail_config, $xd_detail_da_kiem_tra, $xd_detail_da_thanh_toan;
@@ -25,7 +35,13 @@ function xd_get_giao_vien_detail()
 	if($row && $row['gv_hoten'] !== '') $xd_detail_gv['gv_hoten'] = $row['gv_hoten'];
 	$xd_detail_hoadons_da_thanh_toan = $d->rawQuery("select * from #_xd_hoadon where gv_key = ? and da_quyettoan = 1 order by ngay_hoa_don desc, id desc", array($gvKey));
 	$xd_detail_hocviens_da_thanh_toan = $d->rawQuery("select * from #_xd_hocvien where gv_key = ? and ngay_thanh_toan is not null and ".xd_not_ce_sql()." order by ".xd_hocvien_order_clause(), array($gvKey));
-	$xd_detail_hoadons = $d->rawQuery("select * from #_xd_hoadon where gv_key = ? and da_quyettoan = 0 order by ngay_hoa_don desc, id desc", array($gvKey));
+	list($invoiceWhere, $invoiceParams) = xd_loc_invoice_detail_scope(
+		$gvKey,
+		trim((string)($_REQUEST['ky'] ?? '')),
+		trim((string)($_REQUEST['from_date'] ?? '')),
+		trim((string)($_REQUEST['to_date'] ?? ''))
+	);
+	$xd_detail_hoadons = $d->rawQuery("select * from #_xd_hoadon where $invoiceWhere order by ngay_hoa_don desc, id desc", $invoiceParams);
 	$xd_detail_hocviens = $d->rawQuery("select * from #_xd_hocvien where gv_key = ? and ngay_thanh_toan is null and ".xd_not_ce_sql()." order by ".xd_hocvien_order_clause(), array($gvKey));
 	$courseCodes = array();
 	foreach(array_merge(is_array($xd_detail_hocviens_da_thanh_toan)?$xd_detail_hocviens_da_thanh_toan:array(),is_array($xd_detail_hocviens)?$xd_detail_hocviens:array()) as $student)
@@ -406,13 +422,14 @@ function xd_loc_preview()
 	foreach($xd_loc_selected as &$student) $student['khoa_ten'] = xd_course_display_name($student['khoa'] ?? '', $courseNames);
 	unset($student);
 	usort($xd_loc_summary, function($a, $b) use ($xd_loc_sort) {
+		if($xd_loc_sort === 'teacher_asc')
+			return xd_gv_name_compare($a['gv_hoten'], $a['gv_key'], $b['gv_hoten'], $b['gv_key']);
 		if($xd_loc_sort === 'invoice_desc') $compare = (int)$b['so_hd'] <=> (int)$a['so_hd'];
 		elseif($xd_loc_sort === 'invoice_asc') $compare = (int)$a['so_hd'] <=> (int)$b['so_hd'];
 		elseif($xd_loc_sort === 'date_desc') $compare = strcmp((string)$b['ngay_hd_gan_nhat'], (string)$a['ngay_hd_gan_nhat']);
 		elseif($xd_loc_sort === 'date_asc') $compare = strcmp((string)$a['ngay_hd_gan_nhat'], (string)$b['ngay_hd_gan_nhat']);
-		else $compare = strcmp(xd_gv_sort_key((string)$a['gv_hoten']), xd_gv_sort_key((string)$b['gv_hoten']));
 		if($compare !== 0) return $compare;
-		return strcmp(xd_gv_key((string)$a['gv_key']), xd_gv_key((string)$b['gv_key']));
+		return xd_gv_name_compare($a['gv_hoten'], $a['gv_key'], $b['gv_hoten'], $b['gv_key']);
 	});
 }
 
@@ -442,7 +459,7 @@ function xd_loc_kiem_tra()
 		}
 	}
 	
-	usort($data, function($a, $b) { return strcmp(xd_gv_sort_key((string)$a['gv_hoten']), xd_gv_sort_key((string)$b['gv_hoten'])); });
+	usort($data, function($a, $b) { return xd_gv_name_compare($a['gv_hoten'], $a['gv_key'], $b['gv_hoten'], $b['gv_key']); });
 	$xd_loc_kiem_tra_data = $data;
 }
 
@@ -478,7 +495,7 @@ function xd_loc_duyet()
 		}
 	}
 	
-	usort($data, function($a, $b) { return strcmp(xd_gv_sort_key((string)$a['gv_hoten']), xd_gv_sort_key((string)$b['gv_hoten'])); });
+	usort($data, function($a, $b) { return xd_gv_name_compare($a['gv_hoten'], $a['gv_key'], $b['gv_hoten'], $b['gv_key']); });
 	$xd_loc_duyet_data = $data;
 }
 
