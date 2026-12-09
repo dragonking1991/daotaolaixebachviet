@@ -16,7 +16,8 @@
 				<input type="hidden" name="com" value="daotao"><input type="hidden" name="act" value="sathachTracuu">
 				<input type="date" name="ngay_sh" class="form-control form-control-sm mr-2" value="<?=htmlspecialchars($tc_filters['ngay_sh'])?>" aria-label="Ngày sát hạch">
 				<input type="text" name="hoten" class="form-control form-control-sm mr-2" placeholder="Tên học viên chính xác" value="<?=htmlspecialchars($tc_filters['hoten'])?>">
-				<button class="btn btn-sm bg-gradient-primary">Tra cứu</button>
+				<input type="text" name="giaovien" class="form-control form-control-sm mr-2" placeholder="Tên giáo viên" value="<?=htmlspecialchars($tc_filters['giaovien'])?>">
+				<button class="btn btn-sm bg-gradient-primary"><i class="fas fa-search"></i> Tra cứu</button>
 			</form>
 			<div class="table-responsive">
 			<?php $shB = function($diem, $kq) {
@@ -29,7 +30,7 @@
 				return $out !== '' ? $out : '—';
 			}; ?>
 			<table class="table dt-list table-hover table-bordered mb-0" style="white-space:nowrap;">
-				<thead><tr><th>Họ tên / Ngày sinh</th><th>CCCD</th><th>Hạng</th><th>Giáo viên</th><th>Ngày SH</th><th>LT</th><th>MP</th><th>TH / Hình</th><th>Đường</th><th>Kết luận</th><th>Ghi chú</th></tr></thead>
+				<thead><tr><th>Họ tên / Ngày sinh</th><th>CCCD</th><th>Hạng</th><th>Giáo viên</th><th>Ngày SH</th><th>Ngày đạt SH</th><th>LT</th><th>MP</th><th>TH / Hình</th><th>Đường</th><th>Kết luận</th><th>Ghi chú</th></tr></thead>
 				<tbody>
 					<?php if(!empty($items)): foreach($items as $it): ?>
 					<tr>
@@ -38,6 +39,8 @@
 						<td><?=htmlspecialchars($it['hang'])?></td>
 						<td><?=htmlspecialchars($it['gv_roster'] ?? '')?></td>
 						<td><?=htmlspecialchars(dt_sathach_display_date($it['ngay_sh']))?></td>
+						<?php $klv = ($it['ket_luan']!=='')?$it['ket_luan']:$it['ket_qua']; $daDat = ($klv!=='' && dt_sathach_pass_label($klv)); ?>
+						<td><?php if($daDat): ?><span class="badge badge-success"><i class="fas fa-check"></i> <?=htmlspecialchars(dt_sathach_display_date($it['ngay_sh']))?></span><?php else: ?>—<?php endif; ?></td>
 						<td><?=$shB(isset($it['diem_lt'])?$it['diem_lt']:'', isset($it['lt'])?$it['lt']:'')?></td>
 						<td><?=$shB(isset($it['diem_mp'])?$it['diem_mp']:'', isset($it['mp'])?$it['mp']:'')?></td>
 						<td><?=$shB(isset($it['diem_hinh'])?$it['diem_hinh']:'', isset($it['hinh'])?$it['hinh']:'')?></td>
@@ -46,7 +49,7 @@
 						<td><?=htmlspecialchars($it['ghi_chu'])?></td>
 					</tr>
 					<?php endforeach; else: ?>
-					<tr><td colspan="11" class="text-center text-muted p-3">Nhập ngày sát hạch hoặc đúng họ tên để tra cứu.</td></tr>
+					<tr><td colspan="12" class="text-center text-muted p-3">Nhập ngày sát hạch, giáo viên hoặc đúng họ tên để tra cứu.</td></tr>
 					<?php endif; ?>
 				</tbody>
 			</table>

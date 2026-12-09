@@ -134,7 +134,8 @@ switch($act)
 	case 'saveTaichinh': dt_guard(dt_p('taichinh', ($_POST['loai'] ?? '') === 'thanh_toan' ? 'thanhtoan' : 'tamung')); dt_finance_save(); break;
 	case 'editTaichinhEntry': dt_guard(dt_p('taichinh','change')); dt_finance_entry_change(false); break;
 	case 'deleteTaichinhEntry': dt_guard(dt_p('taichinh','change')); dt_finance_entry_change(true); break;
-	case 'approveTaichinhEntry': dt_guard(dt_p('taichinh','approve')); dt_finance_entry_approve(); break;
+	case 'approveTaichinhEntry':
+	case 'approveTaichinhEntries': dt_guard(dt_p('taichinh','approve')); dt_finance_entry_approve(); break;
 	case 'previewTaichinh': dt_guard(dt_p('taichinh','thanhtoan')); dt_finance_list(); dt_finance_preview(); $template='daotao/taichinh/items'; break;
 	case 'saveTaichinhConfig': dt_guard(dt_p('taichinh','cauhinh')); dt_tc_config_save(); break;
 	case 'deleteTaichinhEntries': dt_guard(dt_p('taichinh','change')); dt_finance_entries_delete(); break;

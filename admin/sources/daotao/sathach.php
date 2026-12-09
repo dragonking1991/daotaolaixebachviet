@@ -25,10 +25,16 @@ function dt_sathach_display_date($value)
 	return implode('-', array_reverse(explode('-', $date)));
 }
 
+function dt_sathach_excel_serial($ymd)
+{
+	return (int)floor((strtotime($ymd.' 00:00:00 UTC') - strtotime('1899-12-30 00:00:00 UTC')) / 86400);
+}
+
 function dt_sathach_query_rows($where, $params)
 {
 	global $d;
-	return $d->rawQuery("select s.*,s.giaovien as gv_roster from #_dt_sat_hach s where $where", $params);
+	$sql = "select s.*, coalesce(nullif(trim(h.gv_hoten),''), nullif(trim(s.giaovien),''), '') as gv_roster from #_dt_sat_hach s left join #_dt_hocvien h on h.id = (select h2.id from #_dt_hocvien h2 where h2.cccd = s.cccd order by (h2.id_khoa = s.id_khoa) desc, h2.id desc limit 0,1) where $where";
+	return $d->rawQuery($sql, $params);
 }
 
 function dt_sathach_sort_by_name(&$items)
@@ -69,7 +75,7 @@ function dt_sathach_list()
 	if(!$sh_period_sel && $date === '' && $name === '') return;
 	$where = '1'; $params = array();
 	if($sh_period_sel) { $where .= ' and s.id_ky=?'; $params[] = $sh_period_sel; }
-	if($date !== '') { $where .= ' and (s.ngay_sh=? or s.ngay_sh=?)'; $params[] = $date; $params[] = date('d/m/Y', strtotime($date)); }
+	if($date !== '') { $where .= ' and (s.ngay_sh=? or s.ngay_sh=? or s.ngay_sh=?)'; $params[] = $date; $params[] = date('d/m/Y', strtotime($date)); $params[] = (string)dt_sathach_excel_serial($date); }
 	if($name !== '') { $where .= ' and s.hoten=?'; $params[] = $name; }
 	$items = dt_sathach_query_rows($where, $params);
 	dt_sathach_sort_by_name($items);
@@ -223,13 +229,15 @@ function dt_sathach_tracuu()
 	$tc_filters = array(
 		'hoten' => trim(dt_req('hoten')),
 		'ngay_sh' => dt_req('ngay_sh'),
+		'giaovien' => trim(dt_req('giaovien')),
 	);
 	$items = array(); $total_items = 0;
-	$has = ($tc_filters['hoten'] !== '' || $tc_filters['ngay_sh'] !== '');
+	$has = ($tc_filters['hoten'] !== '' || $tc_filters['ngay_sh'] !== '' || $tc_filters['giaovien'] !== '');
 	if(!$has) return;
 	$where = "1"; $params = array();
-	if($tc_filters['ngay_sh'] !== '') { $where .= ' and (ngay_sh=? or ngay_sh=?)'; $params[]=$tc_filters['ngay_sh']; $params[]=date('d/m/Y',strtotime($tc_filters['ngay_sh'])); }
+	if($tc_filters['ngay_sh'] !== '') { $where .= ' and (s.ngay_sh=? or s.ngay_sh=? or s.ngay_sh=?)'; $params[]=$tc_filters['ngay_sh']; $params[]=date('d/m/Y',strtotime($tc_filters['ngay_sh'])); $params[]=(string)dt_sathach_excel_serial($tc_filters['ngay_sh']); }
 	if($tc_filters['hoten'] !== '') { $where .= " and s.hoten = ?"; $params[] = $tc_filters['hoten']; }
+	if($tc_filters['giaovien'] !== '') { $where .= " and coalesce(nullif(trim(h.gv_hoten),''), nullif(trim(s.giaovien),''), '') like ?"; $params[] = '%'.$tc_filters['giaovien'].'%'; }
 	$items = dt_sathach_query_rows($where, $params);
 	dt_sathach_sort_by_name($items);
 	$items = array_slice($items, 0, 500);

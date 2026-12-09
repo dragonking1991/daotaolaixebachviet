@@ -245,7 +245,7 @@
         <?php if($finance_history): ?>
         <h6 class="mt-3"><i class="fas fa-history mr-1" aria-hidden="true"></i>Lịch sử giao dịch trong khóa</h6>
         <div class="table-responsive"><table class="table table-sm">
-            <thead><tr><th>Ngày</th><th>Học viên / GV</th><th>Giao dịch</th><th>Trạng thái</th><th class="text-right">Giá xăng / dầu</th><th class="text-right">Lương</th><th class="text-right">Nhiên liệu</th><th class="text-right">Số tiền thực chi</th><th>Người nhập</th><?php if($tcCanChange || $tcCanApprove): ?><th class="text-nowrap"><?php if($tcCanChange): ?><input type="checkbox" id="tc-del-all" title="Chọn tất cả" aria-label="Chọn tất cả dòng lịch sử"><?php endif; ?></th><?php endif; ?></tr></thead>
+            <thead><tr><th>Ngày</th><th>Học viên / GV</th><th>Giao dịch</th><th>Trạng thái</th><th class="text-right">Giá xăng / dầu</th><th class="text-right">Lương</th><th class="text-right">Nhiên liệu</th><th class="text-right">Số tiền thực chi</th><th>Người nhập</th><?php if($tcCanChange || $tcCanApprove): ?><th class="text-nowrap"><input type="checkbox" id="tc-del-all" title="Chọn tất cả" aria-label="Chọn tất cả dòng lịch sử"></th><?php endif; ?></tr></thead>
             <tbody><?php foreach($finance_history as $entry): $entryApproved = (int)($entry['duyet_luc'] ?? 0) > 0; ?>
             <tr>
                 <td><?=date('d/m/Y', strtotime($entry['ngay']))?></td>
@@ -256,8 +256,10 @@
                 <?php foreach(array('tien_luong','tien_nhien_lieu','so_tien') as $field): ?><td class="text-right"><?=$tcMoney($entry[$field])?></td><?php endforeach; ?>
                 <td><?=htmlspecialchars($entry['nguoi_nhap'])?></td>
                 <?php if($tcCanChange || $tcCanApprove): ?><td class="text-nowrap">
-                    <?php if($tcCanChange && !$entryApproved): ?>
+                    <?php if(($tcCanChange || $tcCanApprove) && !$entryApproved): ?>
                         <input type="checkbox" class="tc-del-item" value="<?=(int)$entry['id']?>" data-student="<?=(int)$entry['id_hocvien']?>" data-loai="<?=htmlspecialchars($entry['loai'])?>" data-name="<?=htmlspecialchars($entry['hoten'])?>" aria-label="Chọn dòng của <?=htmlspecialchars($entry['hoten'])?>">
+                    <?php endif; ?>
+                    <?php if($tcCanChange && !$entryApproved): ?>
                         <?php if($entry['loai']==='tam_ung' && empty($tcPaidIds[$entry['id_hocvien']])): ?><button type="button" class="btn btn-sm btn-outline-primary tc-entry-edit" data-id="<?=(int)$entry['id']?>" data-amount="<?=(int)$entry['so_tien']?>" data-date="<?=htmlspecialchars($entry['ngay'])?>" title="Sửa tạm ứng"><i class="fas fa-pen" aria-hidden="true"></i></button><?php endif; ?>
                         <button type="button" class="btn btn-sm btn-outline-danger tc-entry-del" data-id="<?=(int)$entry['id']?>" data-name="<?=htmlspecialchars($entry['hoten'])?>" data-loai="<?=htmlspecialchars($entry['loai'])?>" title="Xóa <?=$entry['loai']==='tam_ung'?'tạm ứng':'thanh toán'?>"><i class="fas fa-trash" aria-hidden="true"></i></button>
                     <?php endif; ?>
@@ -266,6 +268,13 @@
             </tr><?php endforeach; ?></tbody>
         </table></div>
         <?php if($tcCanChange): ?><div class="tc-del-bar mb-2"><button type="button" id="tc-del-selected" class="btn btn-sm btn-outline-danger" disabled><i class="fas fa-trash mr-1" aria-hidden="true"></i>Xóa <b id="tc-del-count">0</b> dòng đã chọn</button> <small class="text-muted">Chỉ giao dịch chưa được admin duyệt mới sửa hoặc xóa được. Muốn xóa tạm ứng của người đã thanh toán, hãy xóa dòng thanh toán trước.</small></div><?php endif; ?>
+        <?php if($tcCanApprove): ?>
+        <form id="tc-approve-form" method="post" action="index.php?com=daotao&amp;act=approveTaichinhEntries" class="tc-del-bar mb-2">
+            <input type="hidden" name="id_khoa" value="<?=(int)$finance_course?>"><input type="hidden" name="nhom" value="<?=htmlspecialchars($finance_group)?>"><input type="hidden" name="csrf" value="<?=htmlspecialchars($_SESSION['dt_finance_csrf'])?>">
+            <button type="submit" id="tc-approve-selected" class="btn btn-sm btn-outline-success" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="mr-1"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg>Duyệt <b id="tc-approve-count">0</b> mục đã chọn</button>
+            <small class="text-muted">Sau khi duyệt, các giao dịch đã chọn sẽ bị khóa, không thể sửa hoặc xóa.</small>
+        </form>
+        <?php endif; ?>
         <?php endif; ?>
     </div>
 </div>
@@ -303,7 +312,7 @@
 .tc-xe-item select{width:auto}
 .tc-del-bar{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
 </style>
-<?php if($finance_course && $tcCanChange): ?>
+<?php if($finance_course && ($tcCanChange || $tcCanApprove)): ?>
 <form id="tc-entry-form" method="post" action="" class="d-none"><input type="hidden" name="id_khoa" value="<?=(int)$finance_course?>"><input type="hidden" name="nhom" value="<?=htmlspecialchars($finance_group)?>"><input type="hidden" name="csrf" value="<?=htmlspecialchars($_SESSION['dt_finance_csrf'])?>"><input type="hidden" name="entry_id"><input type="hidden" name="so_tien"><input type="hidden" name="ngay"></form>
 <script>
 (function(){var f=document.getElementById('tc-entry-form');if(!f)return;
@@ -315,9 +324,16 @@ var d=prompt('Ngày (YYYY-MM-DD):',b.dataset.date);if(d===null)return;
 f.so_tien.value=v;f.ngay.value=d;f.action='index.php?com=daotao&act=editTaichinhEntry';f.submit();});
 var items=function(){return Array.prototype.slice.call(document.querySelectorAll('.tc-del-item'));};
 var btn=document.getElementById('tc-del-selected'),cnt=document.getElementById('tc-del-count'),all=document.getElementById('tc-del-all');
-function sync(){var n=items().filter(function(i){return i.checked;}).length;if(cnt)cnt.textContent=n;if(btn)btn.disabled=!n;}
+var approveForm=document.getElementById('tc-approve-form'),approveBtn=document.getElementById('tc-approve-selected'),approveCount=document.getElementById('tc-approve-count');
+function sync(){var list=items(),n=list.filter(function(i){return i.checked;}).length;if(cnt)cnt.textContent=n;if(btn)btn.disabled=!n;if(approveCount)approveCount.textContent=n;if(approveBtn)approveBtn.disabled=!n;if(all){all.checked=list.length>0&&n===list.length;all.indeterminate=n>0&&n<list.length;}}
 if(all)all.addEventListener('change',function(){items().forEach(function(i){i.checked=all.checked;});sync();});
 document.addEventListener('change',function(e){if(e.target.classList&&e.target.classList.contains('tc-del-item'))sync();});
+if(approveForm)approveForm.addEventListener('submit',function(e){
+ e.preventDefault();var sel=items().filter(function(i){return i.checked;});if(!sel.length)return;
+ if(!confirm('Duyệt '+sel.length+' giao dịch đã chọn? Sau khi duyệt sẽ không thể sửa hoặc xóa.'))return;
+ Array.prototype.forEach.call(approveForm.querySelectorAll('[name="entry_ids[]"]'),function(i){i.remove();});
+ sel.forEach(function(i){var h=document.createElement('input');h.type='hidden';h.name='entry_ids[]';h.value=i.value;approveForm.appendChild(h);});
+ approveForm.submit();});
 if(btn)btn.addEventListener('click',function(){
  var sel=items().filter(function(i){return i.checked;});if(!sel.length)return;
  var payStudents={};sel.forEach(function(i){if(i.dataset.loai==='thanh_toan')payStudents[i.dataset.student]=1;});
@@ -328,9 +344,12 @@ if(btn)btn.addEventListener('click',function(){
  if(!confirm('Xóa '+sel.length+' dòng giao dịch?\n'+names+(sel.length>8?'\n… và '+(sel.length-8)+' dòng khác':'')+'\n\nThao tác không hoàn tác được.'))return;
  f.entry_id.remove();sel.forEach(function(i){var h=document.createElement('input');h.type='hidden';h.name='entry_ids[]';h.value=i.value;f.appendChild(h);});
  f.action='index.php?com=daotao&act=deleteTaichinhEntries';f.submit();});
+sync();
 var hit=document.getElementById('tc-hit');if(hit)hit.scrollIntoView({block:'center'});
 })();
 </script>
+<?php endif; ?>
+<?php if($finance_course && $tcCanEdit): ?>
 <script>
 (function(){
     var form=document.getElementById('dt-finance-form');

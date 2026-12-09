@@ -65,12 +65,53 @@
 		?>
 		<div class="dt-gv-tabs">
 			<a href="cong-giao-vien" class="<?=$dtTab==='daotao'?'is-active':''?>"><i class="fas fa-user-graduate" aria-hidden="true"></i> Đào tạo</a>
+			<a href="cong-giao-vien?tab=sathach" class="<?=$dtTab==='sathach'?'is-active':''?>"><svg class="dt-gv-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2m1 10 2 2 4-4"/></svg> Kết quả sát hạch</a>
 			<a href="cong-giao-vien?tab=luong" class="<?=$dtTab==='luong'?'is-active':''?>"><i class="fas fa-receipt" aria-hidden="true"></i> Lương</a>
 			<a href="cong-giao-vien?tab=xe" class="<?=$dtTab==='xe'?'is-active':''?>"><i class="fas fa-car" aria-hidden="true"></i> Xe phụ trách</a>
 			<a href="cong-giao-vien?tab=lichon" class="<?=$dtTab==='lichon'?'is-active':''?>"><i class="fas fa-calendar-alt" aria-hidden="true"></i> Lịch ôn<?php if(!empty($dtLoOpen)): ?> <span class="dt-lo-tabbadge"><?=(int)$dtLoOpen?></span><?php endif; ?></a>
 		</div>
 
 		<?php if($dtTab === 'lichon'): include __DIR__.'/giaovien_lichon_tpl.php'; ?>
+		<?php elseif($dtTab === 'sathach'): ?>
+		<section class="dt-gv-sathach">
+			<h2><svg class="dt-gv-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18m-9 5 2 2 4-4"/></svg> Kết quả sát hạch theo ngày</h2>
+			<p>Chỉ hiển thị kết quả của học viên thuộc danh sách bạn phụ trách.</p>
+			<form method="get" action="cong-giao-vien" class="dt-gv-sh-filter">
+				<input type="hidden" name="tab" value="sathach">
+				<label for="dt-gv-sh-date">Ngày sát hạch</label>
+				<input id="dt-gv-sh-date" type="date" name="ngay_sh" value="<?=htmlspecialchars($dtShDate, ENT_QUOTES, 'UTF-8')?>" required>
+				<button type="submit"><svg class="dt-gv-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> Tra cứu</button>
+				<?php if($dtShDate !== ''): ?><a href="cong-giao-vien?tab=sathach">Bỏ lọc</a><?php endif; ?>
+			</form>
+			<?php if($dtGvErr === '' && $dtShDate !== ''): ?>
+			<p>Tổng: <strong><?=count($dtShResults)?></strong> kết quả ngày <?=htmlspecialchars(dt_portal_sathach_display_date($dtShDate))?>.</p>
+			<?php endif; ?>
+			<?php if($dtGvErr === ''): ?>
+			<div class="dt-gv-sh-table">
+				<table>
+					<thead><tr><th>Học viên / CCCD</th><th>Khóa</th><th>Hạng</th><th>Ngày SH</th><th>Ngày đạt SH</th><th>LT</th><th>MP</th><th>TH / Hình</th><th>Đường</th><th>Kết luận</th><th>Số GPLX</th><th>Ghi chú</th></tr></thead>
+					<tbody>
+						<?php foreach($dtShResults as $result): $examLabel = trim((string)($result['ket_luan'] ?: $result['ket_qua'])); $examPassed = dt_portal_sathach_pass($examLabel); ?>
+						<tr>
+							<td class="dt-gv-student-cell"><?=htmlspecialchars($result['hoten'])?><span class="dt-gv-student-meta">CCCD: <?=htmlspecialchars($result['cccd'])?><?php if(!empty($result['ngaysinh'])): ?><br>Ngày sinh: <?=htmlspecialchars(dt_portal_sathach_display_date($result['ngaysinh']))?><?php endif; ?></span></td>
+							<td><?=htmlspecialchars($result['ma_khoa'] ?? '')?></td>
+							<td><?=htmlspecialchars($result['hang'])?></td>
+							<td><?=htmlspecialchars(dt_portal_sathach_display_date($result['ngay_sh']))?></td>
+							<td><?php if($examPassed): ?><span class="dt-gv-badge is-pass"><?=htmlspecialchars(dt_portal_sathach_display_date($result['ngay_sh']))?></span><?php else: ?>—<?php endif; ?></td>
+							<?php foreach(array('lt' => 'diem_lt', 'mp' => 'diem_mp', 'hinh' => 'diem_hinh', 'duong' => 'diem_duong') as $subject => $scoreField): $subjectLabel = trim((string)($result[$subject] ?? '')); $score = $result[$scoreField] ?? null; ?>
+							<td><?php if($score !== null && $score !== ''): ?><strong><?=htmlspecialchars((string)$score)?></strong><?php endif; ?><?php if($subjectLabel !== ''): ?> <span class="dt-gv-badge <?=dt_portal_sathach_pass($subjectLabel)?'is-pass':'is-pending'?>"><?=htmlspecialchars($subjectLabel)?></span><?php elseif($score === null || $score === ''): ?>—<?php endif; ?></td>
+							<?php endforeach; ?>
+							<td><span class="dt-gv-badge <?=$examPassed?'is-pass':'is-pending'?>"><?=htmlspecialchars($examLabel !== '' ? $examLabel : 'Chưa có kết luận')?></span></td>
+							<td><?=htmlspecialchars($result['so_gplx'] ?? '')?></td>
+							<td><?=htmlspecialchars($result['ghi_chu'] ?? '')?></td>
+						</tr>
+						<?php endforeach; ?>
+						<?php if(!$dtShResults): ?><tr><td colspan="12" class="dt-gv-sh-empty"><?=$dtShDate === '' ? 'Chọn ngày sát hạch và bấm Tra cứu để xem kết quả.' : 'Không có kết quả sát hạch của học viên bạn phụ trách trong ngày đã chọn.'?></td></tr><?php endif; ?>
+					</tbody>
+				</table>
+			</div>
+			<?php endif; ?>
+		</section>
 		<?php elseif($dtTab === 'xe'): ?>
 		<section class="dt-gv-vehicles">
 			<div class="dt-gv-vehicle-heading">
@@ -377,10 +418,23 @@
 </div>
 
 <style>
-.dt-gv-tabs { display: flex; gap: 6px; margin-bottom: 16px; border-bottom: 2px solid #e2e8f0; }
+.dt-gv-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; border-bottom: 2px solid #e2e8f0; }
 .dt-gv-tabs a { display: inline-flex; align-items: center; gap: 7px; padding: 10px 20px; margin-bottom: -2px; border-bottom: 3px solid transparent; color: #475569; font-weight: 700; text-decoration: none; }
 .dt-gv-tabs a:hover { color: #2954f2; }
 .dt-gv-tabs a.is-active { color: #2954f2; border-bottom-color: #2954f2; }
+.dt-gv-svg { width: 18px; height: 18px; flex: 0 0 18px; }
+.dt-gv-sathach h2 { display: flex; align-items: center; gap: 8px; font-size: 20px; color: #172554; margin: 0 0 6px; }
+.dt-gv-sathach p { color: #64748b; font-size: 13px; }
+.dt-gv-sh-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0; }
+.dt-gv-sh-filter label { margin: 0; color: #475569; font-weight: 700; }
+.dt-gv-sh-filter input { height: 40px; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 16px; }
+.dt-gv-sh-filter button { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 14px; border: 0; border-radius: 7px; background: #3155d9; color: #fff; font-weight: 700; cursor: pointer; }
+.dt-gv-sh-filter a { color: #475569; padding: 8px; }
+.dt-gv-sh-table { overflow-x: auto; }
+.dt-gv-sh-table table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.dt-gv-sh-table th, .dt-gv-sh-table td { padding: 10px; border: 1px solid #e0e0e0; }
+.dt-gv-sh-table th { background: #f2f4f8; }
+.dt-gv-sh-empty { text-align: center; color: #64748b; }
 .dt-gv-slip { max-width: 900px; border: 1px solid #d0d5dd; border-radius: 16px; padding: 18px; background: #fff; }
 .dt-gv-slip-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 14px; color: #374151; }
 .dt-gv-slip-info strong { color: #111827; }

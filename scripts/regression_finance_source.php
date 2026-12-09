@@ -11,8 +11,10 @@ $d = new PDODb($config['database']);
 require SOURCES.'daotao/taichinh.php';
 function dt_req($key, $default = '') { return $_REQUEST[$key] ?? $default; }
 function dt_khoa_options() { return array(); }
-function dt_can($section, $action = 'view') { return $action === 'export'; }
-function dt_is_admin() { return false; }
+function dt_can($section, $action = 'view') { return $action === 'export' || in_array($action, $GLOBALS['financeTestPermissions'] ?? array(), true); }
+function dt_is_admin() { return !empty($GLOBALS['financeTestAdmin']); }
+function dt_username() { return 'finance-regression'; }
+function dt_audit($action, $entity, $affected, $detail) { $GLOBALS['financeTestAudit'] = array($affected, $detail); }
 function dt_export_link($action, $keys) { return 'index.php?com=daotao&act='.$action; }
 function dt_xlsx_simple($title, $filename, $headers, $rows, $textCols = array())
 {
@@ -21,6 +23,19 @@ function dt_xlsx_simple($title, $filename, $headers, $rows, $textCols = array())
 class FinanceSourceFunctions
 {
 	public function pagination($total, $perPage, $page, $url) { return htmlspecialchars($url).' page '.$page; }
+	public function transfer($message, $back, $success = true) { throw new FinanceApprovalNotice($message, $success); }
+}
+class FinanceApprovalNotice extends RuntimeException
+{
+	public $success;
+	public function __construct($message, $success) { parent::__construct($message); $this->success = $success; }
+}
+function source_approve($ids, $extra = array())
+{
+	$_POST = array_merge(array('id_khoa'=>7, 'nhom'=>'BT', 'csrf'=>'finance-token', 'entry_ids'=>$ids), $extra);
+	try { dt_finance_entry_approve(); }
+	catch(FinanceApprovalNotice $notice) { return $notice; }
+	throw new RuntimeException('Approval must return an explicit outcome.');
 }
 function source_assert($condition, $message) { if(!$condition) throw new RuntimeException($message); }
 $func = new FinanceSourceFunctions();
@@ -71,12 +86,80 @@ try
 	source_assert(strpos($empty,'Chưa có dữ liệu tiền nguồn')!==false,'Missing source empty-state message');
 	source_assert(xd_roster_query('select * from #_xd_hocvien order by id')===$before,'Display/export changed source data');
 	source_assert(xd_roster_query('select count(*) as total from #_dt_taichinh')===$historyBefore,'Display/export created transactions');
-	echo "PASS finance source display/export, all BT/CK/DAT groups, unmatched XD students, six exact amounts, course filtering, pagination, escaping and no writes\n";
+	foreach(array('dt_hocvien','dt_taichinh') as $table)
+	{
+		$definition = xd_roster_query('show create table #_'.$table);
+		xd_roster_query(preg_replace('/^CREATE TABLE /', 'CREATE TEMPORARY TABLE ', $definition[0]['Create Table']));
+	}
+	dt_finance_ensure_schema();
+	xd_roster_query("insert into #_dt_hocvien (id,id_khoa,cccd,hoten) values (101,7,'999999999901','Approval One'),(102,8,'999999999902','Other Course')");
+	foreach(array(1001,1002,1003,1004,1005,1006) as $id)
+		xd_roster_query("insert into #_dt_taichinh (id,id_hocvien,loai,ngay,so_tien,duyet_boi,duyet_luc,request_key) values (?,?,'tam_ung','2026-12-09',100000,?,?,?)",
+			array($id,$id===1003?102:101,$id===1004?'previous-admin':'',$id===1004?1:0,sprintf('%032x',$id)));
+	$_SESSION['dt_finance_csrf'] = 'finance-token';
+	$GLOBALS['financeTestAdmin'] = false;
+	source_assert(!source_approve(array(1001))->success, 'Non-admin must not approve selected entries.');
+	$GLOBALS['financeTestAdmin'] = true;
+	source_assert(!source_approve(array(1001),array('csrf'=>'wrong-token'))->success, 'Invalid CSRF must block approval.');
+	foreach(array(array(),array(1001,999999),array(1001,1003),array(1001,1004)) as $ids)
+	{
+		$notice = source_approve($ids);
+		source_assert(!$notice->success, 'Invalid, missing, wrong-course or already-approved selections must fail.');
+		$pending = xd_roster_query('select duyet_luc from #_dt_taichinh where id=1001');
+		source_assert((int)$pending[0]['duyet_luc']===0, 'A failed batch must not approve any pending entry.');
+	}
+	$finance_course = 7;
+	$finance_history = xd_roster_query('select f.*,h.hoten,h.cccd,h.gv_hoten from #_dt_taichinh f join #_dt_hocvien h on h.id=f.id_hocvien where h.id_khoa=7 order by f.id');
+	ob_start(); require dirname(__DIR__).'/admin/templates/daotao/taichinh/items_tpl.php'; $approvalHtml=ob_get_clean();
+	source_assert(strpos($approvalHtml,'id="tc-approve-selected"')!==false && strpos($approvalHtml,'approveTaichinhEntries')!==false, 'Admin must see the selected-approval form.');
+	source_assert(substr_count($approvalHtml,'class="tc-del-item"')===4 && strpos($approvalHtml,'id="tc-del-selected"')===false, 'Approve-only admin must be able to check pending entries without gaining delete permission.');
+	$beforeApproval = xd_roster_query('select * from #_dt_taichinh order by id');
+	$notice = source_approve(array(1001,1002,1001));
+	source_assert($notice->success && strpos($notice->getMessage(),'2 giao dịch')!==false, 'A valid selection must approve two unique entries.');
+	$afterApproval = xd_roster_query('select * from #_dt_taichinh order by id');
+	foreach($afterApproval as $index=>$entry)
+	{
+		$before = $beforeApproval[$index];
+		if(in_array((int)$entry['id'],array(1001,1002),true))
+		{
+			source_assert($entry['duyet_boi']==='finance-regression' && (int)$entry['duyet_luc']>0,'Approved entries must record the approver and time.');
+			unset($entry['duyet_boi'],$entry['duyet_luc'],$before['duyet_boi'],$before['duyet_luc']);
+		}
+		source_assert($entry===$before,'Approval must preserve amounts and all unselected entries.');
+	}
+	source_assert($GLOBALS['financeTestAudit'][0]===2,'Bulk approval must audit the actual unique entry count.');
+	$_POST = array('id_khoa'=>7,'csrf'=>'finance-token','entry_id'=>1006);
+	try { dt_finance_entry_approve(); }
+	catch(FinanceApprovalNotice $notice) { source_assert($notice->success && strpos($notice->getMessage(),'Approval One')!==false,'Existing single approval must still succeed.'); }
+	$GLOBALS['financeTestAdmin'] = false;
+	$finance_history = array();
+	$student = array('id'=>101,'hoten'=>'Payment Ready','cccd'=>'999999999901','hang'=>'B1','nhom'=>'CK','gv_hoten'=>'Fixture Teacher','da_tt'=>0,'dat_dat'=>1,'co_cong_thuc'=>1,
+		'dat_gio'=>array('c'=>10,'d'=>20),'lit'=>array('xang'=>90,'dau'=>0),'lit4'=>array('xang'=>90),'lit7'=>array('xang'=>100),'bt_tam_ung'=>0,'tam_ung'=>100000,
+		'du_kien'=>array('hinh'=>100000,'luong'=>1000000,'tru'=>100000,'x1'=>20000,'d1'=>0));
+	$finance_students = array($student,array_merge($student,array('id'=>102,'hoten'=>'Not Ready','dat_dat'=>0,'du_kien'=>null)));
+	$finance_teachers = array('Fixture Teacher');
+	$finance_form = array();
+	$modeHtml = array();
+	foreach(array('payment'=>array('thanhtoan'),'advance'=>array('tamung'),'both'=>array('tamung','thanhtoan')) as $mode=>$permissions)
+	{
+		$GLOBALS['financeTestPermissions'] = $permissions;
+		ob_start(); require dirname(__DIR__).'/admin/templates/daotao/taichinh/items_tpl.php'; $modeHtml[$mode]=ob_get_clean();
+		source_assert(strpos($modeHtml[$mode],'function updateMode()')!==false,'Input-only roles must receive payment-mode initialization and switching.');
+		source_assert(strpos($modeHtml[$mode],'id="tc-entry-form"')===false && strpos($modeHtml[$mode],'id="tc-approve-form"')===false,'Input-only roles must not gain edit/delete or approval controls.');
+	}
+	$GLOBALS['financeTestPermissions'] = array();
+	if(($argv[2] ?? '') === '--render') echo $approvalHtml;
+	elseif(($argv[2] ?? '') === '--render-payment') echo $modeHtml['payment'];
+	elseif(($argv[2] ?? '') === '--render-both') echo $modeHtml['both'];
+	elseif(($argv[2] ?? '') === '--render-advance') echo $modeHtml['advance'];
+	else echo "PASS finance source display/export, selected approvals and payment-mode scripts for input-only roles\n";
 }
-catch(Throwable $error) { $failure=$error; }
+catch(Throwable $error) { $failure=$error; fwrite(STDERR,json_encode($d->getLastError())."\n".$error->getTraceAsString()."\n"); }
 finally
 {
 	$d->rawQuery('drop temporary table if exists table_xd_hocvien');
 	$d->rawQuery('drop temporary table if exists table_dt_khoa');
+	$d->rawQuery('drop temporary table if exists table_dt_taichinh');
+	$d->rawQuery('drop temporary table if exists table_dt_hocvien');
 }
 if($failure) { fwrite(STDERR,$failure->getMessage()."\n"); exit(1); }

@@ -422,28 +422,37 @@ function dt_finance_entry_approve()
 	global $d, $func;
 	dt_finance_ensure_schema();
 	$course = (int)($_POST['id_khoa'] ?? 0);
-	$back = 'index.php?com=daotao&act=taichinh&id_khoa='.$course;
+	$group = in_array($_POST['nhom'] ?? '', array('BT', 'CK', 'DAT'), true) ? $_POST['nhom'] : '';
+	$back = 'index.php?com=daotao&act=taichinh&id_khoa='.$course.($group !== '' ? '&nhom='.$group : '');
 	if(!dt_is_admin()) $func->transfer('Chỉ admin mới được duyệt giao dịch.', $back, false);
 	if(empty($_SESSION['dt_finance_csrf']) || !hash_equals($_SESSION['dt_finance_csrf'], (string)($_POST['csrf'] ?? '')))
 		$func->transfer('Phiên thao tác không hợp lệ.', $back, false);
-	$id = (int)($_POST['entry_id'] ?? 0);
+	$ids = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['entry_ids'] ?? array($_POST['entry_id'] ?? 0))), function($id) { return $id > 0; })));
+	if(!$course || !$ids) $func->transfer('Chọn khóa và giao dịch cần duyệt.', $back, false);
+	sort($ids);
 	$d->startTransaction();
 	try
 	{
-		$entry = $d->rawQueryOne('select f.*,h.hoten,h.id_khoa from #_dt_taichinh f inner join #_dt_hocvien h on h.id=f.id_hocvien where f.id=? for update', array($id));
-		if(!$entry || (int)$entry['id_khoa'] !== $course) throw new RuntimeException('Không tìm thấy giao dịch trong khóa này.');
-		if((int)$entry['duyet_luc'] > 0) throw new RuntimeException('Giao dịch này đã được duyệt trước đó.');
-		$d->rawQuery('update #_dt_taichinh set duyet_boi=?,duyet_luc=? where id=? and duyet_luc=0', array(dt_username(), time(), $id));
+		$in = implode(',', array_fill(0, count($ids), '?'));
+		$entries = $d->rawQuery("select f.*,h.hoten,h.id_khoa from #_dt_taichinh f inner join #_dt_hocvien h on h.id=f.id_hocvien where f.id in ($in) order by f.id for update", $ids);
+		if($d->getLastErrorCode() !== '00000') throw new RuntimeException('Không thể đọc giao dịch cần duyệt.');
+		if(count($entries) !== count($ids)) throw new RuntimeException('Có giao dịch không còn tồn tại.');
+		foreach($entries as $entry)
+		{
+			if((int)$entry['id_khoa'] !== $course) throw new RuntimeException('Không tìm thấy giao dịch trong khóa này.');
+			if((int)$entry['duyet_luc'] > 0) throw new RuntimeException('Giao dịch này đã được duyệt trước đó.');
+		}
+		$d->rawQuery("update #_dt_taichinh set duyet_boi=?,duyet_luc=? where id in ($in) and duyet_luc=0", array_merge(array(dt_username(), time()), $ids));
 		if($d->getLastErrorCode() !== '00000') throw new RuntimeException('Không thể duyệt giao dịch.');
 		if($d->commit() === false) throw new RuntimeException('Không thể hoàn tất thao tác duyệt.');
 	}
 	catch(Exception $error)
 	{
 		$d->rollback();
-		$func->transfer($error->getMessage(), $back, false);
+		$func->transfer($error->getMessage().' Chưa duyệt giao dịch nào.', $back, false);
 	}
-	dt_audit('payment', 'taichinh', 1, 'duyet entry='.$id.' id_khoa='.$course.' nguoi_duyet='.dt_username());
-	$func->transfer('Đã duyệt giao dịch của '.$entry['hoten'].'. Giao dịch này không thể sửa hoặc xóa.', $back);
+	dt_audit('payment', 'taichinh', count($ids), 'duyet entry='.implode(',', $ids).' id_khoa='.$course.' nguoi_duyet='.dt_username());
+	$func->transfer(count($ids) === 1 ? 'Đã duyệt giao dịch của '.$entries[0]['hoten'].'. Giao dịch này không thể sửa hoặc xóa.' : 'Đã duyệt '.count($ids).' giao dịch. Các giao dịch này không thể sửa hoặc xóa.', $back);
 }
 
 /* Phiếu thanh toán tốt nghiệp chi tiết theo GV (các học viên đã thanh toán trong khóa). */

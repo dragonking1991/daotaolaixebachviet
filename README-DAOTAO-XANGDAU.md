@@ -240,6 +240,8 @@ sequenceDiagram
 ```
 
 - GV chỉ **xem** Lý thuyết / Cabin / DAT, chỉ được **nhập Thực hành hình** (nếu admin cho phép).
+- Tab **Kết quả sát hạch**: chọn **Ngày sát hạch** → **Tra cứu** để xem kết quả LT, MP, TH/Hình, Đường, kết luận, ngày đạt và số GPLX của học viên mình phụ trách, kể cả các lần thi trước. **Bỏ lọc** để chọn ngày khác; không có kết quả sẽ hiện thông báo riêng.
+- Tab tra cứu theo ngày luôn có sau khi đăng nhập và đổi mật khẩu mặc định; cấu hình **Kết quả sát hạch (lần gần nhất)** chỉ điều khiển cột ở tab **Đào tạo**, không ảnh hưởng tab tra cứu mới. Tra cứu đọc cả ngày lưu dạng `yyyy-mm-dd`, `dd/mm/yyyy` và số ngày Excel; không sửa dữ liệu sát hạch.
 - Lần đầu (hoặc sau khi admin **Reset mật khẩu**) đăng nhập bằng CCCD; cổng **bắt buộc đổi mật khẩu** trước khi xem danh sách hay nhập dữ liệu. Mật khẩu mới tối thiểu 8 ký tự, không dùng CCCD.
 - Quên mật khẩu: tự đặt lại khi nhập đúng **cả ngày sinh và số điện thoại** đã khai; hồ sơ thiếu một trong hai thì liên hệ trung tâm để admin reset.
 - Sai mật khẩu/xác minh 5 lần trong 15 phút sẽ tạm khóa 15 phút (theo CCCD và theo máy). Mật khẩu lưu bằng bcrypt; mật khẩu cũ được nâng cấp tự động ở lần đăng nhập đúng kế tiếp.

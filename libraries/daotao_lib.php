@@ -277,6 +277,17 @@ if(!function_exists('dt_mb_lower'))
 	function dt_portal_sathach_date_key($value)
 	{
 		$value = trim((string)$value);
+		if(is_numeric($value))
+		{
+			$serial = (float)$value;
+			if(!is_finite($serial) || $serial < 1 || $serial > 2958465) return '';
+			require_once LIBRARIES.'PHPExcel.php';
+			$calendar = PHPExcel_Shared_Date::getExcelCalendar();
+			PHPExcel_Shared_Date::setExcelCalendar(PHPExcel_Shared_Date::CALENDAR_WINDOWS_1900);
+			$date = gmdate('Y-m-d', PHPExcel_Shared_Date::ExcelToPHP(floor($serial)));
+			PHPExcel_Shared_Date::setExcelCalendar($calendar);
+			return $date;
+		}
 		if(preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})$/', $value, $match))
 			return checkdate((int)$match[2], (int)$match[3], (int)$match[1]) ? sprintf('%04d-%02d-%02d', $match[1], $match[2], $match[3]) : '';
 		if(preg_match('/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/', $value, $match))
@@ -295,6 +306,28 @@ if(!function_exists('dt_mb_lower'))
 		$value = dt_strip_diacritics(trim((string)$value));
 		if(preg_match('/rot|truot|vang|khong/', $value)) return false;
 		return $value === 'd' || strpos($value, 'dat') !== false;
+	}
+
+	function dt_portal_sathach_lookup($gvKey, $date)
+	{
+		global $d;
+		$gvKey = trim((string)$gvKey);
+		if($gvKey === '') throw new InvalidArgumentException('Chưa có thông tin phân công giáo viên. Vui lòng liên hệ trung tâm.');
+		if($date === '' || dt_portal_sathach_date_key($date) !== $date)
+			throw new InvalidArgumentException('Ngày sát hạch không hợp lệ. Vui lòng chọn lại ngày.');
+		$serial = (string)(int)floor((strtotime($date.' 00:00:00 UTC') - strtotime('1899-12-30 00:00:00 UTC')) / 86400);
+		// Ưu tiên hồ sơ cùng khóa, rồi hồ sơ mới nhất; không lấy quyền xem từ tên GV trong file kết quả.
+		$sql = "select s.* from #_dt_sat_hach s
+			where (select h.gv_key from #_dt_hocvien h where h.cccd = s.cccd
+					or (length(s.cccd) = 11 and h.cccd = concat('0', s.cccd))
+					or (length(s.cccd) = 12 and left(s.cccd, 1) = '0' and h.cccd = substring(s.cccd, 2))
+				order by (h.id_khoa = s.id_khoa) desc, h.id desc limit 0,1
+			) = ? and s.ngay_sh in (?, ?, ?)
+			order by substring_index(s.hoten, ' ', -1) asc, s.hoten asc, s.id asc";
+		$rows = $d->rawQuery($sql, array($gvKey, $date, date('d/m/Y', strtotime($date)), $serial));
+		if(!is_array($rows) || $d->getLastErrorCode() !== '00000')
+			throw new RuntimeException('Không thể tải kết quả sát hạch (SQLSTATE '.$d->getLastErrorCode().').');
+		return $rows;
 	}
 
 	function dt_portal_sathach_latest_map($students)

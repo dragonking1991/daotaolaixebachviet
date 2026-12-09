@@ -404,11 +404,14 @@ $dtGv = isset($_SESSION['dt_gv']) ? $_SESSION['dt_gv'] : null;
 $dtCfg = dt_portal_conggv();
 $dtStudents = array();
 $dtExamResults = array();
+$dtShResults = array();
+$dtShDateInput = $_GET['ngay_sh'] ?? '';
+$dtShDate = is_string($dtShDateInput) ? trim($dtShDateInput) : '';
 $dtKhoaList = array();
 $dtHistory = array();
 $dtPayroll = null;
 $dtRequestedTab = $_REQUEST['tab'] ?? '';
-$dtTab = in_array($dtRequestedTab, array('luong', 'xe', 'lichon'), true) ? $dtRequestedTab : 'daotao';
+$dtTab = in_array($dtRequestedTab, array('luong', 'xe', 'lichon', 'sathach'), true) ? $dtRequestedTab : 'daotao';
 $dtLoDots = array();
 $dtLoOpen = 0;
 $dtFilterKhoa = isset($_REQUEST['khoa']) ? (int)$_REQUEST['khoa'] : 0;
@@ -447,6 +450,24 @@ if($dtGv)
 	catch(Exception $e) { if($dtTab === 'lichon') $dtGvErr = 'Chưa thể tải lịch ôn. Vui lòng thử lại sau.'; }
 }
 if($dtGv && $dtTab === 'lichon') {}
+elseif($dtGv && $dtTab === 'sathach')
+{
+	if(empty($dtGv['must_change']))
+	{
+		if(!is_string($dtShDateInput))
+			$dtGvErr = 'Ngày sát hạch không hợp lệ. Vui lòng chọn lại ngày.';
+		elseif($dtShDate !== '')
+		{
+			try { $dtShResults = dt_portal_sathach_lookup($dtGv['gv_key'] ?? '', $dtShDate); }
+			catch(InvalidArgumentException $error) { $dtGvErr = $error->getMessage(); }
+			catch(RuntimeException $error)
+			{
+				error_log('Teacher exam lookup failed: '.$error->getMessage());
+				$dtGvErr = 'Chưa thể tải kết quả sát hạch. Vui lòng thử lại sau.';
+			}
+		}
+	}
+}
 elseif($dtGv && $dtTab === 'luong')
 {
 	if(empty($dtGv['must_change'])) $dtPayroll = payrollMonthlyFindByCccd($d, $dtGv['cccd'], isset($_GET['thang']) ? trim((string)$_GET['thang']) : '', array('GVTH', 'CTV'));
