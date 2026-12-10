@@ -40,10 +40,38 @@ function xd_course_rank_label($courseCode)
 	return '';
 }
 
-/* Điều kiện SQL loại học viên khóa CE (mã khóa kết thúc bằng CE) khỏi luồng thanh toán B/C. */
+/* Mã khóa Đào tạo thuộc hạng CE (vd 79044K261009 = K136-CE); cache theo request. */
+function xd_ce_course_codes()
+{
+	static $codes = null;
+	if($codes !== null) return $codes;
+	global $d;
+	$codes = array();
+	try
+	{
+		$rows = $d->rawQuery("select ma_khoa from #_dt_khoa where upper(trim(hang)) = 'CE'");
+		foreach(is_array($rows) ? $rows : array() as $row)
+		{
+			$code = trim((string)($row['ma_khoa'] ?? ''));
+			if($code !== '' && preg_match('/^[A-Za-z0-9 ._()\/-]+$/', $code)) $codes[] = $code;
+		}
+	}
+	catch(Exception $error) { }
+	return $codes;
+}
+
+/* Điều kiện SQL loại học viên khóa CE khỏi luồng thanh toán B/C: mã khóa kết thúc bằng CE,
+   hoặc mã khóa Đào tạo thuộc khóa hạng CE. */
 function xd_not_ce_sql($column = 'khoa')
 {
-	return "lower(replace(replace(replace(trim($column),' ',''),'-',''),'_','')) not like '%ce'";
+	$sql = "lower(replace(replace(replace(trim($column),' ',''),'-',''),'_','')) not like '%ce'";
+	$codes = xd_ce_course_codes();
+	if($codes)
+	{
+		$quoted = array_map(function($code) { return "'".$code."'"; }, $codes);
+		$sql .= " and trim($column) not in (".implode(',', $quoted).")";
+	}
+	return "($sql)";
 }
 
 /* Tên khóa Đào tạo chỉ áp dụng cho mã khóa thật; mã nhóm/hạng XD giữ nguyên. */

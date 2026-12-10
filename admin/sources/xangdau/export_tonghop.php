@@ -11,6 +11,25 @@ function xd_sort_gv_export_rows($rows)
 	return $rows;
 }
 
+function xd_selected_gv_export_rows($rows, $keys)
+{
+	if(!is_array($keys)) throw new InvalidArgumentException('Danh sách giáo viên đã chọn không hợp lệ.');
+	$selected = array();
+	foreach($keys as $key)
+	{
+		if(!is_string($key)) throw new InvalidArgumentException('Danh sách giáo viên đã chọn không hợp lệ.');
+		$key = trim($key);
+		if($key !== '') $selected[$key] = true;
+	}
+	if(!$selected) throw new InvalidArgumentException('Chọn ít nhất một giáo viên để xuất tổng hợp.');
+	$result = array();
+	foreach($rows as $row)
+		if(isset($selected[(string)$row['gv_key']])) $result[] = $row;
+	if(count($result) !== count($selected))
+		throw new InvalidArgumentException('Có giáo viên không còn trong danh sách đang lọc. Vui lòng chạy lọc và chọn lại.');
+	return $result;
+}
+
 function xd_xuat_tong_hop_giao_vien()
 {
 	global $d, $func;
@@ -22,9 +41,16 @@ function xd_xuat_tong_hop_giao_vien()
 	$toDate = (isset($_REQUEST['to_date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_REQUEST['to_date'])) ? $_REQUEST['to_date'] : '';
 
 	list($selected, $summary) = xd_run_algorithm($d, $ky, $fromDate, $toDate);
+	list($selected, $summary) = xd_loc_apply_request_filters($d, $selected, $summary, $ky, $fromDate, $toDate);
+	$selectedExport = isset($_REQUEST['selected_export']);
+	if($selectedExport)
+	{
+		try { $summary = xd_selected_gv_export_rows($summary, $_REQUEST['gv_keys'] ?? array()); }
+		catch(InvalidArgumentException $error) { $func->transfer($error->getMessage(), xd_loc_params_url('', 'loc'), false); }
+	}
 
 	$rows = array();
-	foreach($summary as $g) { if((int)$g['so_hv_chon'] > 0) $rows[] = $g; }
+	foreach($summary as $g) { if($selectedExport || (int)$g['so_hv_chon'] > 0) $rows[] = $g; }
 	if(empty($rows)) $func->transfer("Không có giáo viên nào đủ điều kiện để xuất file tổng hợp.", "index.php?com=xangdau&act=loc", false);
 
 	$rows = xd_sort_gv_export_rows($rows);

@@ -336,12 +336,15 @@ stateDiagram-v2
 
 - Xuất **bảng kê theo GV** chỉ được khi hóa đơn của GV đó **đã kiểm tra**.
 - Xuất được: bảng kê từng GV, tổng hợp đã duyệt, tổng hợp GV, toàn bộ bảng kê, danh sách học viên.
+- Các nút **Xuất Excel / Xuất HV / Xuất tổng hợp GV** trên trang Lọc thanh toán xuất đúng phạm vi đang lọc (kỳ, ngày HĐ, **Giáo viên**, **Số HĐ**). Ví dụ lọc GV "Trọng" thì file tổng hợp chỉ có dòng của GV Trọng với đúng số HV và số tiền đang hiển thị; để trống ô Giáo viên thì xuất tất cả GV như cũ.
+- Tick một hoặc nhiều GV trong bảng **Tổng hợp theo giáo viên** để hiện nút **Xuất tổng hợp N GV đã chọn**. Nút này chỉ xuất các GV đã tick trong kỳ/khoảng ngày/bộ lọc hiện tại; tổng số HV và tổng tiền chỉ tính các GV đó. Bỏ chọn hết thì nút ẩn. Nút **Xuất tổng hợp GV** cũ vẫn xuất toàn bộ danh sách đang lọc. Quyền xuất giữ nguyên (kế toán kiểm tra hoặc quản lý duyệt); không yêu cầu thực hiện thao tác duyệt khi xuất.
 
 - **Tự tra khóa cho mẫu BC1/tài chính/ngày nộp hồ sơ:** khi học viên XD mới thiếu khóa trong file và form, tìm bên Đào tạo bằng cả CCCD (có đối chiếu số 0 đầu) và họ tên (không phân biệt hoa/thường, gộp khoảng trắng, vẫn phân biệt dấu). Lấy mã khóa; nếu mã trống lấy tên khóa. Không tìm được hoặc khớp nhiều khóa khác nhau thì báo lỗi để nhập khóa rõ ràng. Khóa trong file ưu tiên trước khóa trên form, rồi mới tra Đào tạo; hồ sơ XD đã tồn tại vẫn giữ khóa cũ. Không sửa dữ liệu Đào tạo hoặc đổi nhóm theo kết quả tra khóa.
 
 ### 4.6 Danh sách CE
 
 - Học viên **hạng CE đạt DAT** tự vào đây (tách riêng theo khóa, không vào quyết toán XD chung).
+- Trang **Lọc thanh toán**, chi tiết giáo viên (học viên đã/chưa thanh toán), thuật toán chọn học viên và bảng kê đều **loại học viên CE**: mã khóa kết thúc bằng `CE` (vd `K136-CE`) **hoặc** mã khóa Đào tạo thuộc khóa có hạng `CE` (vd `79044K261009` = K136-CE). Học viên CE không chiếm định mức / suất thanh toán của giáo viên.
 - Hóa đơn CE: nhập tay hoặc import (tải **file mẫu** tại trang). Cột: Mã khóa CE, Số hóa đơn, Ngày hóa đơn, Số tiền, Giáo viên, Kỳ. File có dòng lỗi / trùng thì **từ chối cả file**.
 
 ---

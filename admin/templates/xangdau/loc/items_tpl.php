@@ -67,12 +67,13 @@
 		<div class="d-flex flex-wrap align-items-center" style="gap:.5rem;">
 			<?php if(!empty($xd_loc_summary)) { ?>
 			<div class="btn-group btn-group-sm" role="group" aria-label="Xuất báo cáo">
-				<?php $exportAll = 'index.php?com=xangdau&act=xuatTatCaBangKe&ky='.urlencode($xd_loc_ky).'&from_date='.urlencode($xd_loc_from).'&to_date='.urlencode($xd_loc_to); ?>
+				<?php $exportFilterQ = ($xd_loc_gv_keyword !== '' ? '&gv_keyword='.urlencode($xd_loc_gv_keyword) : '').($xd_loc_ma_hoa_don !== '' ? '&ma_hoa_don='.urlencode($xd_loc_ma_hoa_don) : ''); $exportAll = 'index.php?com=xangdau&act=xuatTatCaBangKe&ky='.urlencode($xd_loc_ky).'&from_date='.urlencode($xd_loc_from).'&to_date='.urlencode($xd_loc_to).$exportFilterQ; ?>
 				<a class="btn btn-success" href="<?=$exportAll?>" title="Xuất toàn bộ danh sách hóa đơn và học viên"><i class="fas fa-file-excel mr-1"></i>Xuất Excel</a>
-				<?php $exportHv = 'index.php?com=xangdau&act=xuatToanBoDanhSachHocVien&ky='.urlencode($xd_loc_ky).'&from_date='.urlencode($xd_loc_from).'&to_date='.urlencode($xd_loc_to); ?>
+				<?php $exportHv = 'index.php?com=xangdau&act=xuatToanBoDanhSachHocVien&ky='.urlencode($xd_loc_ky).'&from_date='.urlencode($xd_loc_from).'&to_date='.urlencode($xd_loc_to).$exportFilterQ; ?>
 				<a class="btn btn-info" href="<?=$exportHv?>" title="Xuất danh sách học viên"><i class="fas fa-list mr-1"></i>Xuất HV</a>
-				<?php if(xd_can_duyet() || xd_can_kiem_tra()) { $exportTongHop = 'index.php?com=xangdau&act=xuatTongHopGiaoVien&ky='.urlencode($xd_loc_ky).'&from_date='.urlencode($xd_loc_from).'&to_date='.urlencode($xd_loc_to); ?>
+				<?php if(xd_can_duyet() || xd_can_kiem_tra()) { $exportTongHop = 'index.php?com=xangdau&act=xuatTongHopGiaoVien&ky='.urlencode($xd_loc_ky).'&from_date='.urlencode($xd_loc_from).'&to_date='.urlencode($xd_loc_to).$exportFilterQ; ?>
 				<a class="btn btn-secondary" href="<?=$exportTongHop?>" title="Xuất file tổng hợp thanh toán theo giáo viên"><i class="fas fa-file-invoice-dollar mr-1"></i>Xuất tổng hợp GV</a>
+				<a id="xd-export-selected" class="btn btn-primary" hidden data-export-url="<?=htmlspecialchars($exportTongHop.'&selected_export=1', ENT_QUOTES, 'UTF-8')?>" title="Xuất tổng hợp thanh toán cho các giáo viên được tick chọn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 11v6m-3-3 3 3 3-3"/></svg>Xuất tổng hợp <b data-xd-selected-count>0</b> GV đã chọn</a>
 				<?php } ?>
 			</div>
 			<?php } ?>

@@ -374,6 +374,43 @@ function xd_huy_duyet_giao_vien_chon()
 	$func->transfer($message, $redirect, empty($failed));
 }
 
+/* Lọc kết quả thuật toán theo tên giáo viên / số hóa đơn — dùng chung cho trang Lọc và các nút xuất. */
+function xd_loc_apply_filters($d, $selected, $summary, $ky, $fromDate, $toDate, $gvKeyword, $maHoaDon)
+{
+	$gvKeyword = trim((string)$gvKeyword);
+	$maHoaDon = trim((string)$maHoaDon);
+	if($gvKeyword === '' && $maHoaDon === '') return array($selected, $summary);
+	$invoiceKeys = array();
+	if($maHoaDon !== '')
+	{
+		$where = "gv_key <> '' and da_quyettoan = 0 and hop_le = 1 and ma_hoa_don like ?";
+		$params = array('%'.$maHoaDon.'%');
+		if($ky !== '') { $where .= ' and ky = ?'; $params[] = $ky; }
+		if($fromDate !== '') { $where .= ' and ngay_hoa_don >= ?'; $params[] = $fromDate; }
+		if($toDate !== '') { $where .= ' and ngay_hoa_don <= ?'; $params[] = $toDate; }
+		$matches = $d->rawQuery("select distinct gv_key from #_xd_hoadon where $where", $params);
+		foreach(is_array($matches) ? $matches : array() as $match) $invoiceKeys[(string)$match['gv_key']] = true;
+	}
+	$visibleKeys = array();
+	$filteredSummary = array();
+	foreach($summary as $row)
+	{
+		$name = (string)($row['gv_hoten'] !== '' ? $row['gv_hoten'] : $row['gv_key']);
+		if($gvKeyword !== '' && function_exists('mb_stripos') && mb_stripos($name, $gvKeyword, 0, 'UTF-8') === false && mb_stripos((string)$row['gv_key'], $gvKeyword, 0, 'UTF-8') === false) continue;
+		if($gvKeyword !== '' && !function_exists('mb_stripos') && stripos($name.' '.$row['gv_key'], $gvKeyword) === false) continue;
+		if($maHoaDon !== '' && !isset($invoiceKeys[(string)$row['gv_key']])) continue;
+		$visibleKeys[(string)$row['gv_key']] = true;
+		$filteredSummary[] = $row;
+	}
+	$filteredSelected = array_values(array_filter($selected, function($student) use ($visibleKeys) { return isset($visibleKeys[(string)$student['gv_key']]); }));
+	return array($filteredSelected, $filteredSummary);
+}
+
+function xd_loc_apply_request_filters($d, $selected, $summary, $ky, $fromDate, $toDate)
+{
+	return xd_loc_apply_filters($d, $selected, $summary, $ky, $fromDate, $toDate, $_REQUEST['gv_keyword'] ?? '', $_REQUEST['ma_hoa_don'] ?? '');
+}
+
 function xd_loc_preview()
 {
 	global $d, $xd_loc_selected, $xd_loc_summary, $xd_loc_config, $xd_loc_ky, $xd_loc_from, $xd_loc_to, $xd_loc_ky_options, $xd_loc_gv_keyword, $xd_loc_ma_hoa_don, $xd_loc_sort;
@@ -391,30 +428,7 @@ function xd_loc_preview()
 	list($selected, $summary, $config) = xd_run_algorithm($d, $xd_loc_ky, $xd_loc_from, $xd_loc_to);
 	$xd_loc_selected = $selected;
 	$xd_loc_config = $config;
-	$invoiceKeys = array();
-	if($xd_loc_ma_hoa_don !== '')
-	{
-		$where = "gv_key <> '' and da_quyettoan = 0 and hop_le = 1 and ma_hoa_don like ?";
-		$params = array('%'.$xd_loc_ma_hoa_don.'%');
-		if($xd_loc_ky !== '') { $where .= ' and ky = ?'; $params[] = $xd_loc_ky; }
-		if($xd_loc_from !== '') { $where .= ' and ngay_hoa_don >= ?'; $params[] = $xd_loc_from; }
-		if($xd_loc_to !== '') { $where .= ' and ngay_hoa_don <= ?'; $params[] = $xd_loc_to; }
-		$matches = $d->rawQuery("select distinct gv_key from #_xd_hoadon where $where", $params);
-		foreach(is_array($matches) ? $matches : array() as $match) $invoiceKeys[(string)$match['gv_key']] = true;
-	}
-	$visibleKeys = array();
-	$filteredSummary = array();
-	foreach($summary as $row)
-	{
-		$name = (string)($row['gv_hoten'] !== '' ? $row['gv_hoten'] : $row['gv_key']);
-		if($xd_loc_gv_keyword !== '' && function_exists('mb_stripos') && mb_stripos($name, $xd_loc_gv_keyword, 0, 'UTF-8') === false && mb_stripos((string)$row['gv_key'], $xd_loc_gv_keyword, 0, 'UTF-8') === false) continue;
-		if($xd_loc_gv_keyword !== '' && !function_exists('mb_stripos') && stripos($name.' '.$row['gv_key'], $xd_loc_gv_keyword) === false) continue;
-		if($xd_loc_ma_hoa_don !== '' && !isset($invoiceKeys[(string)$row['gv_key']])) continue;
-		$visibleKeys[(string)$row['gv_key']] = true;
-		$filteredSummary[] = $row;
-	}
-	$xd_loc_summary = $filteredSummary;
-	$xd_loc_selected = array_values(array_filter($selected, function($student) use ($visibleKeys) { return isset($visibleKeys[(string)$student['gv_key']]); }));
+	list($xd_loc_selected, $xd_loc_summary) = xd_loc_apply_filters($d, $selected, $summary, $xd_loc_ky, $xd_loc_from, $xd_loc_to, $xd_loc_gv_keyword, $xd_loc_ma_hoa_don);
 	$courseCodes = array_values(array_unique(array_filter(array_map(function($student) {
 		return trim((string)($student['khoa'] ?? ''));
 	}, $xd_loc_selected), function($code) { return $code !== ''; })));

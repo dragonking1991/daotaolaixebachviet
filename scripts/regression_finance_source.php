@@ -37,6 +37,13 @@ function source_approve($ids, $extra = array())
 	catch(FinanceApprovalNotice $notice) { return $notice; }
 	throw new RuntimeException('Approval must return an explicit outcome.');
 }
+function source_save($fields)
+{
+	$_POST = array_merge(array('id_khoa'=>7,'csrf'=>'finance-token','loai'=>'tam_ung','ngay'=>'2026-12-10','request_key'=>str_repeat('a',32)),$fields);
+	try { dt_finance_save(); }
+	catch(FinanceApprovalNotice $notice) { return $notice; }
+	throw new RuntimeException('Saving advances must return an explicit outcome.');
+}
 function source_assert($condition, $message) { if(!$condition) throw new RuntimeException($message); }
 $func = new FinanceSourceFunctions();
 $failure = null;
@@ -131,6 +138,64 @@ try
 	$_POST = array('id_khoa'=>7,'csrf'=>'finance-token','entry_id'=>1006);
 	try { dt_finance_entry_approve(); }
 	catch(FinanceApprovalNotice $notice) { source_assert($notice->success && strpos($notice->getMessage(),'Approval One')!==false,'Existing single approval must still succeed.'); }
+	$created = array(1001=>'2026-12-10 00:00:00',1002=>'2026-12-10 23:59:59',1003=>'2026-12-10 12:00:00',
+		1004=>'2026-12-11 00:00:00',1005=>'2026-12-10 12:00:00',1006=>'2026-12-09 23:59:59');
+	foreach($created as $id=>$time)
+		xd_roster_query("update #_dt_taichinh set ngaytao=?,ngay='2026-11-01' where id=?", array(strtotime($time),$id));
+	xd_roster_query("update #_dt_taichinh set loai='thanh_toan' where id=1005");
+	$lookupInput = array('created_from'=>'2026-12-10','created_to'=>'2026-12-10');
+	$beforeLookup = xd_roster_query('select * from #_dt_taichinh order by id');
+	$lookup = dt_finance_lookup($lookupInput);
+	source_assert($lookup['total']===4 && $lookup['amount']===400000.0, 'Creation-date lookup must include both endpoints of the day, both kinds and all courses, not transaction dates.');
+	$advanceLookup = dt_finance_lookup(array_merge($lookupInput,array('entry_kind'=>'tam_ung')));
+	source_assert($advanceLookup['total']===3 && count($advanceLookup['rows'])===3,'Advance lookup must exclude payment entries.');
+	$paymentLookup = dt_finance_lookup(array_merge($lookupInput,array('entry_kind'=>'thanh_toan','id_khoa'=>7)));
+	source_assert(array_map('intval',array_column($paymentLookup['rows'],'id'))===array(1005),'Payment lookup must respect both type and course.');
+	$courseLookup = dt_finance_lookup(array_merge($lookupInput,array('id_khoa'=>7)));
+	source_assert($courseLookup['total']===3 && $courseLookup['amount']===300000.0,'Course lookup must exclude other courses.');
+	$emptyLookup = dt_finance_lookup(array('created_from'=>'2026-12-12','created_to'=>'2026-12-12'));
+	source_assert($emptyLookup['total']===0 && !$emptyLookup['rows'] && $emptyLookup['amount']===0.0,'No matches must have an explicit empty result and zero total.');
+	foreach(array(array('created_from'=>'2026-02-30'),array('created_to'=>'0000-01-01'),array('created_from'=>'2026-12-11','created_to'=>'2026-12-10'),array('entry_kind'=>'invalid'),array('created_from'=>array('2026-12-10'))) as $badFilters)
+	{
+		try { dt_finance_lookup($badFilters); }
+		catch(InvalidArgumentException $error) { continue; }
+		throw new RuntimeException('Invalid lookup filters must be rejected.');
+	}
+	source_assert(xd_roster_query('select * from #_dt_taichinh order by id')===$beforeLookup,'Read-only lookup must not change transactions.');
+	for($i=1; $i<=32; $i++)
+		xd_roster_query("insert into #_dt_taichinh (id_hocvien,loai,ngay,ngaytao,so_tien,request_key) values (101,'tam_ung','2026-11-01',?,1000,?)",array(strtotime('2026-12-20 12:00:00'),sprintf('%032x',2000+$i)));
+	$pagedInput = array('created_from'=>'2026-12-20','created_to'=>'2026-12-20','entry_kind'=>'tam_ung','entry_page'=>2);
+	$finance_lookup = dt_finance_lookup($pagedInput);
+	source_assert($finance_lookup['total']===32 && $finance_lookup['amount']===32000.0 && count($finance_lookup['rows'])===2 && $finance_lookup['pages']===2,'Lookup pagination must preserve the full count and total.');
+	$_REQUEST = array_merge($pagedInput,array('entry_lookup'=>'1'));
+	$finance_course = 0; $finance_history = array();
+	$GLOBALS['financeTestAdmin'] = false;
+	ob_start(); require dirname(__DIR__).'/admin/templates/daotao/taichinh/items_tpl.php'; $lookupHtml=ob_get_clean();
+	source_assert(strpos($lookupHtml,'Ngày kế toán tạo lệnh')!==false && strpos($lookupHtml,'32.000')!==false && strpos($lookupHtml,'entry_page=1')!==false && strpos($lookupHtml,'created_from=2026-12-20')!==false,'Lookup UI must show creation dates, exact totals and retain filters when paging.');
+	source_assert(strpos($lookupHtml,'id="tc-entry-form"')===false && strpos($lookupHtml,'id="tc-approve-form"')===false,'Lookup must not grant edit or approval controls.');
+	$_REQUEST = array(); $finance_lookup = null; $finance_course = 7;
+	xd_roster_query("insert into #_dt_khoa (id,ma_khoa,ten_khoa,hang) values (7,'COMMON-CE','Common Advance CE','CE')");
+	for($id=201; $id<=234; $id++)
+		xd_roster_query("insert into #_dt_hocvien (id,id_khoa,cccd,hoten,hang) values (?,?,?,?, 'CE')",array($id,$id===234?8:7,'999999999'.$id,'Common Advance '.$id));
+	$beforeCommon = xd_roster_query('select * from #_dt_taichinh order by id');
+	foreach(array('0','-1','1.5','10000000000000') as $invalidAmount)
+		source_assert(!source_save(array('ids'=>array(201),'so_tien_tu_chung'=>$invalidAmount))->success,'Invalid common amounts must not be saved.');
+	source_assert(!source_save(array('ids'=>array(),'so_tien_tu_chung'=>'1200000'))->success,'Empty selections must not save advances.');
+	source_assert(!source_save(array('ids'=>array(201,234),'so_tien_tu_chung'=>'1200000'))->success,'A wrong-course student must roll back the whole common-advance batch.');
+	source_assert(xd_roster_query('select * from #_dt_taichinh order by id')===$beforeCommon,'A failed common batch must preserve every ledger entry.');
+	$commonFields = array('ids'=>array_merge(range(201,232),array(201)),'so_tien_tu_chung'=>'1200000',
+		'so_tien_tu'=>array(201=>'123',202=>'not-an-amount'));
+	$notice = source_save($commonFields);
+	source_assert($notice->success && strpos($notice->getMessage(),'32 giao dịch')!==false,'One submission must save all 32 unique selected students.');
+	$commonRows = xd_roster_query('select * from #_dt_taichinh where request_key=? order by id_hocvien',array(str_repeat('a',32)));
+	source_assert(count($commonRows)===32 && array_map('intval',array_column($commonRows,'id_hocvien'))===range(201,232)
+		&& (float)array_sum(array_column($commonRows,'so_tien'))===38400000.0,'The shared amount must apply to each selected student only, not be split as a total.');
+	foreach($commonRows as $row)
+		source_assert((int)$row['so_tien']===1200000 && $row['loai']==='tam_ung' && $row['ngay']==='2026-12-10','Common advances must retain kind/date and override per-row amounts.');
+	source_assert(!source_save($commonFields)->success && count(xd_roster_query('select id from #_dt_taichinh where request_key=?',array(str_repeat('a',32))))===32,'Retrying the same submission must not create duplicate advances.');
+	$notice = source_save(array('ids'=>array(201,202),'request_key'=>str_repeat('b',32),'so_tien_tu_chung'=>'','so_tien_tu'=>array(201=>'50000',202=>'60000')));
+	$individualRows = xd_roster_query('select so_tien from #_dt_taichinh where request_key=? order by id_hocvien',array(str_repeat('b',32)));
+	source_assert($notice->success && array_map('intval',array_column($individualRows,'so_tien'))===array(50000,60000),'A blank shared amount must preserve individual-entry behavior.');
 	$GLOBALS['financeTestAdmin'] = false;
 	$finance_history = array();
 	$student = array('id'=>101,'hoten'=>'Payment Ready','cccd'=>'999999999901','hang'=>'B1','nhom'=>'CK','gv_hoten'=>'Fixture Teacher','da_tt'=>0,'dat_dat'=>1,'co_cong_thuc'=>1,
@@ -147,12 +212,19 @@ try
 		source_assert(strpos($modeHtml[$mode],'function updateMode()')!==false,'Input-only roles must receive payment-mode initialization and switching.');
 		source_assert(strpos($modeHtml[$mode],'id="tc-entry-form"')===false && strpos($modeHtml[$mode],'id="tc-approve-form"')===false,'Input-only roles must not gain edit/delete or approval controls.');
 	}
+	$finance_students = array();
+	foreach(range(201,232) as $id)
+		$finance_students[] = array_merge($student,array('id'=>$id,'hoten'=>'Common Advance '.$id,'cccd'=>'999999999'.$id,'hang'=>'CE','nhom'=>'DAT','dat_dat'=>0,'du_kien'=>null));
+	$GLOBALS['financeTestPermissions'] = array('tamung','thanhtoan');
+	ob_start(); require dirname(__DIR__).'/admin/templates/daotao/taichinh/items_tpl.php'; $commonHtml=ob_get_clean();
+	source_assert(strpos($commonHtml,'name="so_tien_tu_chung"')!==false && substr_count($commonHtml,'data-finance-common hidden')===32,'Bulk-advance UI must offer one shared amount and reflect it on all 32 eligible rows.');
 	$GLOBALS['financeTestPermissions'] = array();
 	if(($argv[2] ?? '') === '--render') echo $approvalHtml;
 	elseif(($argv[2] ?? '') === '--render-payment') echo $modeHtml['payment'];
 	elseif(($argv[2] ?? '') === '--render-both') echo $modeHtml['both'];
 	elseif(($argv[2] ?? '') === '--render-advance') echo $modeHtml['advance'];
-	else echo "PASS finance source display/export, selected approvals and payment-mode scripts for input-only roles\n";
+	elseif(($argv[2] ?? '') === '--render-common') echo $commonHtml;
+	else echo "PASS finance source display/export, selected approvals, creation-date lookup, common advances for 32 selected students and payment-mode scripts\n";
 }
 catch(Throwable $error) { $failure=$error; fwrite(STDERR,json_encode($d->getLastError())."\n".$error->getTraceAsString()."\n"); }
 finally

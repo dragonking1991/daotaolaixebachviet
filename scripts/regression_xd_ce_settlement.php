@@ -38,19 +38,26 @@ foreach(array('xd_hocvien','dt_khoa') as $table)
 
 try
 {
+	xd_ce_settlement_query("insert into #_dt_khoa (ma_khoa,ten_khoa,hang) values
+		('79044K269901','K136-CE','CE'),
+		('79044K269902','K14-C1','C1')");
 	xd_ce_settlement_query("insert into #_xd_hocvien (id_bangke,khoa,ho_ten,gv_hoten,gv_key,cccd) values
 		(880001,'K136-CE','CE settlement leak','Teacher','teacher-1','990000000001'),
 		(880001,'K14-C1','C1 settlement','Teacher','teacher-1','990000000002'),
 		(880001,'B1-CE','Legacy CE settlement','Teacher','teacher-1','990000000003'),
+		(880001,'79044K269901','CE by training course code','Teacher','teacher-1','990000000005'),
+		(880001,'79044K269902','C1 by training course code','Teacher','teacher-1','990000000006'),
 		(880002,'K22-B(TD)','Other batch','Teacher','teacher-2','990000000004')");
 	$rows = xd_export_bangke_hocviens($d, 880001);
 	$exportedCourses = array_column($rows, 'khoa');
-	xd_ce_settlement_check(count($rows) === 1 && $exportedCourses[0] === 'K14-C1',
-		'Re-export must omit CE courses while retaining the B/C settlement course and respecting batch scope.');
+	sort($exportedCourses);
+	xd_ce_settlement_check($exportedCourses === array('79044K269902', 'K14-C1'),
+		'Re-export must omit CE courses (by code suffix or CE-ranked training course) while retaining B/C courses and respecting batch scope.');
 	$unpaidRows = $d->rawQuery("select * from #_xd_hocvien where gv_key = ? and ngay_thanh_toan is null and ".xd_not_ce_sql(), array('teacher-1'));
 	$unpaidCourses = array_column($unpaidRows, 'khoa');
-	xd_ce_settlement_check(count($unpaidRows) === 1 && $unpaidCourses[0] === 'K14-C1',
-		"Teacher's unpaid list must omit CE courses while retaining eligible students.");
+	sort($unpaidCourses);
+	xd_ce_settlement_check($unpaidCourses === array('79044K269902', 'K14-C1'),
+		"Teacher's unpaid list must omit CE courses (including training course codes ranked CE) while retaining eligible students.");
 	echo "PASS CE students are excluded from teacher unpaid lists and re-exported B/C settlements without changing stored data\n";
 }
 finally

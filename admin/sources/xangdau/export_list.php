@@ -38,6 +38,7 @@ function xd_xuat_tat_ca_bang_ke()
 	$fromDate = (isset($_REQUEST['from_date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_REQUEST['from_date'])) ? $_REQUEST['from_date'] : '';
 	$toDate = (isset($_REQUEST['to_date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_REQUEST['to_date'])) ? $_REQUEST['to_date'] : '';
 	list($selected, $summary) = xd_run_algorithm($d, $ky, $fromDate, $toDate);
+	list($selected, $summary) = xd_loc_apply_request_filters($d, $selected, $summary, $ky, $fromDate, $toDate);
 	xd_export_bangke_excel($d, 0, date('Y-m-d'), $ky, '', $selected, $fromDate, $toDate, true);
 }
 
@@ -52,6 +53,7 @@ function xd_xuat_toan_bo_danh_sach_hoc_vien()
 	$toDate = (isset($_REQUEST['to_date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_REQUEST['to_date'])) ? $_REQUEST['to_date'] : '';
 	
 	list($selected, $summary) = xd_run_algorithm($d, $ky, $fromDate, $toDate);
+	list($selected, $summary) = xd_loc_apply_request_filters($d, $selected, $summary, $ky, $fromDate, $toDate);
 	
 	if(empty($selected)) $func->transfer("Không có học viên nào để xuất.", "index.php?com=xangdau&act=loc", false);
 	
