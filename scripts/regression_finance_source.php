@@ -218,6 +218,7 @@ try
 	$GLOBALS['financeTestPermissions'] = array('tamung','thanhtoan');
 	ob_start(); require dirname(__DIR__).'/admin/templates/daotao/taichinh/items_tpl.php'; $commonHtml=ob_get_clean();
 	source_assert(strpos($commonHtml,'name="so_tien_tu_chung"')!==false && substr_count($commonHtml,'data-finance-common hidden')===32,'Bulk-advance UI must offer one shared amount and reflect it on all 32 eligible rows.');
+	source_assert(strpos($commonHtml,'name="so_tien_tt_chung"')!==false && strpos($commonHtml,'name="xe_gv[Fixture Teacher]" data-bulk-skip')!==false,'Payment UI must offer one shared payment amount and keep per-teacher seat selects out of the floating bulk bar.');
 	$GLOBALS['financeTestPermissions'] = array();
 	if(($argv[2] ?? '') === '--render') echo $approvalHtml;
 	elseif(($argv[2] ?? '') === '--render-payment') echo $modeHtml['payment'];

@@ -11,7 +11,7 @@
 		var buttons = [], selects = [];
 		Array.prototype.forEach.call(form.elements, function(el) {
 			if (bar && bar.contains(el)) return;
-			if (el.closest('table') || el.offsetParent === null) return;
+			if (el.closest('table') || el.offsetParent === null || el.hasAttribute('data-bulk-skip')) return;
 			if (el.tagName === 'BUTTON' && el.type === 'submit' && !SKIP_NAMES[el.name]) buttons.push(el);
 			else if (el.tagName === 'SELECT') selects.push(el);
 		});

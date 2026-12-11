@@ -1,0 +1,86 @@
+<?php
+if(PHP_SAPI !== 'cli' || ($argv[1] ?? '') !== '--local-db')
+	exit("Usage: php scripts/regression_finance_payment_common.php --local-db\n");
+define('LIBRARIES', dirname(__DIR__).'/libraries/');
+define('SOURCES', dirname(__DIR__).'/admin/sources/');
+$_SERVER['SERVER_NAME'] = 'localhost';
+require LIBRARIES.'config.php';
+require LIBRARIES.'autoload.php';
+new AutoLoad();
+$d = new PDODb($config['database']);
+require SOURCES.'daotao/config_daotao.php';
+require SOURCES.'daotao/helpers.php';
+require SOURCES.'daotao/dat.php';
+require SOURCES.'daotao/taichinh.php';
+function dt_audit($action, $entity, $affected, $detail) {}
+class PaymentFunctions { public function transfer($message, $back, $success = true) { throw new PaymentNotice($message, $success); } }
+class PaymentNotice extends RuntimeException
+{
+	public $success;
+	public function __construct($message, $success) { parent::__construct($message); $this->success = $success; }
+}
+function pay_save($fields)
+{
+	static $key = 0;
+	$_POST = array_merge(array('id_khoa'=>7,'csrf'=>'pay-token','loai'=>'thanh_toan','ngay'=>'2026-12-11','request_key'=>sprintf('%032x', ++$key)), $fields);
+	try { dt_finance_save(); }
+	catch(PaymentNotice $notice) { return $notice; }
+	throw new RuntimeException('Saving must return an explicit outcome.');
+}
+function pay_assert($condition, $message) { if(!$condition) throw new RuntimeException($message); }
+function pay_rows($sql, $params = array()) { return xd_roster_query($sql, $params); }
+$func = new PaymentFunctions();
+$_SESSION['dt_finance_csrf'] = 'pay-token';
+$tables = array('xd_hocvien','dt_khoa','dt_hocvien','dt_taichinh','dt_dat_phien','dt_dat_override');
+foreach($tables as $table)
+{
+	$definition = pay_rows('show create table #_'.$table)[0]['Create Table'];
+	pay_rows(preg_replace('/ AUTO_INCREMENT=\d+/', '', preg_replace('/^CREATE TABLE /', 'CREATE TEMPORARY TABLE ', $definition)));
+}
+$failure = null;
+try
+{
+	dt_finance_ensure_schema();
+	pay_rows("insert into #_dt_khoa (id,ma_khoa,ten_khoa,he_daotao) values (7,'PAY','Payment Course','DAT')");
+	foreach(array(array(301,'B11','Four Seat'),array(302,'CE','Lump One'),array(303,'CE','Lump Two'),array(304,'CE','Lump Three')) as $s)
+	{
+		pay_rows("insert into #_dt_hocvien (id,id_khoa,cccd,hoten,hang,he_daotao,gv_hoten) values (?,7,?,?,?,'DAT','')", array($s[0],'88888888'.$s[0],$s[2],$s[1]));
+		pay_rows('insert into #_dt_dat_override (id_khoa,cccd,dat) values (7,?,1)', array('88888888'.$s[0]));
+	}
+	// Tên GV chỉ có trong hồ sơ XD: phải dùng đúng loại xe GV đã chọn khi lưu.
+	pay_rows("insert into #_xd_hocvien (ho_ten,cccd,khoa,gv_hoten) values ('Four Seat','88888888301','PAY','GV Bon Cho')");
+	pay_rows("insert into #_dt_taichinh (id_hocvien,loai,ngay,so_tien,request_key,ngaytao) values (302,'tam_ung','2026-11-01',1000000,?,1)", array(str_repeat('f',32)));
+
+	$notice = pay_save(array('ids'=>array(301),'gia_xang'=>'20000','xe_gv'=>array('GV Bon Cho'=>'4')));
+	pay_assert($notice->success, 'B11 payment must save: '.$notice->getMessage());
+	$row = pay_rows("select * from #_dt_taichinh where id_hocvien=301 and loai='thanh_toan'")[0];
+	$calc = json_decode($row['chi_tiet'], true);
+	pay_assert((int)$calc['xe'] === 4 && (int)$row['tien_nhien_lieu'] === 1562000, 'Saved payment must use the 4-seat norm chosen for the teacher from the XD roster.');
+
+	foreach(array('0','-5','1.5') as $invalid)
+		pay_assert(!pay_save(array('ids'=>array(302),'so_tien_tt_chung'=>$invalid))->success, 'Invalid common payment must be rejected.');
+	$before = pay_rows('select * from #_dt_taichinh order by id');
+	$notice = pay_save(array('ids'=>array(302,303)));
+	pay_assert(!$notice->success && strpos($notice->getMessage(), 'khoán') !== false, 'CE payment without an amount must ask for the lump sum, not D2.');
+	pay_assert(pay_rows('select * from #_dt_taichinh order by id') === $before, 'Failed CE batch must not save anything.');
+
+	$notice = pay_save(array('ids'=>array(302,303),'so_tien_tt_chung'=>'5000000'));
+	pay_assert($notice->success && strpos($notice->getMessage(), '2 giao dịch') !== false, 'Common CE payment must save once for all selected: '.$notice->getMessage());
+	foreach(pay_rows("select * from #_dt_taichinh where loai='thanh_toan' and id_hocvien in (302,303) order by id_hocvien") as $row)
+	{
+		$calc = json_decode($row['chi_tiet'], true);
+		pay_assert((int)$row['so_tien'] === 5000000 && (int)$row['tien_nhien_lieu'] === 0 && (int)$row['gia_dau'] === 0 && !empty($calc['khoan']),
+			'CE lump sum must be the final payout per student, without fuel or advance deduction.');
+	}
+
+	$notice = pay_save(array('ids'=>array(304),'loai'=>'tam_ung'));
+	pay_assert(!$notice->success && strpos($notice->getMessage(), 'khoán') !== false, 'CE advance must not be computed from D1.');
+	$notice = pay_save(array('ids'=>array(304),'loai'=>'tam_ung','so_tien_tu_chung'=>'700000'));
+	pay_assert($notice->success && (int)pay_rows("select so_tien from #_dt_taichinh where id_hocvien=304")[0]['so_tien'] === 700000, 'CE advance with the common amount must save without fuel prices.');
+	$notice = pay_save(array('ids'=>array(304),'so_tien_tt'=>array(304=>'2500000')));
+	pay_assert($notice->success && (int)pay_rows("select so_tien from #_dt_taichinh where id_hocvien=304 and loai='thanh_toan'")[0]['so_tien'] === 2500000, 'CE per-row lump sum must be saved as entered.');
+	echo "PASS common payment amount, CE lump-sum advance/payment and teacher seat norm on save\n";
+}
+catch(Throwable $error) { $failure = $error; }
+finally { foreach($tables as $table) $d->rawQuery('drop temporary table if exists table_'.$table); }
+if($failure) { fwrite(STDERR, $failure->getMessage()."\n".$failure->getTraceAsString()."\n"); exit(1); }

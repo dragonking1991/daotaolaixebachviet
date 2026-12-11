@@ -236,14 +236,16 @@
                 <div class="col-12 col-md-3 form-group mb-2" data-finance-advance><label class="small mb-0" for="tc-common-advance"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="mr-1" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg>Mức tạm ứng chung / học viên (đ)</label><input id="tc-common-advance" type="number" min="1" max="9999999999999" step="1" name="so_tien_tu_chung" value="<?=$tcVal('so_tien_tu_chung')?>" class="form-control form-control-sm" placeholder="Để trống: dùng số tiền từng dòng" aria-describedby="tc-common-advance-help"></div>
                 <div class="col-6 col-md-2 form-group mb-2" data-finance-advance><label class="small mb-0"><i class="fas fa-gas-pump mr-1" aria-hidden="true"></i>Giá xăng X1 (đ/lít)</label><input type="number" min="0" step="1" name="gia_xang_tu" value="<?=$tcVal('gia_xang_tu')?>" class="form-control form-control-sm"></div>
                 <div class="col-6 col-md-2 form-group mb-2" data-finance-advance><label class="small mb-0"><i class="fas fa-oil-can mr-1" aria-hidden="true"></i>Giá dầu D1 (đ/lít)</label><input type="number" min="0" step="1" name="gia_dau_tu" value="<?=$tcVal('gia_dau_tu')?>" class="form-control form-control-sm"></div>
+                <div class="col-12 col-md-3 form-group mb-2" data-finance-settlement hidden><label class="small mb-0" for="tc-common-payment"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="mr-1" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg>Mức thanh toán chung / học viên (đ)</label><input id="tc-common-payment" type="number" min="1" max="9999999999999" step="1" name="so_tien_tt_chung" value="<?=$tcVal('so_tien_tt_chung')?>" class="form-control form-control-sm" placeholder="Để trống: tự tính / số tiền từng dòng" aria-describedby="tc-common-payment-help"></div>
                 <div class="col-6 col-md-2 form-group mb-2" data-finance-settlement hidden><label class="small mb-0"><i class="fas fa-gas-pump mr-1" aria-hidden="true"></i>Giá xăng X2 (đ/lít)</label><input type="number" min="0" step="1" name="gia_xang" value="<?=$tcVal('gia_xang')?>" class="form-control form-control-sm"></div>
                 <div class="col-6 col-md-2 form-group mb-2" data-finance-settlement hidden><label class="small mb-0"><i class="fas fa-oil-can mr-1" aria-hidden="true"></i>Giá dầu D2 (đ/lít)</label><input type="number" min="0" step="1" name="gia_dau" value="<?=$tcVal('gia_dau')?>" class="form-control form-control-sm"></div>
             </div>
-            <small id="tc-common-advance-help" class="text-muted d-block mb-2" data-finance-advance>Nhập một mức tiền → tick các học viên (hoặc chọn tất cả) → bấm Lưu tạm ứng một lần. Mức này áp dụng cho mỗi học viên đã chọn, thay cho số tiền từng dòng/công thức; không bắt buộc nhập giá xăng/dầu.</small>
+            <small id="tc-common-advance-help" class="text-muted d-block mb-2" data-finance-advance>Nhập một mức tiền → tick các học viên (hoặc chọn tất cả) → bấm Lưu tạm ứng một lần. Mức này áp dụng cho mỗi học viên đã chọn, thay cho số tiền từng dòng/công thức; không bắt buộc nhập giá xăng/dầu. CE khoán cho GV: không cần giá xăng/dầu, chỉ cần mức chung hoặc số tiền từng dòng.</small>
+            <small id="tc-common-payment-help" class="text-muted d-block mb-2" data-finance-settlement hidden>Nhập một mức thanh toán → tick các học viên → bấm Lưu thanh toán một lần. Mức này là số thực chi cho mỗi học viên đã chọn (không trừ tạm ứng), thay cho số tự tính. CE khoán cho GV: không cần giá xăng/dầu.</small>
             <?php if($finance_teachers): ?><div class="tc-xe mb-2" data-finance-settlement hidden>
                 <span class="small font-weight-bold"><i class="fas fa-car mr-1" aria-hidden="true"></i>Loại xe từng giáo viên <span class="text-muted font-weight-normal">(tính nhiên liệu học đường)</span></span>
                 <?php foreach($finance_teachers as $teacher): $teacherSeats = (int)(($tcForm['xe_gv'][$teacher] ?? 0)) ?: ((int)$tcCfg['xe_mac_dinh'] === 4 ? 4 : 7); ?>
-                <label class="tc-xe-item"><span><?=htmlspecialchars($teacher)?></span><select class="form-control form-control-sm" name="xe_gv[<?=htmlspecialchars($teacher)?>]" data-gv="<?=htmlspecialchars($teacher)?>"><option value="7" <?=$teacherSeats===7?'selected':''?>>7 chỗ · <?=$tcHours($tcCfg['hao_xang_7'])?> l/100km</option><option value="4" <?=$teacherSeats===4?'selected':''?>>4 chỗ · <?=$tcHours($tcCfg['hao_xang'])?> l/100km</option></select></label>
+                <label class="tc-xe-item"><span><?=htmlspecialchars($teacher)?></span><select class="form-control form-control-sm" name="xe_gv[<?=htmlspecialchars($teacher)?>]" data-bulk-skip data-gv="<?=htmlspecialchars($teacher)?>"><option value="7" <?=$teacherSeats===7?'selected':''?>>7 chỗ · <?=$tcHours($tcCfg['hao_xang_7'])?> l/100km</option><option value="4" <?=$teacherSeats===4?'selected':''?>>4 chỗ · <?=$tcHours($tcCfg['hao_xang'])?> l/100km</option></select></label>
                 <?php endforeach; ?></div><?php endif; ?>
             <div class="form-row align-items-end" data-finance-settlement hidden>
                 <?php foreach(array('luong_hinh'=>'Lương học hình','khau_hao'=>'Khấu hao xe tập lái','san_tho'=>'Tiền sân thô','chi_phi_khac'=>'Chi phí khác','chieu_sinh'=>'Chi phí chiêu sinh','luong_bt'=>'Lương BT (trống = cấu hình)') as $key => $label): ?>
@@ -287,13 +289,13 @@
                 <div class="dt-sub"><?=$tcHours($student['dat_gio']['d'])?> / <?=$tcHours($student['dat_gio']['c'])?> giờ</div></td>
             <?php $sid = (int)$student['id']; $dk = $student['du_kien']; $canInput = $tcCanAdvance && !$student['da_tt']; $canPayInput = $tcCanPay && !$student['da_tt']; ?>
             <td class="tc-col-tu"><?php if($canInput): ?><input type="number" min="0" step="1" form="dt-finance-form" name="so_tien_tu[<?=$sid?>]" data-row="<?=$sid?>" data-kind="tu"
-                    data-lx="<?=(float)$student['lit']['xang']?>" data-ld="<?=(float)$student['lit']['dau']?>" data-bt="<?=(int)$student['bt_tam_ung']?>" data-nhom="<?=htmlspecialchars($student['nhom'])?>"
+                    data-lx="<?=(float)$student['lit']['xang']?>" data-ld="<?=(float)$student['lit']['dau']?>" data-bt="<?=(int)$student['bt_tam_ung']?>" data-nhom="<?=htmlspecialchars($student['nhom'])?>" data-khoan="<?=!empty($student['khoan']) ? 1 : 0?>"
                     class="form-control form-control-sm text-right tc-manual" placeholder="<?=$student['nhom']==='BT' ? ($student['bt_tam_ung'] > 0 ? $tcMoney($student['bt_tam_ung']) : 'Nhập số tiền') : 'Nhập số tiền'?>" title="<?=$student['nhom']==='BT' && $student['bt_tam_ung'] <= 0 ? 'BT chưa cấu hình mức tạm ứng theo hạng — nhập tay hoặc cấu hình ở mục Cấu hình đơn giá' : 'Nhập số tiền tạm ứng'?>" aria-label="Tạm ứng cho <?=htmlspecialchars($student['hoten'])?>"><span class="d-block text-right" data-finance-common hidden></span><?php endif; ?>
                 <?php if((float)$student['tam_ung'] > 0): ?><div class="dt-sub">Đã tạm ứng <b><?=$tcMoney($student['tam_ung'])?></b></div><?php endif; ?></td>
             <td class="tc-col-tt"><?php if($student['da_tt']): ?><b><?=$tcMoney($student['thanh_toan'])?></b>
                 <?php elseif($canPayInput && $dk): ?><input type="number" min="0" step="1" form="dt-finance-form" name="so_tien_tt[<?=$sid?>]" data-row="<?=$sid?>" data-kind="tt"
-                    data-lx4="<?=(float)$student['lit4']['xang']?>" data-lx7="<?=(float)$student['lit7']['xang']?>" data-gv="<?=htmlspecialchars((string)$student['gv_hoten'])?>" data-hinh="<?=(int)$dk['hinh']?>" data-ld="<?=(float)$student['lit']['dau']?>" data-luong="<?=(int)$dk['luong']?>" data-tru="<?=(int)$dk['tru']?>" data-x1="<?=(float)$dk['x1']?>" data-d1="<?=(float)$dk['d1']?>" data-ck="<?=$student['nhom']==='CK' ? 1 : 0?>"
-                    class="form-control form-control-sm text-right tc-manual" placeholder="nhập X2 / D2" aria-label="Thanh toán cho <?=htmlspecialchars($student['hoten'])?>">
+                    data-lx4="<?=(float)$student['lit4']['xang']?>" data-lx7="<?=(float)$student['lit7']['xang']?>" data-gv="<?=htmlspecialchars((string)$student['gv_hoten'])?>" data-hinh="<?=(int)$dk['hinh']?>" data-ld="<?=(float)$student['lit']['dau']?>" data-luong="<?=(int)$dk['luong']?>" data-tru="<?=(int)$dk['tru']?>" data-x1="<?=(float)$dk['x1']?>" data-d1="<?=(float)$dk['d1']?>" data-ck="<?=$student['nhom']==='CK' ? 1 : 0?>" data-khoan="<?=!empty($student['khoan']) ? 1 : 0?>"
+                    class="form-control form-control-sm text-right tc-manual" placeholder="<?=!empty($student['khoan']) ? 'Khoán: nhập số tiền' : 'nhập X2 / D2'?>" aria-label="Thanh toán cho <?=htmlspecialchars($student['hoten'])?>"><span class="d-block text-right" data-finance-common hidden></span><?php if(!empty($student['khoan'])): ?><div class="dt-sub">CE khoán cho GV</div><?php endif; ?>
                 <?php else: ?><span class="text-muted small"><i class="fas fa-lock mr-1" aria-hidden="true"></i><?=$student['co_cong_thuc'] ? 'Chờ đạt DAT' : 'Hạng chưa có công thức'?></span><?php endif; ?></td>
             <td><?php if($student['da_tt']): ?><span class="badge badge-success">Đã thanh toán</span><?php elseif((float)$student['tam_ung'] > 0): ?><span class="badge badge-info">Đã tạm ứng</span><?php else: ?><span class="badge badge-secondary">Chưa tạm ứng</span><?php endif; ?></td>
         </tr><?php endforeach; ?>
@@ -445,16 +447,16 @@ var hit=document.getElementById('tc-hit');if(hit)hit.scrollIntoView({block:'cent
     function fmt(n){return Math.round(n).toLocaleString('vi-VN');}
     function recalc(){
         var x1=num('gia_xang_tu'),d1=num('gia_dau_tu'),x2=num('gia_xang'),d2=num('gia_dau');
-        var isAdvance=mode()==='tam_ung',common=num('so_tien_tu_chung');
+        var isAdvance=mode()==='tam_ung',common=num('so_tien_tu_chung'),commonPay=num('so_tien_tt_chung');
         var lh=num('luong_hinh');
         var xe={};form.querySelectorAll('select[data-gv]').forEach(function(sel){xe[sel.getAttribute('data-gv')]=sel.value;});
         document.querySelectorAll('.tc-manual').forEach(function(i){
-            if(i.dataset.kind==='tu'){
-                var useCommon=isAdvance&&common>0,display=i.parentNode.querySelector('[data-finance-common]');
-                i.hidden=useCommon;i.disabled=!isAdvance||useCommon;
-                if(display){display.hidden=!useCommon;display.textContent=useCommon?fmt(common):'';}
-                if(useCommon)return;
-            }
+            var isTu=i.dataset.kind==='tu',amount=isTu?common:commonPay,active=isTu===isAdvance;
+            var useCommon=active&&amount>0,display=i.parentNode.querySelector('[data-finance-common]');
+            i.hidden=useCommon;i.disabled=!active||useCommon;
+            if(display){display.hidden=!useCommon;display.textContent=useCommon?fmt(amount):'';}
+            if(useCommon)return;
+            if(i.dataset.khoan==='1'){i.placeholder='Khoán: nhập số tiền';if(i.dataset.touched!=='1')i.value='';return;}
             var ld=Number(i.dataset.ld)||0,v,lx;
             if(i.dataset.kind==='tt'){lx=Number((xe[i.dataset.gv]==='4'?i.dataset.lx4:i.dataset.lx7))||0;}else{lx=Number(i.dataset.lx)||0;}
             var extra=num('khau_hao')+num('san_tho')+num('chi_phi_khac')+num('chieu_sinh')+(lh>0?lh-(Number(i.dataset.hinh)||0):0);
@@ -472,7 +474,7 @@ var hit=document.getElementById('tc-hit');if(hit)hit.scrollIntoView({block:'cent
         });
     }
     form.addEventListener('change',function(e){if(e.target.matches&&e.target.matches('select[data-gv]'))recalc();});
-    form.addEventListener('input',function(e){if(['so_tien_tu_chung','gia_xang_tu','gia_dau_tu','gia_xang','gia_dau','luong_hinh','khau_hao','san_tho','chi_phi_khac','chieu_sinh'].indexOf(e.target.name)>=0)recalc();});
+    form.addEventListener('input',function(e){if(['so_tien_tu_chung','so_tien_tt_chung','gia_xang_tu','gia_dau_tu','gia_xang','gia_dau','luong_hinh','khau_hao','san_tho','chi_phi_khac','chieu_sinh'].indexOf(e.target.name)>=0)recalc();});
     Array.prototype.forEach.call(radios,function(r){r.addEventListener('change',updateMode);});
     document.addEventListener('change',function(e){if(e.target.classList&&(e.target.classList.contains('dt-bulk-item')||e.target.classList.contains('dt-bulk-all')))setTimeout(updateCount,0);});
     form.addEventListener('submit',function(e){

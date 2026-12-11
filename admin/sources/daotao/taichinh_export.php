@@ -77,6 +77,7 @@ function dt_finance_mau_rows($kind, $course, $from, $to, $config)
 			$tru = (float)($calc['tam_ung_tru'] ?? 0);
 			$nhapTay = !empty($calc['nhap_tay']);
 			if(!empty($calc['xe']) && $kind === 'thanh_toan' && $v['nl_san'] + $v['nl_td'] > 0) $note = 'Xe '.(int)$calc['xe'].' chỗ';
+			if($kind === 'thanh_toan' && !empty($calc['khoan'])) $note = 'Khoán CE';
 		}
 		$luong = $v['hinh'] + $v['san'] + $v['td'];
 		$fuel = $v['nl_hinh'] + $v['nl_san'] + $v['nl_td'];

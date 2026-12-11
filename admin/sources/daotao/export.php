@@ -148,6 +148,7 @@ function dt_xlsx_simple($title, $filename, $headers, $rows, $textCols = array(),
 		$sheet->getColumnDimension(PHPExcel_Cell::stringFromColumnIndex($c))->setAutoSize(true);
 	$sheet->freezePane('A2');
 
+	if(!preg_match('/\.xlsx$/i', $filename)) $filename .= '.xlsx';
 	if(ob_get_length()) ob_end_clean();
 	header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 	header('Content-Disposition: attachment;filename="'.$filename.'"');

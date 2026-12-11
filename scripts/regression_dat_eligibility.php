@@ -17,7 +17,7 @@ function dt_can($section, $action = 'view') { return $action === 'export'; }
 function dt_export_link($action, $keys) { return 'index.php?com=daotao&act='.$action; }
 function dt_xlsx_simple($title, $filename, $headers, $rows, $textCols = array())
 {
-	$GLOBALS['entry_export'] = array('headers'=>$headers, 'rows'=>$rows, 'textCols'=>$textCols);
+	$GLOBALS['entry_export'] = array('filename'=>$filename, 'headers'=>$headers, 'rows'=>$rows, 'textCols'=>$textCols);
 }
 function entry_check($condition, $message) { if(!$condition) throw new RuntimeException($message); }
 function entry_query($sql, $params = array())
@@ -75,6 +75,7 @@ dt_dat_entry_export();
 entry_check(count($entry_export['rows'])===1 && count($entry_export['headers'])===21 &&
 	count($entry_export['rows'][0])===21 && $entry_export['rows'][0][3]==='000000000001' &&
 	in_array(3,$entry_export['textCols'],true), 'Export must match filters and preserve CCCD text');
+entry_check(preg_match('/\.xlsx$/', $entry_export['filename']) === 1, 'Export filename must end with .xlsx');
 $_REQUEST['trang_thai'] = 'chua';
 dt_dat_entry_list();
 entry_check(count($dat_entry)===3, 'Pending filter incorrect');

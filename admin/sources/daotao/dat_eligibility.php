@@ -98,5 +98,5 @@ function dt_dat_entry_export()
 		$row[] = $evaluation['eligible'] ? 'Đủ điều kiện học DAT' : 'Chưa đủ ('.$evaluation['passed'].'/4)';
 		$rows[] = $row;
 	}
-	dt_xlsx_simple('Dieu kien hoc DAT', 'du-dieu-kien-hoc-dat', $headers, $rows, array(1,2,3,4,5,6,7));
+	dt_xlsx_simple('Dieu kien hoc DAT', 'du-dieu-kien-hoc-dat-'.date('Ymd_His').'.xlsx', $headers, $rows, array(1,2,3,4,5,6,7));
 }
