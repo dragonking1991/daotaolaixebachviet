@@ -94,6 +94,54 @@
 				</div>
 			</div>
 		<?php } ?>
+		<?php
+			require_once LIBRARIES."season_theme.php";
+			$stMode = season_theme_normalize_mode(isset($options['theme_mua']) ? $options['theme_mua'] : 'default');
+			$stToday = season_theme_auto();
+			$stYear = (int)date('Y');
+			$stTet = season_theme_tet_window(date('m') === '12' ? $stYear + 1 : $stYear);
+			$stIcons = array(
+				'default' => '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>',
+				'noel' => '<path d="M2 12h20"/><path d="M12 2v20"/><path d="m20 16-4-4 4-4"/><path d="m4 8 4 4-4 4"/><path d="m16 4-4 4-4-4"/><path d="m8 20 4-4 4 4"/>',
+				'tet' => '<circle cx="12" cy="12" r="3"/><path d="M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5"/><path d="M12 7.5V9"/><path d="M7.5 12H9"/><path d="M16.5 12H15"/><path d="M12 16.5V15"/><path d="m8 8 1.88 1.88"/><path d="M14.12 9.88 16 8"/><path d="m8 16 1.88-1.88"/><path d="M14.12 14.12 16 16"/>',
+				'auto' => '<path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h5"/><path d="M17.5 17.5 16 16.3V14"/><circle cx="16" cy="16" r="6"/>',
+			);
+			$stDesc = array(
+				'default' => 'Giao diện thường ngày, giữ hiệu ứng chuyển động chuyên nghiệp.',
+				'noel' => 'Tuyết rơi, dây đèn nhấp nháy, mũ Noel, hộp quà và lời chúc Giáng sinh.',
+				'tet' => 'Hoa mai, hoa đào rơi, lồng đèn đỏ, pháo hoa và lì xì lời chúc đầu năm.',
+				'auto' => 'Noel 01/12–31/12; Tết từ 15/01 đến Rằm tháng Giêng (theo âm lịch).',
+			);
+			$stNames = array('default' => 'Mặc định', 'noel' => 'Noel', 'tet' => 'Tết');
+		?>
+		<div class="card card-primary card-outline text-sm season-setting-card">
+			<div class="card-header">
+				<h3 class="card-title"><svg class="season-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg> Giao diện theo mùa (toàn bộ trang ngoài &amp; admin)</h3>
+			</div>
+			<div class="card-body">
+				<div class="season-choices" role="radiogroup" aria-label="Giao diện theo mùa">
+					<?php foreach(season_theme_modes() as $stKey => $stLabel) { ?>
+						<label class="season-choice season-choice-<?=$stKey?>">
+							<input type="radio" name="data[options][theme_mua]" value="<?=$stKey?>" <?=($stMode === $stKey) ? 'checked' : ''?>>
+							<span class="season-choice-body">
+								<span class="season-choice-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><?=$stIcons[$stKey]?></svg></span>
+								<strong><?=$stLabel?></strong>
+								<small><?=$stDesc[$stKey]?></small>
+							</span>
+						</label>
+					<?php } ?>
+				</div>
+				<div class="season-setting-foot">
+					<span>Hôm nay theo lịch tự động: <b><?=$stNames[$stToday]?></b><?php if($stTet) { ?> · Tết <?=substr($stTet['start'], 0, 4)?>: <?=date('d/m', strtotime($stTet['start']))?> → <?=date('d/m', strtotime($stTet['end']))?> (mùng 1: <?=date('d/m', strtotime($stTet['tet']))?>)<?php } ?></span>
+					<span class="season-preview-links">Xem trước:
+						<?php foreach(array('noel' => 'Noel', 'tet' => 'Tết', 'default' => 'Mặc định') as $pvKey => $pvLabel) { ?>
+							<a href="../?season=<?=$pvKey?>" target="_blank" rel="noopener">Trang ngoài – <?=$pvLabel?></a>
+							<a href="index.php?com=setting&act=capnhat&season=<?=$pvKey?>">Admin – <?=$pvLabel?></a>
+						<?php } ?>
+					</span>
+				</div>
+			</div>
+		</div>
 		<div class="card card-primary card-outline text-sm">
 			<div class="card-header">
 				<h3 class="card-title">Thông tin chung</h3>

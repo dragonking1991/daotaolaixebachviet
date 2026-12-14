@@ -326,6 +326,8 @@ Cho phép học viên tra cứu thông tin bằng CCCD (Căn cước công dân)
 
 Tại `/cong-giao-vien`, danh sách học viên có thể lọc theo khóa và tên/CCCD/mã học viên. Thống kê **đạt/chưa đạt** của Lý thuyết, Cabin, Thực hành trong hình và DAT được tính theo chính danh sách đang lọc; Cabin hiển thị riêng số học viên không yêu cầu. Các lý do chưa đạt được tách thành từng dòng có biểu tượng.
 
+Tab **Thanh toán XD** (`/cong-giao-vien?tab=xd`) liệt kê các đợt thanh toán xăng dầu của giáo viên đang đăng nhập. Mỗi đợt là một ngày thanh toán, giống trang admin *Danh sách đã thanh toán*, và chỉ lấy học viên có `table_xd_hocvien.gv_key` khớp với tài khoản. Giáo viên chỉ thấy các đợt admin đã **mở kiểm tra** (Xăng dầu → Đã thanh toán); đợt chưa mở không hiện trong danh sách, nếu truy cập trực tiếp qua `dot_tt` sẽ báo đợt chưa được mở. Tab mặc định mở đợt đang mở mới nhất; mỗi đợt hiển thị số HV, tổng tiền, khóa, nhóm, định mức và số tiền đã thanh toán của từng học viên. Tài khoản còn dùng mật khẩu mặc định không xem được dữ liệu này.
+
 ---
 
 ## 9. Tìm kiếm
@@ -735,6 +737,11 @@ Lazy-load widget ngoài khi cuộn trang (giảm thời gian load):
 - Facebook Messenger
 - Google Maps
 - Video
+
+### Lớp UX & theme theo mùa
+
+- `assets/css/ux-motion.css` + `assets/js/ux-motion.js` (nạp trong `templates/index.php`): smooth scroll, focus-visible, hiệu ứng hover/nhấn nút và thẻ, hiện dần khi cuộn (chỉ phần dưới màn hình đầu, bỏ qua slider/modal), thanh tiến trình khi chuyển trang.
+- Theme Noel/Tết: `libraries/season_theme.php` chọn theme theo `options.theme_mua` (admin cấu hình), body có class `season-on season-noel|tet` hoặc `season-off`; asset `assets/season/season.css|js` chỉ được nạp khi có theme. Xem `README-ADMIN.md` mục Giao diện theo mùa.
 
 ### Push Notification
 

@@ -77,7 +77,7 @@ function xd_act_denied($act)
 	$deleteActs = array('deleteKhoa','deleteHoadon', 'deleteHoadonSelected', 'deleteAllHoadon', 'deleteHocvien', 'deleteHocvienSelected', 'deleteHocvienByGv', 'deleteAllHocvien', 'ceInvoiceDelete');
 	$importActs = array('saveKhoa','mergeKhoa','undoMergeKhoa','uploadHoadon', 'uploadHoadonExcel', 'uploadHocvien', 'uploadHocvienExcel', 'syncTrainingDat', 'syncTrainingDatPreview', 'ceInvoiceSave', 'ceInvoiceUpload', 'importTemplate', 'importHistory', 'importErrors');
 	$kiemtraActs = array('kiemTraGiaoVien', 'huyKiemTraGiaoVien', 'kiemTraTatCaGiaoVien', 'huyKiemTraTatCaGiaoVien', 'toggleKiemTraHoadon', 'toggleHopLeHoadon');
-	$duyetActs = array('duyetGiaoVien', 'duyetTatCaGiaoVien', 'huyDuyetGiaoVien', 'huyDuyetGiaoVienChon');
+	$duyetActs = array('duyetGiaoVien', 'duyetTatCaGiaoVien', 'huyDuyetGiaoVien', 'huyDuyetGiaoVienChon', 'dotMoGiaoVien');
 	$exportActs = array('xuatBangKeGiaoVien', 'xuatBangKeDaDuyetGiaoVien', 'xuatTongHopGiaoVien', 'xuatTongHopDaDuyet', 'xuatDaKiemTraGiaoVien', 'xuatTatCaBangKe', 'xuatToanBoDanhSachHocVien', 'xuatBangKe', 'xuatHoadonExcel', 'xuatHocvienExcel');
 	$viewActs = array('loc', 'xemGiaoVien', 'locKiemTra', 'locDuyet', 'locDaThanhToan', 'hoadon', 'hocvien', 'ce', 'ceInvoiceTemplate');
 

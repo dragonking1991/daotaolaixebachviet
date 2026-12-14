@@ -271,6 +271,11 @@ switch($act)
 		xd_ensure_tables();
 		xd_huy_duyet_giao_vien();
 		break;
+	case "dotMoGiaoVien":
+		if(xd_permission_denied($act)) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		xd_ensure_tables();
+		xd_dot_mo_giao_vien();
+		break;
 	case "huyDuyetGiaoVienChon":
 		if(xd_permission_denied($act)) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
 		xd_ensure_tables();

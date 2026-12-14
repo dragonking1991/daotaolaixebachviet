@@ -28,7 +28,7 @@
 	/* Save setting */
 	function save_setting()
 	{
-		global $d, $func, $config, $com;
+		global $d, $func, $config, $com, $cache;
 
 		if(empty($_POST)) $func->transfer("Không nhận được dữ liệu", "index.php?com=setting&act=capnhat", false);
 
@@ -69,6 +69,8 @@
 			$d->where('id',$id);
 			if($d->update('setting',$data))
 			{
+				/* Trang ngoài cache #_setting 2 giờ: xóa để theme/cấu hình áp dụng ngay */
+				$cache->DeleteCache();
 				/* SEO */
 				$d->rawQuery("delete from #_seo where idmuc = ? and com = ? and act = ? and type = ?",array(0,$com,'capnhat',$com));
 				$dataSeo['idmuc'] = 0;

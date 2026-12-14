@@ -153,6 +153,16 @@ function xd_ensure_tables()
 	xd_ensure_column('xd_hocvien', 'ke_toan_kiem_tra', "ADD COLUMN ke_toan_kiem_tra TINYINT(1) NOT NULL DEFAULT 0 AFTER ngay_thanh_toan");
 	xd_ensure_column('xd_hocvien', 'quan_ly_duyet', "ADD COLUMN quan_ly_duyet TINYINT(1) NOT NULL DEFAULT 0 AFTER ke_toan_kiem_tra");
 	xd_ensure_index('xd_hocvien', 'idx_xd_hocvien_gvkey', "ADD KEY idx_xd_hocvien_gvkey (gv_key)");
+
+	// Đợt (ngày thanh toán) đã mở cho giáo viên kiểm tra trên cổng GV; không có dòng = đang đóng.
+	$d->rawQuery(
+		"CREATE TABLE IF NOT EXISTS #_xd_dot_mo (\n"
+		. " ngay_thanh_toan DATE NOT NULL,\n"
+		. " user_mo VARCHAR(100) NOT NULL DEFAULT '',\n"
+		. " ngaymo INT(11) UNSIGNED NOT NULL DEFAULT 0,\n"
+		. " PRIMARY KEY (ngay_thanh_toan)\n"
+		. ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+	);
 }
 
 function xd_ensure_student_financial_columns()

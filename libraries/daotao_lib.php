@@ -330,6 +330,50 @@ if(!function_exists('dt_mb_lower'))
 		return $rows;
 	}
 
+	/* Đợt thanh toán XD = một ngày thanh toán của GV, giống trang admin "Danh sách đã thanh toán".
+	   GV chỉ thấy các đợt admin đã mở kiểm tra (bảng #_xd_dot_mo). */
+	function dt_portal_xd_dot_mo_ensure()
+	{
+		global $d;
+		static $done = false;
+		if($done) return;
+		try { $d->rawQuery("CREATE TABLE IF NOT EXISTS #_xd_dot_mo (ngay_thanh_toan DATE NOT NULL, user_mo VARCHAR(100) NOT NULL DEFAULT '', ngaymo INT(11) UNSIGNED NOT NULL DEFAULT 0, PRIMARY KEY (ngay_thanh_toan)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"); }
+		catch(Exception $e) {}
+		$done = true;
+	}
+
+	function dt_portal_xd_paid_batches($gvKey)
+	{
+		global $d;
+		$gvKey = trim((string)$gvKey);
+		if($gvKey === '') throw new InvalidArgumentException('Chưa có thông tin phân công giáo viên. Vui lòng liên hệ trung tâm.');
+		dt_portal_xd_dot_mo_ensure();
+		$rows = $d->rawQuery("select h.ngay_thanh_toan, count(*) as so_hv, coalesce(sum(h.so_tien_thanh_toan), 0) as tong_tien
+			from #_xd_hocvien h inner join #_xd_dot_mo m on m.ngay_thanh_toan = h.ngay_thanh_toan
+			where h.gv_key = ? and h.ngay_thanh_toan is not null
+			group by h.ngay_thanh_toan order by h.ngay_thanh_toan desc", array($gvKey));
+		if(!is_array($rows) || $d->getLastErrorCode() !== '00000')
+			throw new RuntimeException('Không thể tải đợt thanh toán XD (SQLSTATE '.$d->getLastErrorCode().').');
+		return $rows;
+	}
+
+	function dt_portal_xd_paid_students($gvKey, $date)
+	{
+		global $d;
+		$gvKey = trim((string)$gvKey);
+		if($gvKey === '') throw new InvalidArgumentException('Chưa có thông tin phân công giáo viên. Vui lòng liên hệ trung tâm.');
+		if(!preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$date) || dt_portal_sathach_date_key($date) !== $date)
+			throw new InvalidArgumentException('Đợt thanh toán không hợp lệ. Vui lòng chọn lại.');
+		dt_portal_xd_dot_mo_ensure();
+		$rows = $d->rawQuery("select h.id, h.ho_ten, h.cccd, h.ngaysinh, h.khoa, h.nhom, h.dinh_muc, h.so_tien_thanh_toan, h.ngay_thanh_toan
+			from #_xd_hocvien h inner join #_xd_dot_mo m on m.ngay_thanh_toan = h.ngay_thanh_toan
+			where h.gv_key = ? and h.ngay_thanh_toan = ?
+			order by h.khoa asc, substring_index(h.ho_ten, ' ', -1) asc, h.ho_ten asc, h.id asc", array($gvKey, $date));
+		if(!is_array($rows) || $d->getLastErrorCode() !== '00000')
+			throw new RuntimeException('Không thể tải học viên đã thanh toán XD (SQLSTATE '.$d->getLastErrorCode().').');
+		return $rows;
+	}
+
 	function dt_portal_sathach_latest_map($students)
 	{
 		global $d;

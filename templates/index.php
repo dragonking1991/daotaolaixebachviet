@@ -3,8 +3,16 @@
 <head>
     <?php include TEMPLATE.LAYOUT."head.php"; ?>
     <?php include TEMPLATE.LAYOUT."css.php"; ?>
+    <?php
+        require_once LIBRARIES."season_theme.php";
+        $seasonTheme = season_theme_active($optsetting);
+        $uxVer = @filemtime(__DIR__.'/../assets/css/ux-motion.css').'-'.@filemtime(__DIR__.'/../assets/js/ux-motion.js');
+    ?>
+    <link href="assets/css/ux-motion.css?v=<?=$uxVer?>" rel="stylesheet">
+    <script src="assets/js/ux-motion.js?v=<?=$uxVer?>" defer></script>
+    <?=season_theme_head($seasonTheme, '', 'site')?>
 </head>
-<body>
+<body class="<?=season_theme_body_class($seasonTheme)?> src-<?=htmlspecialchars($source)?>">
     <div class="wapper">
     <?php
         include TEMPLATE.LAYOUT."seo.php";

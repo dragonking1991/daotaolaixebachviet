@@ -66,6 +66,7 @@
 		<div class="dt-gv-tabs">
 			<a href="cong-giao-vien" class="<?=$dtTab==='daotao'?'is-active':''?>"><i class="fas fa-user-graduate" aria-hidden="true"></i> Đào tạo</a>
 			<a href="cong-giao-vien?tab=sathach" class="<?=$dtTab==='sathach'?'is-active':''?>"><svg class="dt-gv-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2m1 10 2 2 4-4"/></svg> Kết quả sát hạch</a>
+			<a href="cong-giao-vien?tab=xd" class="<?=$dtTab==='xd'?'is-active':''?>"><svg class="dt-gv-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 22h12M4 9h10M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0V9.83a2 2 0 0 0-.59-1.42L18 5"/></svg> Thanh toán XD</a>
 			<a href="cong-giao-vien?tab=luong" class="<?=$dtTab==='luong'?'is-active':''?>"><i class="fas fa-receipt" aria-hidden="true"></i> Lương</a>
 			<a href="cong-giao-vien?tab=xe" class="<?=$dtTab==='xe'?'is-active':''?>"><i class="fas fa-car" aria-hidden="true"></i> Xe phụ trách</a>
 			<a href="cong-giao-vien?tab=lichon" class="<?=$dtTab==='lichon'?'is-active':''?>"><i class="fas fa-calendar-alt" aria-hidden="true"></i> Lịch ôn<?php if(!empty($dtLoOpen)): ?> <span class="dt-lo-tabbadge"><?=(int)$dtLoOpen?></span><?php endif; ?></a>
@@ -107,6 +108,46 @@
 						</tr>
 						<?php endforeach; ?>
 						<?php if(!$dtShResults): ?><tr><td colspan="12" class="dt-gv-sh-empty"><?=$dtShDate === '' ? 'Chọn ngày sát hạch và bấm Tra cứu để xem kết quả.' : 'Không có kết quả sát hạch của học viên bạn phụ trách trong ngày đã chọn.'?></td></tr><?php endif; ?>
+					</tbody>
+				</table>
+			</div>
+			<?php endif; ?>
+		</section>
+		<?php elseif($dtTab === 'xd'): ?>
+		<section class="dt-gv-sathach dt-gv-xd">
+			<h2><svg class="dt-gv-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 22h12M4 9h10M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0V9.83a2 2 0 0 0-.59-1.42L18 5"/></svg> Học viên được thanh toán XD theo đợt</h2>
+			<p>Mỗi đợt là một ngày trung tâm duyệt thanh toán xăng dầu. Chỉ hiển thị các đợt trung tâm đã mở kiểm tra và học viên bạn phụ trách.</p>
+			<?php if($dtGvErr === '' && !$dtXdBatches): ?>
+			<p class="dt-gv-sh-empty">Chưa có đợt thanh toán XD nào được mở kiểm tra cho học viên bạn phụ trách.</p>
+			<?php elseif($dtXdBatches): ?>
+			<form method="get" action="cong-giao-vien" class="dt-gv-sh-filter">
+				<input type="hidden" name="tab" value="xd">
+				<label for="dt-gv-xd-dot">Đợt thanh toán</label>
+				<select id="dt-gv-xd-dot" name="dot_tt" onchange="this.form.submit()">
+					<?php foreach($dtXdBatches as $batch): $batchDate = (string)$batch['ngay_thanh_toan']; ?>
+					<option value="<?=htmlspecialchars($batchDate, ENT_QUOTES, 'UTF-8')?>"<?=$batchDate === $dtXdDate ? ' selected' : ''?>><?=htmlspecialchars(dt_portal_sathach_display_date($batchDate))?> · <?=(int)$batch['so_hv']?> HV · <?=number_format((float)$batch['tong_tien'], 0, ',', '.')?> đ</option>
+					<?php endforeach; ?>
+				</select>
+				<button type="submit"><svg class="dt-gv-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> Xem đợt</button>
+			</form>
+			<?php endif; ?>
+			<?php if($dtGvErr === '' && $dtXdDate !== ''): $dtXdTotal = array_sum(array_map(function($row) { return (float)$row['so_tien_thanh_toan']; }, $dtXdStudents)); ?>
+			<p>Đợt <strong><?=htmlspecialchars(dt_portal_sathach_display_date($dtXdDate))?></strong>: <strong><?=count($dtXdStudents)?></strong> học viên, tổng <strong><?=number_format($dtXdTotal, 0, ',', '.')?> đ</strong>.</p>
+			<div class="dt-gv-sh-table">
+				<table>
+					<thead><tr><th>STT</th><th>Học viên / CCCD</th><th>Khóa</th><th>Nhóm</th><th>Định mức (đ)</th><th>Đã thanh toán (đ)</th></tr></thead>
+					<tbody>
+						<?php foreach($dtXdStudents as $index => $student): ?>
+						<tr>
+							<td><?=$index + 1?></td>
+							<td class="dt-gv-student-cell"><?=htmlspecialchars($student['ho_ten'])?><span class="dt-gv-student-meta">CCCD: <?=htmlspecialchars($student['cccd'])?><?php if(!empty($student['ngaysinh'])): ?><br>Ngày sinh: <?=htmlspecialchars(dt_portal_sathach_date_key($student['ngaysinh']) !== '' ? dt_portal_sathach_display_date($student['ngaysinh']) : $student['ngaysinh'])?><?php endif; ?></span></td>
+							<td><?=htmlspecialchars($student['khoa'] ?? '')?></td>
+							<td><?=htmlspecialchars($student['nhom'] ?? '')?></td>
+							<td class="dt-gv-money"><?=number_format((float)$student['dinh_muc'], 0, ',', '.')?></td>
+							<td class="dt-gv-money"><strong><?=number_format((float)$student['so_tien_thanh_toan'], 0, ',', '.')?></strong></td>
+						</tr>
+						<?php endforeach; ?>
+						<?php if(!$dtXdStudents): ?><tr><td colspan="6" class="dt-gv-sh-empty">Không có học viên bạn phụ trách trong đợt đã chọn.</td></tr><?php endif; ?>
 					</tbody>
 				</table>
 			</div>
@@ -435,6 +476,8 @@
 .dt-gv-sh-table th, .dt-gv-sh-table td { padding: 10px; border: 1px solid #e0e0e0; }
 .dt-gv-sh-table th { background: #f2f4f8; }
 .dt-gv-sh-empty { text-align: center; color: #64748b; }
+.dt-gv-sh-filter select { height: 40px; max-width: 100%; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 16px; background: #fff; }
+.dt-gv-money { text-align: right; white-space: nowrap; }
 .dt-gv-slip { max-width: 900px; border: 1px solid #d0d5dd; border-radius: 16px; padding: 18px; background: #fff; }
 .dt-gv-slip-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 14px; color: #374151; }
 .dt-gv-slip-info strong { color: #111827; }

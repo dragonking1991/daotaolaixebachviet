@@ -178,6 +178,12 @@ Kiểm tra hồi quy phần hủy theo ngày bằng dữ liệu giả lập, kh�
 docker compose exec -T web php scripts/regression_xangdau_ngay_thanh_toan.php
 ```
 
+### Xăng dầu — mở kiểm tra theo đợt cho cổng giáo viên
+
+Ở đầu trang **Chi phí xăng dầu → Lọc thanh toán → Đã thanh toán** có khối **Mở kiểm tra theo đợt trên cổng giáo viên**. Mỗi đợt là một ngày thanh toán, có số GV, số HV và tổng tiền. Khi admin mở một đợt, mọi giáo viên có học viên trong ngày đó sẽ thấy đợt này ở tab **Thanh toán XD**. Đợt mới, cũng như các đợt đã có trước khi cập nhật, mặc định **đóng**. Có thể mở/đóng từng dòng hoặc tích chọn nhiều đợt rồi bấm **Mở kiểm tra các đợt đã chọn** / **Đóng các đợt đã chọn**. Bảng giáo viên bên dưới gắn nhãn *GV xem được* cho các ngày đang mở. Thao tác cần quyền duyệt thanh toán. Trạng thái lưu trong `table_xd_dot_mo` (ngày, người mở, thời điểm); bảng được tạo tự động.
+
+Kiểm thử: `docker compose exec -T web php scripts/regression_gv_xd_payment.php <mode>` với các mode `default`, `batch`, `invalid-date`, `array-date`, `no-payment`, `default-pass`, `closed-default`, `closed-batch`, `admin-toggle` (chạy từng mode trong một tiến trình riêng; dùng bảng tạm, không ghi dữ liệu thật).
+
 ### Xăng dầu — hóa đơn CE riêng theo khóa
 
 Tại **Xăng dầu → Quản lý CE**, hóa đơn CE được nhập thủ công hoặc import Excel theo khóa CE; danh sách này tách khỏi quyết toán Xăng dầu chung. File import dùng các cột: `Mã khóa CE`, `Số hóa đơn`, `Ngày hóa đơn`, `Số tiền`, `Giáo viên`, `Kỳ`. Hệ thống kiểm tra toàn bộ file và từ chối cả lượt import nếu có dòng sai hoặc trùng hóa đơn; định danh trùng là khóa + số hóa đơn + ngày. Có thể tải mẫu Excel ngay tại trang. Trong file Excel, ô số thuần nhỏ hơn 100.000 được hiểu theo đơn vị nghìn theo quy ước import hiện tại (ví dụ ô số 608,75 tương ứng 608.750đ); chuỗi như `1.000.000` được hiểu theo giá trị đầy đủ.
@@ -619,6 +625,22 @@ CRUD đầy đủ cho từng cấp.
 | `?com=cache&act=delete` | Xóa toàn bộ cache |
 
 Cache dạng file lưu trong thư mục `caches/`. Mỗi khi cập nhật dữ liệu, nên xóa cache để hiển thị dữ liệu mới nhất.
+
+### Giao diện theo mùa (Noel / Tết)
+
+Vào **Thiết lập thông tin → Cấu hình → Giao diện theo mùa** (lưu ở `options.theme_mua`), áp dụng cho toàn bộ trang ngoài, cổng GV và admin:
+
+| Lựa chọn | Hiệu ứng |
+|---|---|
+| Mặc định | Không trang trí, chỉ giữ lớp chuyển động UX |
+| Giáng sinh (Noel) | Tuyết rơi, dây đèn, mũ Noel trên logo, sao băng, hộp quà + lời chúc |
+| Tết Nguyên Đán | Hoa mai/đào rơi, lồng đèn, cành mai trên logo, pháo hoa, lì xì + lời chúc |
+| Tự động theo ngày | Noel 01/12–31/12; Tết 15/01 → Rằm tháng Giêng (tự tính ngày Tết theo âm lịch Việt Nam cho mọi năm) |
+
+- Lưu cấu hình sẽ tự xóa cache để trang ngoài đổi theme ngay.
+- Admin đang đăng nhập có thể xem trước: `/?season=noel|tet|default` hoặc `admin/index.php?...&season=tet` (khách không bị ảnh hưởng).
+- Lõi: `libraries/season_theme.php`; asset: `assets/season/season.css|js`; lớp UX admin: `admin/assets/css/admin-motion.css`, `admin/assets/js/admin-motion.js`.
+- Tôn trọng `prefers-reduced-motion`, tự tạm dừng khi tab ẩn, không in ra khi print. Regression: `php scripts/regression_season_theme.php`.
 
 ---
 

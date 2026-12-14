@@ -407,11 +407,15 @@ $dtExamResults = array();
 $dtShResults = array();
 $dtShDateInput = $_GET['ngay_sh'] ?? '';
 $dtShDate = is_string($dtShDateInput) ? trim($dtShDateInput) : '';
+$dtXdBatches = array();
+$dtXdStudents = array();
+$dtXdDateInput = $_GET['dot_tt'] ?? '';
+$dtXdDate = is_string($dtXdDateInput) ? trim($dtXdDateInput) : '';
 $dtKhoaList = array();
 $dtHistory = array();
 $dtPayroll = null;
 $dtRequestedTab = $_REQUEST['tab'] ?? '';
-$dtTab = in_array($dtRequestedTab, array('luong', 'xe', 'lichon', 'sathach'), true) ? $dtRequestedTab : 'daotao';
+$dtTab = in_array($dtRequestedTab, array('luong', 'xe', 'lichon', 'sathach', 'xd'), true) ? $dtRequestedTab : 'daotao';
 $dtLoDots = array();
 $dtLoOpen = 0;
 $dtFilterKhoa = isset($_REQUEST['khoa']) ? (int)$_REQUEST['khoa'] : 0;
@@ -465,6 +469,30 @@ elseif($dtGv && $dtTab === 'sathach')
 				error_log('Teacher exam lookup failed: '.$error->getMessage());
 				$dtGvErr = 'Chưa thể tải kết quả sát hạch. Vui lòng thử lại sau.';
 			}
+		}
+	}
+}
+elseif($dtGv && $dtTab === 'xd')
+{
+	if(empty($dtGv['must_change']))
+	{
+		try
+		{
+			if(!is_string($dtXdDateInput)) throw new InvalidArgumentException('Đợt thanh toán không hợp lệ. Vui lòng chọn lại.');
+			$dtXdBatches = dt_portal_xd_paid_batches($dtGv['gv_key'] ?? '');
+			if($dtXdDate === '' && $dtXdBatches) $dtXdDate = (string)$dtXdBatches[0]['ngay_thanh_toan'];
+			if($dtXdDate !== '' && !in_array($dtXdDate, array_map(function($batch) { return (string)$batch['ngay_thanh_toan']; }, $dtXdBatches), true))
+			{
+				$dtXdDate = '';
+				throw new InvalidArgumentException('Đợt thanh toán này chưa được mở kiểm tra. Vui lòng chọn đợt khác.');
+			}
+			if($dtXdDate !== '') $dtXdStudents = dt_portal_xd_paid_students($dtGv['gv_key'] ?? '', $dtXdDate);
+		}
+		catch(InvalidArgumentException $error) { $dtGvErr = $error->getMessage(); }
+		catch(RuntimeException $error)
+		{
+			error_log('Teacher XD payment lookup failed: '.$error->getMessage());
+			$dtGvErr = 'Chưa thể tải danh sách thanh toán XD. Vui lòng thử lại sau.';
 		}
 	}
 }

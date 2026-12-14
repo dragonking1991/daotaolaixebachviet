@@ -66,6 +66,9 @@
 	<link href="assets/css/import-kit.css?v=<?=@filemtime(__DIR__.'/assets/css/import-kit.css')?>" rel="stylesheet">
 	<link href="assets/css/hoadon-theme.css" rel="stylesheet">
 	<link href="assets/lucide/lucide-shim.css" rel="stylesheet">
+	<link href="assets/css/admin-motion.css?v=<?=@filemtime(__DIR__.'/assets/css/admin-motion.css')?>" rel="stylesheet">
+	<script src="assets/js/admin-motion.js?v=<?=@filemtime(__DIR__.'/assets/js/admin-motion.js')?>" defer></script>
+	<?php require_once LIBRARIES."season_theme.php"; $seasonTheme = season_theme_active($optsetting); echo season_theme_head($seasonTheme, '../', 'admin'); ?>
 	<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700" rel="stylesheet">
 
 	<!-- JS -->
@@ -188,7 +191,7 @@
 		};
 	</script>
 </head>
-<body class="sidebar-mini hold-transition text-sm com-<?=htmlspecialchars($com)?> <?=(!isset($_SESSION[$login_admin]['active']) || $_SESSION[$login_admin]['active']==false)?'login-page':''?>">
+<body class="sidebar-mini hold-transition text-sm com-<?=htmlspecialchars($com)?> <?=season_theme_body_class($seasonTheme)?> <?=(!isset($_SESSION[$login_admin]['active']) || $_SESSION[$login_admin]['active']==false)?'login-page':''?>">
 	<?php /* if($template == 'index' || $template == 'user/login') include TEMPLATE.LAYOUT."loader.php"; */ ?>
     <!-- Wrapper -->
 	<?php if(isset($_SESSION[$login_admin]['active']) && ($_SESSION[$login_admin]['active'] == true)) { ?>

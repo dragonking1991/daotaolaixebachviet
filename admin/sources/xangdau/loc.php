@@ -565,4 +565,55 @@ function xd_loc_da_thanh_toan()
 	);
 
 	$xd_loc_dathanhtoan_data = $rows;
+	xd_loc_dot_mo_load($xd_loc_paid_from, $xd_loc_paid_to);
+}
+
+/* Danh sách đợt (ngày thanh toán có học viên) kèm trạng thái mở kiểm tra trên cổng giáo viên. */
+function xd_loc_dot_mo_load($from, $to)
+{
+	global $d, $xd_loc_dot_mo_data, $xd_loc_dot_mo_map;
+	$where = 'h.gv_key <> "" and h.ngay_thanh_toan is not null';
+	$params = array();
+	if($from !== '') { $where .= ' and h.ngay_thanh_toan >= ?'; $params[] = $from; }
+	if($to !== '') { $where .= ' and h.ngay_thanh_toan <= ?'; $params[] = $to; }
+	$rows = $d->rawQuery(
+		"select h.ngay_thanh_toan, count(distinct h.gv_key) as so_gv, count(*) as so_hv,
+			coalesce(sum(h.so_tien_thanh_toan), 0) as tong_tien, max(m.ngaymo) as ngaymo, max(m.user_mo) as user_mo
+		 from #_xd_hocvien h left join #_xd_dot_mo m on m.ngay_thanh_toan = h.ngay_thanh_toan
+		 where $where group by h.ngay_thanh_toan order by h.ngay_thanh_toan desc",
+		$params
+	);
+	$xd_loc_dot_mo_data = is_array($rows) ? $rows : array();
+	$xd_loc_dot_mo_map = array();
+	foreach($xd_loc_dot_mo_data as $row) $xd_loc_dot_mo_map[(string)$row['ngay_thanh_toan']] = !empty($row['ngaymo']);
+}
+
+function xd_loc_dot_mo_set($dates, $open, $user)
+{
+	global $d;
+	$valid = array();
+	foreach((array)$dates as $date)
+	{
+		$date = trim((string)$date);
+		if(preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) && date('Y-m-d', strtotime($date)) === $date) $valid[$date] = true;
+	}
+	if(!$valid) throw new InvalidArgumentException('Vui lòng chọn ít nhất một đợt thanh toán.');
+	foreach(array_keys($valid) as $date)
+	{
+		$ok = $open
+			? $d->rawQuery("insert ignore into #_xd_dot_mo (ngay_thanh_toan, user_mo, ngaymo) values (?, ?, ?)", array($date, (string)$user, time()))
+			: $d->rawQuery("delete from #_xd_dot_mo where ngay_thanh_toan = ?", array($date));
+		if($ok === false || $d->getLastErrorCode() !== '00000') throw new RuntimeException('Không cập nhật được trạng thái đợt '.date('d/m/Y', strtotime($date)).'.');
+	}
+	return count($valid);
+}
+
+function xd_dot_mo_giao_vien()
+{
+	global $func;
+	$redirect = xd_safe_ret($_POST['ret'] ?? '', xd_loc_paid_return_url($_POST));
+	$open = (string)($_POST['open'] ?? '') === '1';
+	try { $count = xd_loc_dot_mo_set($_POST['dates'] ?? array(), $open, xd_username()); }
+	catch(Exception $error) { $func->transfer($error->getMessage(), $redirect, false); }
+	$func->transfer(($open ? 'Đã mở' : 'Đã đóng').' kiểm tra '.$count.' đợt trên cổng giáo viên.', $redirect, true);
 }
