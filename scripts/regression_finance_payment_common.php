@@ -42,7 +42,7 @@ try
 {
 	dt_finance_ensure_schema();
 	pay_rows("insert into #_dt_khoa (id,ma_khoa,ten_khoa,he_daotao) values (7,'PAY','Payment Course','DAT')");
-	foreach(array(array(301,'B11','Four Seat'),array(302,'CE','Lump One'),array(303,'CE','Lump Two'),array(304,'CE','Lump Three')) as $s)
+	foreach(array(array(301,'B11','Four Seat'),array(302,'CE','Lump One'),array(303,'CE','Lump Two'),array(304,'CE','Lump Three'),array(305,'C','Up Cee')) as $s)
 	{
 		pay_rows("insert into #_dt_hocvien (id,id_khoa,cccd,hoten,hang,he_daotao,gv_hoten) values (?,7,?,?,?,'DAT','')", array($s[0],'88888888'.$s[0],$s[2],$s[1]));
 		pay_rows('insert into #_dt_dat_override (id_khoa,cccd,dat) values (7,?,1)', array('88888888'.$s[0]));
@@ -79,6 +79,24 @@ try
 	pay_assert($notice->success && (int)pay_rows("select so_tien from #_dt_taichinh where id_hocvien=304")[0]['so_tien'] === 700000, 'CE advance with the common amount must save without fuel prices.');
 	$notice = pay_save(array('ids'=>array(304),'so_tien_tt'=>array(304=>'2500000')));
 	pay_assert($notice->success && (int)pay_rows("select so_tien from #_dt_taichinh where id_hocvien=304 and loai='thanh_toan'")[0]['so_tien'] === 2500000, 'CE per-row lump sum must be saved as entered.');
+	$notice = pay_save(array('ids'=>array(305),'loai'=>'tam_ung'));
+	pay_assert(!$notice->success && strpos($notice->getMessage(), 'B lên C khoán') !== false, 'B lên C advance must be khoán (no X1/D1 formula): '.$notice->getMessage());
+	$notice = pay_save(array('ids'=>array(305),'loai'=>'tam_ung','so_tien_tu'=>array(305=>'2000000')));
+	pay_assert($notice->success, 'B lên C advance must save the entered amount: '.$notice->getMessage());
+	$notice = pay_save(array('ids'=>array(305),'so_tien_tt'=>array(305=>'4000000')));
+	$row = pay_rows("select * from #_dt_taichinh where id_hocvien=305 and loai='thanh_toan'")[0];
+	$calc = json_decode($row['chi_tiet'], true);
+	pay_assert($notice->success && (int)$row['so_tien'] === 4000000 && (int)$row['tien_nhien_lieu'] === 0 && !empty($calc['khoan']) && $calc['hang'] === 'C',
+		'B lên C payment must be the entered lump sum without fuel.');
+
+	$config = dt_tc_config();
+	$advance = dt_finance_mau_rows('tam_ung', 7, '', '', $config);
+	pay_assert(count($advance) === 3 && dt_finance_mau_compact($advance), 'Advance sheet with only B lên C/CE students must use the compact template.');
+	$paid = dt_finance_mau_rows('thanh_toan', 7, '', '', $config);
+	pay_assert(!dt_finance_mau_compact($paid), 'Payment sheet mixing B11 with khoán students must keep the full template.');
+	foreach($paid as $item) if($item['hoten'] === 'Up Cee')
+		pay_assert($item['note'] === 'Khoán B lên C' && (int)$item['tam_ung'] === 2000000 && (int)$item['nhan'] === 4000000, 'Khoán payment row must show the real advance and the amount paid.');
+	echo "PASS B lên C khoán advance/payment and compact Excel template\n";
 	echo "PASS common payment amount, CE lump-sum advance/payment and teacher seat norm on save\n";
 }
 catch(Throwable $error) { $failure = $error; }

@@ -43,7 +43,9 @@ function dt_finance_mau_rows($kind, $course, $from, $to, $config)
 		$s = $item['student'];
 		$group = dt_tc_group($s);
 		$v = $zero; $note = ''; $calc = null;
+		$khoan = dt_finance_is_khoan($s);
 		if($kind === 'thanh_toan') $calc = json_decode($item['ct'], true);
+		elseif($khoan) $note = 'Khoán '.dt_finance_khoan_label($s);
 		else
 		{
 			try { $calc = dt_tc_calc($s, array(), $config, array('gia_xang' => $item['xang'], 'gia_dau' => $item['dau']), 0); }
@@ -77,13 +79,13 @@ function dt_finance_mau_rows($kind, $course, $from, $to, $config)
 			$tru = (float)($calc['tam_ung_tru'] ?? 0);
 			$nhapTay = !empty($calc['nhap_tay']);
 			if(!empty($calc['xe']) && $kind === 'thanh_toan' && $v['nl_san'] + $v['nl_td'] > 0) $note = 'Xe '.(int)$calc['xe'].' chỗ';
-			if($kind === 'thanh_toan' && !empty($calc['khoan'])) $note = 'Khoán CE';
+			if($kind === 'thanh_toan' && !empty($calc['khoan'])) { $note = 'Khoán '.dt_finance_khoan_label($s); $tru = (float)($calc['tam_ung'] ?? 0); }
 		}
 		$luong = $v['hinh'] + $v['san'] + $v['td'];
 		$fuel = $v['nl_hinh'] + $v['nl_san'] + $v['nl_td'];
 		$total = $luong + $fuel + $v['kh'] + $v['santho'] + $v['khac'];
 		$row = array('gv' => trim((string)$s['gv_hoten']) !== '' ? trim((string)$s['gv_hoten']) : 'Chưa gán giáo viên', 'hoten' => $s['hoten'], 'nhom' => $group,
-			'khoa' => $s['k_ten'] !== '' ? $s['k_ten'] : $s['k_ma'], 'hang' => $s['hang'], 'v' => $v, 'tong' => $total, 'note' => $note);
+			'khoa' => $s['k_ten'] !== '' ? $s['k_ten'] : $s['k_ma'], 'hang' => $s['hang'], 'v' => $v, 'tong' => $total, 'note' => $note, 'khoan' => $khoan ? 1 : 0);
 		if($kind === 'tam_ung') $row['tam_ung'] = $item['sum'];
 		else
 		{
@@ -95,6 +97,13 @@ function dt_finance_mau_rows($kind, $course, $from, $to, $config)
 		$rows[] = $row;
 	}
 	return $rows;
+}
+
+function dt_finance_mau_compact($rows)
+{
+	if(!$rows) return false;
+	foreach((array)$rows as $row) if(empty($row['khoan'])) return false;
+	return true;
 }
 
 function dt_finance_export_mau()
@@ -122,8 +131,17 @@ function dt_finance_export_mau()
 	foreach($byTeacher as $teacher => $list) { dt_vn_sort_by($list, 'hoten'); $byTeacher[$teacher] = $list; }
 
 	$isAdvance = $kind === 'tam_ung';
+	// Bảng chỉ gồm học viên khoán (B lên C, CE): mẫu gọn, không có cột lương/nhiên liệu.
+	$compact = dt_finance_mau_compact($rows);
 	// Mỗi cột: [tiêu đề, nhóm, độ rộng, khóa dữ liệu]
-	if($isAdvance) $cols = array(
+	if($compact)
+	{
+		foreach($byTeacher as $teacher => $list) foreach($list as $i => $row) $byTeacher[$teacher][$i]['note'] = '';
+		$cols = $isAdvance
+			? array(array('TT', null, 6, 'tt'), array('Họ và tên', null, 34, 'ten'), array('Tạm ứng lần đầu', null, 20, 'tam_ung'), array('Ký tên', null, 20, 'ky'), array('Ghi chú', null, 22, 'note'))
+			: array(array('TT', null, 6, 'tt'), array('Họ và tên', null, 34, 'ten'), array('Tạm ứng lần đầu', null, 18, 'tam_ung'), array('Số tiền được nhận', null, 20, 'nhan'), array('Ký tên', null, 20, 'ky'), array('Ghi chú', null, 22, 'note'));
+	}
+	elseif($isAdvance) $cols = array(
 		array('TT', null, 5, 'tt'), array('Họ và tên', null, 28, 'ten'), array('CK', 'SL HV', 6, 'ck'), array('BT', 'SL HV', 6, 'bt'),
 		array('Học hình', 'Tiền lương', 14, 'hinh'), array('Học đường', 'Tiền lương', 14, 'duong'),
 		array('Học hình', 'Tiền nhiên liệu', 14, 'nl_hinh'), array('Học đường', 'Tiền nhiên liệu', 14, 'nl_duong'),
@@ -251,14 +269,16 @@ function dt_finance_export_mau()
 	$r++;
 	$signers = array(array('GIÁM ĐỐC', $config['ky_giam_doc']), array($isAdvance ? 'BP TIẾP NHẬN HỒ SƠ' : 'BP CHIÊU SINH', $config['ky_bp2']), array('NGƯỜI LẬP', $config['ky_nguoi_lap']));
 	$slot = max(3, (int)floor($n / 3));
+	$ranges = $compact ? array(array(0, 1), array(2, $n - 3), array($n - 2, $n - 1)) : array();
 	foreach($signers as $i => $sign)
 	{
-		$a = PHPExcel_Cell::stringFromColumnIndex(min($n - 1, $i * $slot)); $b = PHPExcel_Cell::stringFromColumnIndex(min($n - 1, ($i + 1) * $slot - 1));
-		$sheet->setCellValue($a.$r, $sign[0]); $sheet->mergeCells($a.$r.':'.$b.$r);
+		$a = PHPExcel_Cell::stringFromColumnIndex($compact ? $ranges[$i][0] : min($n - 1, $i * $slot));
+		$b = PHPExcel_Cell::stringFromColumnIndex($compact ? $ranges[$i][1] : min($n - 1, ($i + 1) * $slot - 1));
+		$sheet->setCellValue($a.$r, $sign[0]); if($a !== $b) $sheet->mergeCells($a.$r.':'.$b.$r);
 		$sheet->getStyle($a.$r)->applyFromArray($center)->getFont()->setBold(true);
-		$sheet->setCellValue($a.($r + 1), '(Ký, ghi rõ họ tên)'); $sheet->mergeCells($a.($r + 1).':'.$b.($r + 1));
+		$sheet->setCellValue($a.($r + 1), '(Ký, ghi rõ họ tên)'); if($a !== $b) $sheet->mergeCells($a.($r + 1).':'.$b.($r + 1));
 		$sheet->getStyle($a.($r + 1))->applyFromArray($center)->getFont()->setItalic(true);
-		$sheet->setCellValue($a.($r + 5), $sign[1]); $sheet->mergeCells($a.($r + 5).':'.$b.($r + 5));
+		$sheet->setCellValue($a.($r + 5), $sign[1]); if($a !== $b) $sheet->mergeCells($a.($r + 5).':'.$b.($r + 5));
 		$sheet->getStyle($a.($r + 5))->applyFromArray($center)->getFont()->setBold(true);
 	}
 	$r += 7;
@@ -274,6 +294,7 @@ function dt_finance_export_mau()
 		$prices = $p;
 	if(!empty($prices) && ((float)$prices['gia_xang'] > 0 || (float)$prices['gia_dau'] > 0))
 		$notes[] = '- Giá nhiên liệu áp dụng: xăng '.$fmt($prices['gia_xang']).'đ/lít · dầu '.$fmt($prices['gia_dau']).'đ/lít.';
+	if($compact) $notes = array();
 	foreach($notes as $i => $note)
 	{
 		$sheet->setCellValue('A'.$r, $note); $sheet->mergeCells('A'.$r.':'.$last.$r);

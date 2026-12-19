@@ -47,7 +47,8 @@
             
             <?php if($source=='index') { ?>
             grecaptcha.ready(function() {
-                document.getElementById('FormNewsletter').addEventListener("submit", function(event) {
+                var formNewsletter = document.getElementById('FormNewsletter');
+                if(formNewsletter) formNewsletter.addEventListener("submit", function(event) {
                     event.preventDefault();
                     grecaptcha.execute('<?=$config['googleAPI']['recaptcha']['sitekey']?>', {action: 'Newsletter'}).then(function(token) {
                         document.getElementById("recaptchaResponseNewsletter").value = token; 

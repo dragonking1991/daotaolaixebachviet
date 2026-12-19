@@ -53,7 +53,7 @@ body.season-tet .season-acc{width:50%;max-width:50px;min-width:24px;top:-2%;righ
 @keyframes season-pop{from{opacity:0;translate:0 -14px;scale:.6;}to{opacity:1;translate:0 0;scale:1;}}
 
 /* ---------- Lời chúc ---------- */
-.season-greet{position:fixed;left:50%;top:14px;z-index:1045;width:min(92vw,430px);transform:translate(-50%,-150%);opacity:0;visibility:hidden;
+.season-greet{position:fixed;left:50%;bottom:18px;z-index:1045;width:min(92vw,430px);transform:translate(-50%,150%);opacity:0;visibility:hidden;
 	transition:transform .7s var(--season-ease),opacity .5s ease,visibility 0s linear .7s;color:#fff;border-radius:18px;padding:16px 46px 16px 16px;display:flex;gap:14px;align-items:center;
 	box-shadow:0 24px 48px -12px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.12) inset;overflow:hidden;line-height:1.45;text-align:left;}
 .season-greet.is-in{transform:translate(-50%,0);opacity:1;visibility:visible;transition:transform .7s var(--season-ease),opacity .5s ease,visibility 0s;}
@@ -131,14 +131,20 @@ body.season-on.login-page .login-view-website a{color:#fff;}
 body.season-on .content-wrapper>.content-header{padding-top:26px;}
 body.season-on.sidebar-mini:not(.login-page) .season-greet{left:auto;right:18px;top:auto;bottom:18px;transform:translateY(150%);}
 body.season-on.sidebar-mini:not(.login-page) .season-greet.is-in{transform:translateY(0);}
+/* Trang ngoài: tránh hotline góc trái dưới và cụm nút gọi/Zalo/Messenger bên phải */
+@media (min-width:601px) and (max-width:1099px){
+	.season-greet{left:auto;right:84px;transform:translateY(150%);}
+	.season-greet.is-in{transform:translateY(0);}
+}
 @media (max-width:600px){
-	.season-greet{width:calc(100vw - 20px);top:auto;bottom:10px;padding:10px 40px 10px 10px;border-radius:14px;transform:translate(-50%,150%);}
+	/* Mobile: đặt ở mép trên vì đáy màn hình đã kín nút nổi */
+	.season-greet{width:calc(100vw - 20px);top:8px;bottom:auto;padding:10px 40px 10px 10px;border-radius:14px;transform:translate(-50%,-160%);}
 	.season-greet.is-in{transform:translate(-50%,0);}
 	.season-greet-art{flex-basis:40px;height:40px;border-radius:12px;}
 	.season-greet-art svg{width:28px;height:28px;}
 	.season-greet-title{font-size:15px;}
 	.season-greet-sub,.season-greet-wish{font-size:12.5px;margin-bottom:6px;}
-	body.season-on.sidebar-mini:not(.login-page) .season-greet{left:10px;right:10px;width:auto;transform:translateY(150%);}
+	body.season-on.sidebar-mini:not(.login-page) .season-greet{left:10px;right:10px;width:auto;top:auto;bottom:10px;transform:translateY(150%);}
 	body.season-on.sidebar-mini:not(.login-page) .season-greet.is-in{transform:translateY(0);}
 }
 

@@ -119,17 +119,22 @@ function dt_finance_payment_input($source)
 	return $input;
 }
 
-/* CE khoán cho GV: không tính xăng dầu, không cần giá X/D; số nhập là thực chi cuối cùng. */
+/* B lên C và CE khoán cho GV: không tính xăng dầu, không cần giá X/D; số nhập là thực chi cuối cùng. */
 function dt_finance_is_khoan($student)
 {
-	return dt_norm_hang($student['hang'] ?? '') === 'CE';
+	return in_array(dt_norm_hang($student['hang'] ?? ''), array('C', 'CE'), true);
+}
+
+function dt_finance_khoan_label($student)
+{
+	return dt_norm_hang($student['hang'] ?? '') === 'C' ? 'B lên C' : 'CE';
 }
 
 function dt_finance_khoan_calc($student, $ledger, $amount)
 {
-	if($amount <= 0) throw new InvalidArgumentException(($student['hoten'] ?? '').': CE khoán cho GV — nhập mức thanh toán chung hoặc số tiền của dòng.');
-	return array('hang' => 'CE', 'nhom' => dt_tc_group($student), 'khoan' => 1, 'xe' => 0, 'gia_xang_bq' => 0, 'gia_dau_bq' => 0,
-		'lines' => array(array('loai' => 'san', 'noi_dung' => 'Khoán CE cho giáo viên', 'luong' => (int)$amount, 'gia' => 0, 'nhien_lieu' => 0, 'ghi_chu' => 'Không tính xăng dầu')),
+	if($amount <= 0) throw new InvalidArgumentException(($student['hoten'] ?? '').': '.dt_finance_khoan_label($student).' khoán cho GV — nhập mức thanh toán chung hoặc số tiền của dòng.');
+	return array('hang' => dt_norm_hang($student['hang'] ?? ''), 'nhom' => dt_tc_group($student), 'khoan' => 1, 'xe' => 0, 'gia_xang_bq' => 0, 'gia_dau_bq' => 0,
+		'lines' => array(array('loai' => 'san', 'noi_dung' => 'Khoán '.dt_finance_khoan_label($student).' cho giáo viên', 'luong' => (int)$amount, 'gia' => 0, 'nhien_lieu' => 0, 'ghi_chu' => 'Không tính xăng dầu')),
 		'tong_luong' => (int)$amount, 'tong_nhien_lieu' => 0, 'tam_ung' => (int)$ledger['tam_ung'], 'tam_ung_tru' => 0,
 		'nhien_lieu_con_lai' => 0, 'thuc_chi' => (int)$amount);
 }
@@ -437,7 +442,7 @@ function dt_finance_save()
 			{
 				$amount = $manual > 0 ? $manual : (dt_finance_is_khoan($student) ? 0 : dt_tc_advance_formula($student, $config, $advanceFuel[0], $advanceFuel[1]));
 				if($amount <= 0) throw new RuntimeException($student['hoten'].(dt_finance_is_khoan($student)
-					? ': CE khoán cho GV — nhập mức tạm ứng chung hoặc số tiền của dòng.'
+					? ': '.dt_finance_khoan_label($student).' khoán cho GV — nhập mức tạm ứng chung hoặc số tiền của dòng.'
 					: ': chưa tính được tạm ứng — nhập giá xăng X1 / dầu D1 (BT: cấu hình mức theo hạng) hoặc nhập tay số tiền.'));
 				$values = array($id,$kind,$date,0,0,$amount,$advanceFuel[0],$advanceFuel[1],null,$key,dt_username(),time());
 			}

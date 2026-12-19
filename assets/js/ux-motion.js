@@ -6,7 +6,8 @@
 	function reveal(){
 		if(reduce || !('IntersectionObserver' in window)) return;
 		var sel = '.title-main,.title-intro,.title_gt,.gioithieu,.videohome-intro,.item_cn,.news_left,.news_right,.item_news2,.wap_daotao .item_dt,.footer > *,.wap_lienhe > *,.main_content .content-main,.main_content .grid-page > *';
-		var skip = '.slick-slider,.fotorama,.modal,.menu,.wap_header,.menu_mobi,.season-greet';
+		// Slick nhân bản slide sau khi script này chạy; bản sao không được observe sẽ kẹt ở opacity 0.
+		var skip = '.slick-slider,.slider_slick,.slick321,.slick4321,.slick4322,.doitac,.news_right,.camnhan2,.album_pro,.album_pro2,.fotorama,.modal,.menu,.wap_header,.menu_mobi,.season-greet';
 		var vh = window.innerHeight;
 		var nodes = Array.prototype.filter.call(document.querySelectorAll(sel), function(el){
 			if(el.closest(skip)) return false;

@@ -12,32 +12,82 @@ function dt_tonghop_filters()
 		'hoten' => isset($_REQUEST['hoten']) ? trim($_REQUEST['hoten']) : '',
 		'hang' => isset($_REQUEST['hang']) ? trim($_REQUEST['hang']) : '',
 		'gv' => isset($_REQUEST['gv']) ? trim($_REQUEST['gv']) : '',
+		'qua_han' => !empty($_REQUEST['qua_han']) ? 1 : 0,
 	);
 }
 
-/* Lấy học viên theo bộ lọc rồi tính tổng hợp 4 module. */
-function dt_tonghop_rows($f)
+/* Số tháng tính từ ngày mãn khóa mà học viên vẫn chưa đạt kiểm tra thì coi là quá hạn. */
+const DT_TONGHOP_QUAHAN_THANG = 6;
+
+function dt_tonghop_quahan_cutoff($today = null)
+{
+	$date = new DateTime($today ?: 'today');
+	$day = (int)$date->format('d');
+	$date->modify('first day of this month')->modify('-'.DT_TONGHOP_QUAHAN_THANG.' months');
+	$date->setDate((int)$date->format('Y'), (int)$date->format('m'), min($day, (int)$date->format('t')));
+	return $date->format('Y-m-d');
+}
+
+function dt_tonghop_cccd_key($cccd)
+{
+	$cccd = dt_normalize_cccd($cccd);
+	return strlen($cccd) === 11 ? '0'.$cccd : $cccd;
+}
+
+/* CCCD đã có ít nhất một kết quả Đạt ở kỳ kiểm tra. */
+function dt_tonghop_passed_keys()
 {
 	global $d;
+	$keys = array();
+	foreach((array)$d->rawQuery("select cccd, co_ket_qua, ket_qua_tong, ket_luan, lt from #_dt_ky_thi_hv where co_ket_qua = 1") as $r)
+		if(dt_kythi_result_status($r) === 'dat') $keys[dt_tonghop_cccd_key($r['cccd'])] = true;
+	return $keys;
+}
 
+/* Học viên có khóa mãn khóa từ 6 tháng trở lên nhưng chưa đạt kỳ kiểm tra nào (theo bộ lọc khóa/hạng/GV/CCCD/họ tên). */
+function dt_tonghop_quahan_hocvien($f, $today = null)
+{
+	global $d;
+	list($where, $params) = dt_tonghop_where($f, false);
+	$where .= " and k.ngay_manhoa is not null and k.ngay_manhoa > '1900-01-01' and k.ngay_manhoa <= ?";
+	$params[] = dt_tonghop_quahan_cutoff($today);
+	$passed = dt_tonghop_passed_keys();
+	$out = array();
+	foreach((array)$d->rawQuery("select h.*, k.ma_khoa, k.ten_khoa, k.ngay_manhoa from #_dt_hocvien h join #_dt_khoa k on k.id = h.id_khoa where $where order by k.ngay_manhoa asc, substring_index(h.hoten, ' ', -1) asc, h.hoten asc", $params) as $hv)
+		if(!isset($passed[dt_tonghop_cccd_key($hv['cccd'])])) $out[] = $hv;
+	return $out;
+}
+
+function dt_tonghop_where($f, $withDat = true)
+{
 	$where = "1"; $params = array();
 	if($f['id_khoa']) { $where .= " and h.id_khoa = ?"; $params[] = $f['id_khoa']; }
 	if($f['cccd'] !== '') { $where .= " and h.cccd like ?"; $params[] = '%'.$f['cccd'].'%'; }
 	if($f['hoten'] !== '') { $where .= " and h.hoten like ?"; $params[] = '%'.$f['hoten'].'%'; }
 	if($f['hang'] !== '') { $where .= " and h.hang = ?"; $params[] = dt_norm_hang($f['hang']); }
 	if($f['gv'] !== '') { $where .= " and h.gv_key = ?"; $params[] = dt_gv_key($f['gv']); }
-	if($f['tu_ngay'] !== '' || $f['toi_ngay'] !== '')
+	if($withDat && ($f['tu_ngay'] !== '' || $f['toi_ngay'] !== ''))
 	{
 		// Lọc theo khoảng ngày học DAT: chỉ giữ học viên có phiên trong khoảng.
 		$sub = "select 1 from #_dt_dat_phien dp where dp.cccd = h.cccd and dp.id_khoa = h.id_khoa";
-		if($f['tu_ngay'] !== '') { $sub .= " and dp.ngay_hoc >= ?"; }
-		if($f['toi_ngay'] !== '') { $sub .= " and dp.ngay_hoc <= ?"; }
+		if($f['tu_ngay'] !== '') { $sub .= " and dp.ngay_hoc >= ?"; $params[] = $f['tu_ngay']; }
+		if($f['toi_ngay'] !== '') { $sub .= " and dp.ngay_hoc <= ?"; $params[] = $f['toi_ngay']; }
 		$where .= " and exists ($sub)";
-		if($f['tu_ngay'] !== '') $params[] = $f['tu_ngay'];
-		if($f['toi_ngay'] !== '') $params[] = $f['toi_ngay'];
 	}
+	return array($where, $params);
+}
 
-	$hvs = $d->rawQuery("select h.*, k.ma_khoa, k.ten_khoa from #_dt_hocvien h left join #_dt_khoa k on k.id = h.id_khoa where $where order by substring_index(h.hoten, ' ', -1) asc, h.hoten asc", $params);
+/* Lấy học viên theo bộ lọc rồi tính tổng hợp 4 module. */
+function dt_tonghop_rows($f, $quahan = null)
+{
+	global $d;
+
+	if(!empty($f['qua_han'])) $hvs = $quahan !== null ? $quahan : dt_tonghop_quahan_hocvien($f);
+	else
+	{
+		list($where, $params) = dt_tonghop_where($f);
+		$hvs = $d->rawQuery("select h.*, k.ma_khoa, k.ten_khoa, k.ngay_manhoa from #_dt_hocvien h left join #_dt_khoa k on k.id = h.id_khoa where $where order by substring_index(h.hoten, ' ', -1) asc, h.hoten asc", $params);
+	}
 	$out = array();
 	foreach($hvs as $hv)
 	{
@@ -49,10 +99,13 @@ function dt_tonghop_rows($f)
 
 function dt_tonghop_list()
 {
-	global $items, $ds_khoa, $filters, $ds_gv, $total_items;
+	global $items, $ds_khoa, $filters, $ds_gv, $total_items, $quahan_count;
 	$ds_khoa = dt_khoa_options();
 	$filters = dt_tonghop_filters();
-	$items = ($filters['id_khoa'] || $filters['cccd'] !== '' || $filters['hoten'] !== '') ? dt_tonghop_rows($filters) : array();
+	$quahan = dt_tonghop_quahan_hocvien($filters);
+	$quahan_count = count($quahan);
+	if($filters['qua_han']) $items = dt_tonghop_rows($filters, $quahan);
+	else $items = ($filters['id_khoa'] || $filters['cccd'] !== '' || $filters['hoten'] !== '') ? dt_tonghop_rows($filters) : array();
 	$total_items = count($items);
 }
 

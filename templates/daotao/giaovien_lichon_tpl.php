@@ -10,7 +10,7 @@ $loLimit = lo_gio_canh_bao();
 <section class="dt-lo">
 	<div class="dt-lo-intro">
 		<div><h2><i class="fas fa-calendar-alt" aria-hidden="true"></i> Đăng ký giờ ôn sát hạch</h2>
-		<p>Chọn hạng, nhập số giờ cần ôn và ghi chú yêu cầu (ngày, khung giờ mong muốn). Bộ phận đào tạo sẽ xếp lịch và công bố tại đây.</p></div>
+		<p>Chọn hạng, nhập số giờ cần ôn và ghi chú yêu cầu (ngày, buổi tập). Bộ phận đào tạo sẽ xếp lịch và công bố tại đây.</p></div>
 	</div>
 	<?php if(empty($dtLoDots)): ?>
 	<div class="dt-lo-empty"><i class="far fa-calendar" aria-hidden="true"></i><strong>Hiện chưa có đợt ôn nào</strong><span>Khi trung tâm mở đăng ký giờ ôn cho ngày sát hạch, đợt ôn sẽ hiện ở đây.</span></div>
@@ -92,7 +92,7 @@ $loLimit = lo_gio_canh_bao();
 					</select>
 				</label>
 				<label><span>Số giờ đăng ký</span><input type="number" name="so_gio" min="1" required placeholder="VD: 10"></label>
-				<label class="is-wide"><span>Ghi chú (ngày / khung giờ mong muốn)</span><input type="text" name="ghi_chu" maxlength="1000" placeholder="VD: ưu tiên thứ 3, chỉ tập buổi chiều"></label>
+				<label class="is-wide"><span>Ghi chú (ngày, buổi tập)</span><input type="text" name="ghi_chu" maxlength="1000" placeholder="VD: ngày 20/12, buổi chiều"></label>
 				<button type="submit"><i class="fas fa-plus" aria-hidden="true"></i> Đăng ký</button>
 			</form>
 			<?php elseif($st === 'khoa_dk'): ?>

@@ -285,6 +285,12 @@ body.com-daotao .dt-stat.is-red    { border-left-color: var(--dt-red); }
 body.com-daotao .dt-stat.is-green .dt-stat-num { color: var(--dt-green); }
 body.com-daotao .dt-stat.is-amber .dt-stat-num { color: var(--dt-amber); }
 body.com-daotao .dt-stat.is-red   .dt-stat-num { color: var(--dt-red); }
+body.com-daotao a.dt-stat-link { display: block; color: inherit; text-decoration: none; transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease; }
+body.com-daotao a.dt-stat-link:hover { transform: translateY(-2px); box-shadow: 0 10px 22px -10px rgba(220, 38, 38, .45); }
+body.com-daotao a.dt-stat-link .dt-stat-sub strong { color: var(--dt-red); white-space: nowrap; }
+body.com-daotao a.dt-stat-link.is-active { background: #fff5f5; box-shadow: 0 0 0 2px var(--dt-red) inset; }
+body.com-daotao .alert a.btn.dt-qh-clear { background: #fff; color: #92400e !important; border: 1px solid #d97706; font-weight: 600; text-decoration: none; }
+body.com-daotao .alert a.btn.dt-qh-clear:hover { background: #92400e; color: #fff !important; }
 
 /* --- Clean list presentation: grouped, two-line cells like the reference --- */
 body.com-daotao table.dt-list { border-collapse: separate; border-spacing: 0; width: 100%; }

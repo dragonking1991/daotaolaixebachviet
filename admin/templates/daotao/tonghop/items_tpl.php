@@ -1,6 +1,6 @@
 <?php
 	if(!defined('SOURCES')) die("Error");
-	$qs = http_build_query(array_filter(array('com'=>'daotao','act'=>'exportTonghop','id_khoa'=>$filters['id_khoa'],'tu_ngay'=>$filters['tu_ngay'],'toi_ngay'=>$filters['toi_ngay'],'cccd'=>$filters['cccd'],'hoten'=>$filters['hoten'],'hang'=>$filters['hang'],'gv'=>$filters['gv'])));
+	$qs = http_build_query(array_filter(array('com'=>'daotao','act'=>'exportTonghop','id_khoa'=>$filters['id_khoa'],'tu_ngay'=>$filters['tu_ngay'],'toi_ngay'=>$filters['toi_ngay'],'cccd'=>$filters['cccd'],'hoten'=>$filters['hoten'],'hang'=>$filters['hang'],'gv'=>$filters['gv'],'qua_han'=>$filters['qua_han'])));
 	$tong_hv = is_array($items) ? count($items) : 0;
 	$so_du = 0; $so_dat_lt = 0;
 	$module_counts = array(
@@ -22,6 +22,9 @@
 	$ty_le = $tong_hv > 0 ? round($so_du / $tong_hv * 100) : 0;
 	// URL quay lại Tổng hợp (giữ bộ lọc) để truyền qua khi click từng môn.
 	$th_ret = rawurlencode('index.php?'.http_build_query(array_filter(array('com'=>'daotao','act'=>'tonghop','id_khoa'=>$filters['id_khoa'],'tu_ngay'=>$filters['tu_ngay'],'toi_ngay'=>$filters['toi_ngay'],'cccd'=>$filters['cccd'],'hoten'=>$filters['hoten'],'hang'=>$filters['hang'],'gv'=>$filters['gv']))));
+	$qh_base = array_filter(array('com'=>'daotao','act'=>'tonghop','id_khoa'=>$filters['id_khoa'],'cccd'=>$filters['cccd'],'hoten'=>$filters['hoten'],'hang'=>$filters['hang'],'gv'=>$filters['gv']));
+	$qh_url = 'index.php?'.http_build_query($qh_base + array('qua_han' => 1));
+	$qh_off_url = 'index.php?'.http_build_query($qh_base);
 	$th_link = function($act, $hv) use ($th_ret) { return 'index.php?com=daotao&act='.$act.'&id_khoa='.(int)$hv['id_khoa'].'&keyword='.urlencode($hv['cccd']).'&ret='.$th_ret; };
 ?>
 <section class="content-header text-sm">
@@ -50,6 +53,11 @@
 		<div class="dt-stat is-green"><div class="dt-stat-label">Đủ điều kiện dự thi</div><div class="dt-stat-num"><?=$so_du?></div><div class="dt-stat-sub">Đã đạt tất cả nội dung</div></div>
 		<div class="dt-stat is-amber"><div class="dt-stat-label">Đạt lý thuyết</div><div class="dt-stat-num"><?=$so_dat_lt?></div><div class="dt-stat-sub">Hoàn thành phần lý thuyết</div></div>
 		<div class="dt-stat is-red"><div class="dt-stat-label">Chưa đủ điều kiện</div><div class="dt-stat-num"><?=$so_chua?></div><div class="dt-stat-sub">Còn thiếu nội dung</div></div>
+		<a class="dt-stat is-red dt-stat-link<?=$filters['qua_han']?' is-active':''?>" href="<?=$filters['qua_han']?$qh_off_url:$qh_url?>" title="<?=$filters['qua_han']?'Bỏ lọc, quay lại tổng hợp':'Xem danh sách học viên'?>">
+			<div class="dt-stat-label"><i class="fas fa-hourglass-end mr-1" aria-hidden="true"></i>Chưa đạt kiểm tra ≥ <?=DT_TONGHOP_QUAHAN_THANG?> tháng</div>
+			<div class="dt-stat-num"><?=number_format((int)$quahan_count)?></div>
+			<div class="dt-stat-sub">Khóa mãn khóa đến hết ngày <?=date('d/m/Y', strtotime(dt_tonghop_quahan_cutoff()))?> · <strong><?=$filters['qua_han']?'Bỏ lọc':'Xem danh sách'?> <i class="fas fa-arrow-right" aria-hidden="true"></i></strong></div>
+		</a>
 		<?php foreach($module_counts as $__key => $__count): ?>
 		<div class="dt-stat is-blue"><div class="dt-stat-label"><?=htmlspecialchars($__count['label'])?></div><div class="dt-stat-num"><?=(int)$__count['dat']?> <small class="text-muted">Đạt</small> / <?=(int)$__count['chua']?> <small class="text-muted">Chưa đạt</small></div><div class="dt-stat-sub">Trong danh sách lọc<?=$__key==='cabin'?' (không tính khóa không yêu cầu)':''?></div></div>
 		<?php endforeach; ?>
@@ -60,8 +68,9 @@
 			<div class="card-tools"><?php if(dt_can('tonghop','export')): ?><a href="index.php?<?=$qs?>" class="btn btn-sm bg-gradient-info"><i class="fas fa-file-excel mr-1"></i>Xuất Excel</a> <?php endif; ?></div>
 		</div>
 		<div class="card-body">
+			<?php if($filters['qua_han']): ?><div class="alert alert-warning py-2 d-flex align-items-center flex-wrap" role="status"><i class="fas fa-hourglass-end mr-2" aria-hidden="true"></i><span>Đang xem học viên có khóa mãn khóa từ <?=DT_TONGHOP_QUAHAN_THANG?> tháng trở lên nhưng chưa có kết quả <strong>Đạt</strong> ở kỳ kiểm tra nào (xếp theo ngày mãn khóa cũ nhất).</span><a class="btn btn-sm dt-qh-clear ml-auto" href="<?=$qh_off_url?>"><i class="fas fa-times mr-1" aria-hidden="true"></i>Bỏ lọc</a></div><?php endif; ?>
 			<form method="get" class="mb-3">
-				<input type="hidden" name="com" value="daotao"><input type="hidden" name="act" value="tonghop">
+				<input type="hidden" name="com" value="daotao"><input type="hidden" name="act" value="tonghop"><?php if($filters['qua_han']): ?><input type="hidden" name="qua_han" value="1"><?php endif; ?>
 				<div class="row">
 					<div class="col-md-3 form-group mb-1"><select name="id_khoa" class="form-control form-control-sm"><option value="0">— Tất cả khóa —</option><?php foreach($ds_khoa as $k): ?><option value="<?=$k['id']?>" <?=$filters['id_khoa']==$k['id']?'selected':''?>><?=htmlspecialchars(course_option_label($k))?></option><?php endforeach; ?></select></div>
 					<div class="col-md-2 form-group mb-1"><input type="date" name="tu_ngay" class="form-control form-control-sm" value="<?=htmlspecialchars($filters['tu_ngay'])?>" title="Từ ngày (DAT)"></div>
@@ -88,6 +97,7 @@
 						<td>
 							<div><span class="dt-tag"><?=htmlspecialchars($hv['hang'] ?: 'Chưa rõ hạng')?></span> <?php if(!empty($hv['ten_khoa'])): ?><span class="dt-tag is-muted"><?=htmlspecialchars($hv['ten_khoa'])?></span><small class="dt-sub d-block"><?=htmlspecialchars($hv['ma_khoa'] ?? '')?></small><?php else: ?><span class="dt-tag is-muted"><?=htmlspecialchars($hv['ma_khoa'] ?: 'Chưa gán khóa')?></span><?php endif; ?></div>
 							<div class="dt-sub"><i class="fas fa-chalkboard-teacher"></i><?=htmlspecialchars($hv['gv_hoten'] ?: 'Chưa phân giáo viên')?></div>
+							<?php if(!empty($hv['ngay_manhoa']) && $hv['ngay_manhoa'] > '1900-01-01'): $__thang = (int)floor((strtotime('today') - strtotime($hv['ngay_manhoa'])) / (86400 * 30.4375)); ?><div class="dt-sub"><i class="fas fa-flag-checkered"></i>Mãn khóa <?=date('d/m/Y', strtotime($hv['ngay_manhoa']))?><?php if($filters['qua_han']): ?> <span class="badge badge-danger">Quá <?=$__thang?> tháng</span><?php endif; ?></div><?php endif; ?>
 							<?php if(!empty($hv['he_daotao'])): ?><div class="dt-sub"><i class="fas fa-layer-group"></i><?=htmlspecialchars($hv['he_daotao'])?></div><?php endif; ?>
 						</td>
 						<td class="dt-summary-progress">
@@ -104,7 +114,7 @@
 						<td class="text-center"><span class="dt-summary-score"><?=$done?>/4</span><div class="dt-sub">nội dung đạt</div></td>
 					</tr>
 					<?php endforeach; else: ?>
-					<tr><td colspan="5" class="text-center text-muted p-3">Chọn khóa hoặc nhập tiêu chí để xem tổng hợp</td></tr>
+					<tr><td colspan="5" class="text-center text-muted p-3"><?=$filters['qua_han']?'Không có học viên chưa đạt kiểm tra quá '.DT_TONGHOP_QUAHAN_THANG.' tháng trong bộ lọc':'Chọn khóa hoặc nhập tiêu chí để xem tổng hợp'?></td></tr>
 					<?php endif; ?>
 				</tbody>
 			</table>
