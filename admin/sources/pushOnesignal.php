@@ -169,7 +169,7 @@
 	}
 
 	/* Send onesignal */	
-	function sendMessage_onesignal($heading,$content,$url='https://www.google.com/',$photo)
+	function sendMessage_onesignal($heading,$content,$url,$photo)
 	{
 		global $d, $config_base, $config;
 		

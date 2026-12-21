@@ -1565,7 +1565,7 @@ class PDODb
             else $queryLogs = $query;
             return $queryLogs;
         }
-        public function createlogs($user='Unnamed',$act,$com,$id)
+        public function createlogs($user,$act,$com,$id)
         {
             $logsfile = $_SERVER['DOCUMENT_ROOT'].$this->connectionParams['url']."logs";
             // Kiá»ƒm tra náº¿u chÆ°a cĂ³ thÆ° má»¥c thĂ¬ táº¡o má»›i

@@ -13,7 +13,7 @@
     $month = date('m', $date);
     $year = date('Y', $date);
     $firstDay = mktime(0,0,0,$month, 1, $year);
-    $title = strftime('%B', $firstDay);
+    $title = date('F', $firstDay);
     $dayOfWeek = date('D', $firstDay);
     $daysInMonth = cal_days_in_month(0, $month, $year);
     $timestamp = strtotime('next Sunday');
@@ -21,7 +21,7 @@
 
     for($i=0;$i<7;$i++)
     {
-        $weekDays[] = strftime('%a', $timestamp);
+        $weekDays[] = date('D', $timestamp);
         $timestamp = strtotime('+1 day', $timestamp);
     }
 
