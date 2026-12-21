@@ -4,6 +4,7 @@
 	$id = (isset($_POST['id'])) ? htmlspecialchars($_POST['id']) : 0;
 	$idmuc = (isset($_POST['idmuc'])) ? htmlspecialchars($_POST['idmuc']) : 0;
 	$folder = (isset($_POST['folder'])) ? htmlspecialchars($_POST['folder']) : '';
+	if($folder !== '' && !preg_match('/^[a-zA-Z0-9_-]+$/', $folder)) { http_response_code(400); exit('Invalid folder'); }
 	$info = (isset($_POST['info'])) ? htmlspecialchars($_POST['info']) : '';
 	$value = (isset($_POST['value'])) ? htmlspecialchars($_POST['value']) : '';
 	$listid = (isset($_POST['listid'])) ? $func->sanitize($_POST['listid']) : '';

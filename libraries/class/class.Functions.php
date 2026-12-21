@@ -179,6 +179,29 @@
 		{
 			return md5($secret.$str.$salt);
 		}
+		/* Mật khẩu admin: bcrypt/argon (password_hash); vẫn nhận hash md5 cũ để đăng nhập rồi nâng cấp */
+		public function hash_admin_password($str='')
+		{
+			return password_hash((string)$str, PASSWORD_DEFAULT);
+		}
+		public function verify_admin_password($str='', $stored='', &$needsRehash=null)
+		{
+			global $config;
+			$stored = (string)$stored;
+			$needsRehash = false;
+			if($stored === '') return false;
+			$info = password_get_info($stored);
+			if(!empty($info['algo']))
+			{
+				if(!password_verify((string)$str, $stored)) return false;
+				$needsRehash = password_needs_rehash($stored, PASSWORD_DEFAULT);
+				return true;
+			}
+			$legacy = $this->encrypt_password($config['website']['secret'], (string)$str, $config['website']['salt']);
+			if(!hash_equals($stored, $legacy)) return false;
+			$needsRehash = true;
+			return true;
+		}
 		/* Kiểm tra phân quyền menu */
 		public function check_access($com='', $act='', $type='', $array=null, $case='', $dropdown=null)
 		{
@@ -625,17 +648,20 @@
 		/* Lấy IP */
 		public function getRealIPAddress()
 		{
-			if(!empty($_SERVER['HTTP_CLIENT_IP']))
+			/* Không tin Client-IP / phần đầu X-Forwarded-For do client tự gửi được (dùng cho giới hạn đăng nhập) */
+			if(!empty($_SERVER['HTTP_FLY_CLIENT_IP']) && filter_var($_SERVER['HTTP_FLY_CLIENT_IP'], FILTER_VALIDATE_IP))
 			{
-				$ip = $_SERVER['HTTP_CLIENT_IP'];
+				$ip = $_SERVER['HTTP_FLY_CLIENT_IP'];
 			}
 			elseif(!empty($_SERVER['HTTP_X_FORWARDED_FOR']))
 			{
-				$ip=$_SERVER['HTTP_X_FORWARDED_FOR'];
+				$forwarded = array_map('trim', explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']));
+				$ip = end($forwarded);
+				if(!filter_var($ip, FILTER_VALIDATE_IP)) $ip = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '';
 			}
 			else
 			{
-				$ip = $_SERVER['REMOTE_ADDR'];
+				$ip = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '';
 			}
 			return $ip;
 		}
@@ -868,7 +894,8 @@
 				$ext = explode('.', $_FILES[$file]['name']);
 				$ext = strtolower($ext[count($ext)-1]);
 				$name = basename($_FILES[$file]['name'], '.'.$ext);
-				if(strpos($extension, $ext)===false)
+				$allowedExt = array_map(function($e){ return strtolower(ltrim(trim($e), '.')); }, explode('|', (string)$extension));
+				if($ext === '' || !in_array($ext, $allowedExt, true))
 				{
 					$this->alert('Chỉ hỗ trợ upload file dạng '.$extension);
 					return false;

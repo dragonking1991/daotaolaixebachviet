@@ -19,3 +19,10 @@ assets/photobox/
 backups/
 *.zip
 openspec/
+verification-fixtures/
+mau_import_daotao/
+*.xlsx
+*.xls
+*.csv
+test_xd_*.php
+xd_*.php

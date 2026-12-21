@@ -1,9 +1,10 @@
 <?php
 /*
- * Chống CSRF cho module Đào tạo và Xăng dầu.
- * Mọi POST đều cần token; GET chỉ được miễn token với các trang xem/xuất trong danh sách dưới đây,
+ * Chống CSRF cho trang quản trị.
+ * Module Đào tạo và Xăng dầu: mọi POST cần token; GET chỉ được miễn token với các trang xem/xuất trong danh sách dưới đây,
  * nên act ghi dữ liệu mới thêm sau này mặc định vẫn được bảo vệ.
- * Token được admin/assets/js/admin-csrf.js tự gắn vào form và link nội bộ của hai module.
+ * Các module cũ còn lại: mọi POST (trừ đăng nhập) cần token; GET cần token khi act ghi dữ liệu (admin_csrf_legacy_write_act).
+ * Token được admin/assets/js/admin-csrf.js tự gắn vào form, link và AJAX nội bộ.
  */
 
 function admin_csrf_modules()
@@ -45,12 +46,31 @@ function admin_csrf_valid()
 	return $sent !== '' && !empty($_SESSION['admin_csrf']) && hash_equals((string)$_SESSION['admin_csrf'], $sent);
 }
 
+function admin_csrf_legacy_write_act($act)
+{
+	return (bool)preg_match('/^(save|delete|create|sync|upload[A-Z])/', (string)$act);
+}
+
 function admin_csrf_required($com, $act, $method)
 {
 	$modules = admin_csrf_modules();
-	if(!isset($modules[$com])) return false;
-	if(strtoupper((string)$method) === 'POST') return true;
-	return !in_array((string)$act, $modules[$com], true);
+	$post = strtoupper((string)$method) === 'POST';
+	if(isset($modules[$com]))
+	{
+		if($post) return true;
+		return !in_array((string)$act, $modules[$com], true);
+	}
+	if($com === 'user' && $act === 'login') return false;
+	if($post) return true;
+	return admin_csrf_legacy_write_act($act);
+}
+
+/* Endpoint admin/ajax/*: chỉ nhận request kèm token (header X-CSRF-Token do admin-csrf.js gắn). */
+function admin_csrf_ajax_guard()
+{
+	if(admin_csrf_valid()) return;
+	http_response_code(403);
+	exit('CSRF token invalid');
 }
 
 function admin_csrf_guard($com, $act)

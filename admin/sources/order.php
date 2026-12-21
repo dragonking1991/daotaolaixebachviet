@@ -45,14 +45,15 @@
 		global $d, $func, $strUrl, $curPage, $items, $paging, $minTotal, $maxTotal, $giatu, $giaden, $allMoidat, $totalMoidat, $allDaxacnhan, $totalDaxacnhan, $allDagiao, $totalDagiao, $allDahuy, $totalDahuy;
 		
 		$where = "";
+		$params = array();
 
-		$tinhtrang = (isset($_REQUEST['tinhtrang'])) ? htmlspecialchars($_REQUEST['tinhtrang']) : 0;
-		$httt = (isset($_REQUEST['httt'])) ? htmlspecialchars($_REQUEST['httt']) : 0;
+		$tinhtrang = (isset($_REQUEST['tinhtrang'])) ? (int)htmlspecialchars($_REQUEST['tinhtrang']) : 0;
+		$httt = (isset($_REQUEST['httt'])) ? (int)htmlspecialchars($_REQUEST['httt']) : 0;
 		$ngaydat = (isset($_REQUEST['ngaydat'])) ? htmlspecialchars($_REQUEST['ngaydat']) : 0;
 		$khoanggia = (isset($_REQUEST['khoanggia'])) ? htmlspecialchars($_REQUEST['khoanggia']) : 0;
-		$city = (isset($_REQUEST['id_city'])) ? htmlspecialchars($_REQUEST['id_city']) : 0;
-		$district = (isset($_REQUEST['id_district'])) ? htmlspecialchars($_REQUEST['id_district']) : 0;
-		$wards = (isset($_REQUEST['id_wards'])) ? htmlspecialchars($_REQUEST['id_wards']) : 0;
+		$city = (isset($_REQUEST['id_city'])) ? (int)htmlspecialchars($_REQUEST['id_city']) : 0;
+		$district = (isset($_REQUEST['id_district'])) ? (int)htmlspecialchars($_REQUEST['id_district']) : 0;
+		$wards = (isset($_REQUEST['id_wards'])) ? (int)htmlspecialchars($_REQUEST['id_wards']) : 0;
 
 		if($tinhtrang) $where .= " and tinhtrang=$tinhtrang";
 		if($httt) $where .= " and httt=$httt";
@@ -70,7 +71,9 @@
 			$khoanggia = explode(";",$khoanggia);
 			$giatu = trim($khoanggia[0]);
 			$giaden = trim($khoanggia[1]);
-			$where .= " and tonggia<=$giaden and tonggia>=$giatu";
+			$where .= " and tonggia<=? and tonggia>=?";
+			$params[] = $giaden;
+			$params[] = $giatu;
 		}
 		if($city) $where .= " and city=$city";
 		if($district) $where .= " and district=$district";
@@ -78,16 +81,20 @@
 		if(isset($_REQUEST['keyword']))
 		{
 			$keyword = htmlspecialchars($_REQUEST['keyword']);
-			$where .= " and (hoten LIKE '%$keyword%' or email LIKE '%$keyword%' or dienthoai LIKE '%$keyword%' or madonhang LIKE '%$keyword%')";
+			$where .= " and (hoten LIKE ? or email LIKE ? or dienthoai LIKE ? or madonhang LIKE ?)";
+			$params[] = "%$keyword%";
+			$params[] = "%$keyword%";
+			$params[] = "%$keyword%";
+			$params[] = "%$keyword%";
 		}
 
 		$per_page = 10;
 		$startpoint = ($curPage * $per_page) - $per_page;
 		$limit = " limit ".$startpoint.",".$per_page;
 		$sql = "select * from #_order where id<>0 $where order by ngaytao desc $limit";
-		$items = $d->rawQuery($sql);
+		$items = $d->rawQuery($sql,$params);
 		$sqlNum = "select count(*) as 'num' from #_order where id<>0 $where order by ngaytao desc";
-		$count = $d->rawQueryOne($sqlNum);
+		$count = $d->rawQueryOne($sqlNum,$params);
 		$total = $count['num'];
 		$url = "index.php?com=order&act=man".$strUrl;
 		$paging = $func->pagination($total,$per_page,$curPage,$url);

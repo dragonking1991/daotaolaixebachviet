@@ -76,19 +76,22 @@ function get_items_kysathach()
 	global $d, $func, $curPage, $items, $paging;
 
 	$where = "";
+	$params = array();
 	if(isset($_REQUEST['keyword']))
 	{
 		$keyword = htmlspecialchars($_REQUEST['keyword']);
-		$where .= " and (ten_viettat LIKE '%$keyword%' or loai_sathach LIKE '%$keyword%')";
+		$where .= " and (ten_viettat LIKE ? or loai_sathach LIKE ?)";
+		$params[] = "%$keyword%";
+		$params[] = "%$keyword%";
 	}
 
 	$per_page = 20;
 	$startpoint = ($curPage * $per_page) - $per_page;
 	$limit = " limit ".$startpoint.",".$per_page;
 	$sql = "select k.*, (select count(*) from #_product p where p.id_kysathach = k.id) as so_ban_ghi from #_kysathach k where k.hienthi >= 0 $where order by k.ngay_sathach desc, k.id desc $limit";
-	$items = $d->rawQuery($sql);
+	$items = $d->rawQuery($sql,$params);
 	$sqlNum = "select count(*) as 'num' from #_kysathach where hienthi >= 0 $where";
-	$count = $d->rawQueryOne($sqlNum);
+	$count = $d->rawQueryOne($sqlNum,$params);
 	$total = $count['num'];
 	$url = "index.php?com=kysathach&act=man";
 	$paging = $func->pagination($total, $per_page, $curPage, $url);
@@ -329,19 +332,22 @@ function get_data_kysathach()
 		$func->transfer("Kỳ sát hạch không tồn tại", "index.php?com=kysathach&act=man", false);
 
 	$where = "";
+	$params = array();
 	if(isset($_REQUEST['keyword']))
 	{
 		$keyword = htmlspecialchars($_REQUEST['keyword']);
-		$where .= " and (tenvi LIKE '%$keyword%' or cccd LIKE '%$keyword%')";
+		$where .= " and (tenvi LIKE ? or cccd LIKE ?)";
+		$params[] = "%$keyword%";
+		$params[] = "%$keyword%";
 	}
 
 	$per_page = 20;
 	$startpoint = ($curPage * $per_page) - $per_page;
 	$limit = " limit ".$startpoint.",".$per_page;
 	$sql = "select * from #_product where id_kysathach = ? $where order by stt asc, id desc $limit";
-	$items_data = $d->rawQuery($sql, array($id_ky));
+	$items_data = $d->rawQuery($sql, array_merge(array($id_ky), $params));
 	$sqlNum = "select count(*) as 'num' from #_product where id_kysathach = ? $where";
-	$count = $d->rawQueryOne($sqlNum, array($id_ky));
+	$count = $d->rawQueryOne($sqlNum, array_merge(array($id_ky), $params));
 	$total = $count['num'];
 	$url = "index.php?com=kysathach&act=data&id=".$id_ky;
 	$paging_data = $func->pagination($total, $per_page, $curPage, $url);

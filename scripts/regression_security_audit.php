@@ -74,7 +74,7 @@ foreach(array('deleteAllHocvien', 'deleteAllHoadon', 'deleteHocvienByGv', 'updat
 	sa_check(admin_csrf_required('xangdau', $act, 'GET'), "xangdau/$act must need a token");
 foreach(array('crudDeleteAll', 'crudDelete', 'backupRestore', 'gvResetPass', 'datDatAll') as $act)
 	sa_check(admin_csrf_required('daotao', $act, 'GET'), "daotao/$act must need a token");
-sa_check(!admin_csrf_required('xangdau', 'hocvien', 'GET') && admin_csrf_required('xangdau', 'hocvien', 'POST') && !admin_csrf_required('news', 'delete', 'GET') && admin_csrf_required('daotao', 'unknownNewAct', 'GET'), 'CSRF requirement matrix');
+sa_check(!admin_csrf_required('xangdau', 'hocvien', 'GET') && admin_csrf_required('xangdau', 'hocvien', 'POST') && admin_csrf_required('news', 'delete', 'GET') && !admin_csrf_required('news', 'man', 'GET') && admin_csrf_required('daotao', 'unknownNewAct', 'GET'), 'CSRF requirement matrix');
 $token = admin_csrf_token();
 sa_check(strlen($token) === 64 && admin_csrf_token() === $token, 'Token must be stable per session');
 $_POST = array(); $_GET = array();

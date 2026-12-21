@@ -1,6 +1,7 @@
 <?php
 	/* Request data */
 	$com = (isset($_REQUEST['com'])) ? htmlspecialchars($_REQUEST['com']) : '';
+	if(!preg_match('/^[a-zA-Z_]*$/', $com)) $com = 'index';
 	$act = (isset($_REQUEST['act'])) ? htmlspecialchars($_REQUEST['act']) : '';
 	$type = (isset($_REQUEST['type'])) ? htmlspecialchars($_REQUEST['type']) : '';
 	$kind = (isset($_REQUEST['kind'])) ? htmlspecialchars($_REQUEST['kind']) : '';
@@ -30,7 +31,7 @@
 		if($_SESSION[$login_admin]['login_token'] !== $row['user_token']) $alertlogin = 'Có người đang đăng nhập tài khoản của bạn.';
 		else $alertlogin ='';
 
-		$token = md5(time());
+		$token = bin2hex(random_bytes(16));
 		$_SESSION[$login_admin]['login_token'] = $token;
 
 		/* Cập nhật lại thời gian hoạt động và token */
@@ -66,18 +67,7 @@
 		if($func->check_permission())
 		{
 			$kiemtra = true;
-			if( $act != 'save' && 
-				$act != 'save_list' && 
-				$act != 'save_cat' && 
-				$act != 'save_item' && 
-				$act != 'save_sub' &&
-				$act != 'save_brand' &&
-				$act != 'save_mau' &&
-				$act != 'save_size' &&
-				$act != 'saveImages' &&
-				$act != 'uploadExcel' &&
-				$act != 'save_static' &&
-				$act != 'save_photo')
+			if($act != 'saveImages' && $act != 'uploadExcel')
 			{
 				if($com != 'user') 
 				{
@@ -89,6 +79,17 @@
 							$quyen_user = $com.'_'.$act;
 
 						$quyen_aliases = array($quyen_user);
+						/* Lưu (save/save_xxx) dùng quyền thêm hoặc sửa tương ứng */
+						if(preg_match('/^save(_[a-z]+)?$/', $act, $saveMatch))
+						{
+							$saveSuffix = isset($saveMatch[1]) ? $saveMatch[1] : '';
+							if($saveSuffix == '_copy') $saveSuffix = '';
+							$saveTypeSuffix = ($type != '') ? '_'.$type : '';
+							$quyen_aliases[] = $com.'_add'.$saveSuffix.$saveTypeSuffix;
+							$quyen_aliases[] = $com.'_edit'.$saveSuffix.$saveTypeSuffix;
+							if($saveSuffix == '') $quyen_aliases[] = $com.'_capnhat'.$saveTypeSuffix;
+							if($saveSuffix == '_static') $quyen_aliases[] = $com.'_photo_static'.$saveTypeSuffix;
+						}
 						if($com == 'cabin')
 						{
 							if(in_array($act, array('man', 'add', 'edit', 'delete', 'data', 'saveData', 'deleteData', 'deleteAllData', 'ajaxData', 'dangky', 'full_dangky', 'autofill_dangky', 'add_dangky', 'edit_dangky', 'save_dangky', 'delete_dangky', 'exportExcel')))
@@ -184,10 +185,14 @@
 	}
 
 	/* Kiểm tra đăng nhập */
-	if($func->check_login() == false && $act != "login")
+	if($func->check_login() == false && !($com == 'user' && $act == 'login'))
 	{
 		$func->redirect("index.php?com=user&act=login");
 	}
+
+	/* Chống CSRF cho các module cũ (Đào tạo/Xăng dầu tự gọi trong sources) */
+	$csrfModules = admin_csrf_modules();
+	if(!isset($csrfModules[$com])) admin_csrf_guard($com, $act);
 
 	/* Delete gallery */
 	$func->deleteGallery();

@@ -1,14 +1,15 @@
-/* Gắn token chống CSRF vào form/link của module Đào tạo và Xăng dầu (xem libraries/admin_csrf.php). */
+/* Gắn token chống CSRF vào form/link/AJAX nội bộ của trang quản trị (xem libraries/admin_csrf.php). */
 (function () {
     var config = window.ADMIN_CSRF;
     if (!config || !config.token || !config.readOnly) return;
+
+    var legacyWrite = /^(save|delete|create|sync|upload[A-Z])/;
 
     function target(url) {
         try {
             var parsed = new URL(url || window.location.href, window.location.href);
             if (parsed.origin !== window.location.origin) return null;
             var com = parsed.searchParams.get('com') || '';
-            if (!Object.prototype.hasOwnProperty.call(config.readOnly, com)) return null;
             return { url: parsed, com: com, act: parsed.searchParams.get('act') || '' };
         } catch (error) {
             return null;
@@ -16,14 +17,30 @@
     }
 
     function isWrite(info) {
-        return info && config.readOnly[info.com].indexOf(info.act) === -1;
+        if (!info) return false;
+        if (Object.prototype.hasOwnProperty.call(config.readOnly, info.com)) return config.readOnly[info.com].indexOf(info.act) === -1;
+        return legacyWrite.test(info.act);
+    }
+
+    function protectUrl(url) {
+        var info = target(url);
+        if (!isWrite(info) || info.url.searchParams.get('_csrf') === config.token) return url;
+        info.url.searchParams.set('_csrf', config.token);
+        return info.url.href;
+    }
+    window.adminCsrfUrl = protectUrl;
+
+    function protectDataUrl(el) {
+        var url = el.getAttribute('data-url');
+        var protectedUrl = protectUrl(url);
+        if (protectedUrl !== url) el.setAttribute('data-url', protectedUrl);
     }
 
     function protectLink(link) {
-        var info = target(link.getAttribute('href'));
-        if (!isWrite(info) || info.url.searchParams.get('_csrf') === config.token) return;
-        info.url.searchParams.set('_csrf', config.token);
-        link.setAttribute('href', info.url.href);
+        var href = link.getAttribute('href');
+        if (!href || href.charAt(0) === '#' || /^javascript:/i.test(href)) return;
+        var protectedUrl = protectUrl(href);
+        if (protectedUrl !== href) link.setAttribute('href', protectedUrl);
     }
 
     function protectForm(form) {
@@ -31,6 +48,8 @@
         var info = target(form.getAttribute('action'));
         if (!info) return;
         if (!post) {
+            var comField = form.querySelector('[name="com"]');
+            if (comField) info.com = comField.value || '';
             var actField = form.querySelector('[name="act"]');
             if (actField) info.act = actField.value || '';
             if (!isWrite(info)) return;
@@ -49,8 +68,10 @@
         if (!root || !root.querySelectorAll) return;
         if (root.matches && root.matches('a[href]')) protectLink(root);
         if (root.matches && root.matches('form')) protectForm(root);
+        if (root.matches && root.matches('[data-url]')) protectDataUrl(root);
         Array.prototype.forEach.call(root.querySelectorAll('a[href]'), protectLink);
         Array.prototype.forEach.call(root.querySelectorAll('form'), protectForm);
+        Array.prototype.forEach.call(root.querySelectorAll('[data-url]'), protectDataUrl);
     }
 
     function start() {

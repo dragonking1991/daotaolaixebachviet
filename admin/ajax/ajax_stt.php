@@ -6,6 +6,7 @@
 		$table = (isset($_POST['table'])) ? htmlspecialchars($_POST['table']) : '';
 		$id = (isset($_POST['id'])) ? htmlspecialchars($_POST['id']) : 0;
 		$value = (isset($_POST['value'])) ? htmlspecialchars($_POST['value']) : 0;
+		admin_ajax_table_allowed($table, admin_ajax_list_tables());
 
 		$data['stt'] = $value;
 		

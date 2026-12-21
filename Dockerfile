@@ -1,4 +1,4 @@
-FROM php:7.4-apache
+FROM php:8.3-apache-bookworm
 
 # Enable Apache modules
 RUN a2enmod rewrite headers expires deflate
@@ -30,19 +30,15 @@ RUN apt-get update && apt-get install -y \
 # Configure Apache to allow .htaccess overrides
 RUN sed -i 's/AllowOverride None/AllowOverride All/g' /etc/apache2/apache2.conf
 
-# LibreOffice (headless Calc) để đọc/chuyển đổi file .xlsb khi import xăng dầu.
+# LibreOffice headless: Calc đọc/chuyển đổi .xlsb khi import xăng dầu, Writer + font Liberation xuất PDF Mẫu 03/BV.
 # Cài tối thiểu (không kèm gói khuyến nghị) để giảm dung lượng image.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libreoffice-calc \
+    libreoffice-writer \
     libreoffice-core \
     fonts-dejavu \
+    fonts-liberation \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
-
-# LibreOffice Writer + font Liberation để xuất PDF Mẫu 03/BV. Bullseye đã EOL nên lấy gói từ archive;
-# lỗi cài đặt không làm hỏng build (hệ thống tự chuyển sang xuất .docx gộp).
-RUN (apt-get update && curl -fsSL -o /tmp/lo-writer.deb http://archive.debian.org/debian-security/pool/updates/main/libr/libreoffice/libreoffice-writer_7.0.4-4+deb11u13_$(dpkg --print-architecture).deb \
-    && apt-get install -y --no-install-recommends /tmp/lo-writer.deb fonts-liberation) || echo "Bo qua cai libreoffice-writer"; \
-    rm -f /tmp/lo-writer.deb; apt-get clean; rm -rf /var/lib/apt/lists/*
 
 # Set PHP config
 RUN echo "upload_max_filesize = 64M" > /usr/local/etc/php/conf.d/uploads.ini \

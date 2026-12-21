@@ -5,7 +5,7 @@
 	{
 		$flag = 1;
 		$slug = (isset($_POST['slug'])) ? htmlspecialchars($_POST['slug']) : '';
-		$id = (isset($_POST['id'])) ? htmlspecialchars($_POST['id']) : 0;
+		$id = (isset($_POST['id'])) ? (int)$_POST['id'] : 0;
 		$copy = (isset($_POST['copy'])) ? htmlspecialchars($_POST['copy']) : 0;
 		$where = ($id && !$copy) ? "id <> $id AND " : "";
 

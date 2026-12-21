@@ -1,3 +1,9 @@
+<?php
+	session_start();
+	require_once __DIR__.'/../../libraries/admin_csrf.php';
+	$elfinderCsrf = admin_csrf_token();
+	session_write_close();
+?>
 <!DOCTYPE html>
 <html>
 	<head>
@@ -16,6 +22,8 @@
 				// https://github.com/Studio-42/elFinder/wiki/Client-configuration-options
 				defaultOpts : {
 					url : '../index.php?elfinder=1', // or connector.maximal.php : connector URL (REQUIRED)
+					customData : { _csrf : <?=json_encode($elfinderCsrf, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)?> },
+					customHeaders : { 'X-CSRF-Token' : <?=json_encode($elfinderCsrf, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)?> },
 					commandsOptions : {
 						edit : {
 							extraOptions : {

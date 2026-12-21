@@ -6,6 +6,7 @@
 		$level = (isset($_POST["level"])) ? htmlspecialchars($_POST["level"]) : 0;
 		$table = (isset($_POST["table"])) ? htmlspecialchars($_POST["table"]) : '';
 		$id = (isset($_POST["id"])) ? htmlspecialchars($_POST["id"]) : 0;
+		admin_ajax_table_allowed($table, array('#_district', '#_wards', '#_street'));
 		$row = null;
 
 		switch($level)
@@ -34,7 +35,7 @@
 		{
 			foreach($row as $v)
 			{
-				$str .= '<option value='.$v["id"].'>'.$v["ten"].'</option>';
+				$str .= '<option value='.(int)$v["id"].'>'.$v["ten"].'</option>';
 			}
 		}
 		echo  $str;

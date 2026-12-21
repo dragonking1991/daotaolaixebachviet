@@ -3,6 +3,7 @@
 
 	require_once __DIR__.'/../libraries/payroll_config.php';
 	require_once __DIR__.'/../libraries/payroll_monthly.php';
+	require_once __DIR__.'/../libraries/rate_limit.php';
 
 	function normalizeEmployeeLookupText($value)
 	{
@@ -526,6 +527,13 @@
 	if($action === 'update') $action = 'update_reference';
 	$keyword = (isset($_POST['keyword']) && $_POST['keyword'] != '') ? normalizeEmployeeLookupText($_POST['keyword']) : '';
 
+	/* Chặn dò mã tra cứu: tối đa 10 lần sai / 15 phút / IP */
+	if(rate_limit_exceeded('tracuu_nhanvien', 10, 900))
+	{
+		echo '<p class="ktt">Bạn đã tra cứu sai quá nhiều lần. Vui lòng thử lại sau 15 phút.</p>';
+		exit;
+	}
+
 	if($action === 'lookup')
 	{
 		if($keyword === '')
@@ -537,6 +545,7 @@
 		$employee = findEmployeeByKeyword($d, $lang, $keyword);
 		if(empty($employee['id']))
 		{
+			rate_limit_hit('tracuu_nhanvien', 900);
 			echo '<p class="ktt">Không tìm thấy nhân viên phù hợp với mã tra cứu đã nhập.</p>';
 			exit;
 		}
@@ -567,6 +576,7 @@
 
 		if(!hasValidEmployeeLookupToken($employeeId, $lookupToken, (string)$employee['ma_tra_cuu']))
 		{
+			rate_limit_hit('tracuu_nhanvien', 900);
 			echo renderPayrollLookupResult($employee, 'Phiên xác thực tra cứu đã hết hạn. Vui lòng tra cứu lại trước khi cập nhật.', 'error');
 			exit;
 		}

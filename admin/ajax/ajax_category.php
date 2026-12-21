@@ -7,6 +7,7 @@
 		$table = (isset($_POST["table"])) ? htmlspecialchars($_POST["table"]) : '';
 		$id = (isset($_POST["id"])) ? htmlspecialchars($_POST["id"]) : 0;
 		$type = (isset($_POST["type"])) ? htmlspecialchars($_POST["type"]) : '';
+		admin_ajax_table_allowed($table, array('#_product_cat', '#_product_item', '#_product_sub', '#_news_cat', '#_news_item', '#_news_sub'));
 		$row = null;
 
 		switch($level)
@@ -39,7 +40,7 @@
 		{
 			foreach($row as $v)
 			{
-				$str .= '<option value='.$v["id"].'>'.$v["tenvi"].'</option>';
+				$str .= '<option value='.(int)$v["id"].'>'.$v["tenvi"].'</option>';
 			}
 		}
 		echo $str;

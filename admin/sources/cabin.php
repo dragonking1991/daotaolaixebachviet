@@ -146,10 +146,12 @@ function get_items_cabin()
 	global $d, $func, $curPage, $items, $paging;
 
 	$where = "";
+	$params = array();
 	if(isset($_REQUEST['keyword']))
 	{
 		$keyword = htmlspecialchars($_REQUEST['keyword']);
-		$where .= " and k.ten LIKE '%$keyword%'";
+		$where .= " and k.ten LIKE ?";
+		$params[] = "%$keyword%";
 	}
 
 	$per_page = 20;
@@ -159,9 +161,9 @@ function get_items_cabin()
 		. "(select count(*) from #_product p where p.id_cabin_khoahoc = k.id and p.type = 'cabin') as so_hoc_vien, "
 		. "(select count(*) from #_cabin_dangky dk where dk.id_khoahoc = k.id) as so_dang_ky "
 		. "from #_cabin_khoahoc k where k.hienthi >= 0 $where order by k.ngay_batdau desc, k.id desc $limit";
-	$items = $d->rawQuery($sql);
+	$items = $d->rawQuery($sql,$params);
 	$sqlNum = "select count(*) as 'num' from #_cabin_khoahoc k where k.hienthi >= 0 $where";
-	$count = $d->rawQueryOne($sqlNum);
+	$count = $d->rawQueryOne($sqlNum,$params);
 	$total = $count['num'];
 	$url = "index.php?com=cabin&act=man";
 	$paging = $func->pagination($total, $per_page, $curPage, $url);
@@ -472,19 +474,22 @@ function get_data_cabin()
 		$func->transfer("Khóa học cabin không tồn tại", "index.php?com=cabin&act=man", false);
 
 	$where = "";
+	$params = array();
 	if(isset($_REQUEST['keyword']))
 	{
 		$keyword = htmlspecialchars($_REQUEST['keyword']);
-		$where .= " and (tenvi LIKE '%$keyword%' or cccd LIKE '%$keyword%')";
+		$where .= " and (tenvi LIKE ? or cccd LIKE ?)";
+		$params[] = "%$keyword%";
+		$params[] = "%$keyword%";
 	}
 
 	$per_page = 20;
 	$startpoint = ($curPage * $per_page) - $per_page;
 	$limit = " limit ".$startpoint.",".$per_page;
 	$sql = "select * from #_product where id_cabin_khoahoc = ? and type = 'cabin' $where order by stt asc, id desc $limit";
-	$items_data = $d->rawQuery($sql, array($id_kh));
+	$items_data = $d->rawQuery($sql, array_merge(array($id_kh), $params));
 	$sqlNum = "select count(*) as 'num' from #_product where id_cabin_khoahoc = ? and type = 'cabin' $where";
-	$count = $d->rawQueryOne($sqlNum, array($id_kh));
+	$count = $d->rawQueryOne($sqlNum, array_merge(array($id_kh), $params));
 	$total = $count['num'];
 	$url = "index.php?com=cabin&act=data&id=".$id_kh;
 	$paging_data = $func->pagination($total, $per_page, $curPage, $url);

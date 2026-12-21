@@ -163,20 +163,23 @@
 		global $d, $func, $curPage, $items, $paging, $type;
 
 		$where = "";	
+		$params = array();
 		
 		if(isset($_REQUEST['keyword']))
 		{
 			$keyword = htmlspecialchars($_REQUEST['keyword']);
-			$where .= " and (ten LIKE '%$keyword%' or email LIKE '%$keyword%')";
+			$where .= " and (ten LIKE ? or email LIKE ?)";
+			$params[] = "%$keyword%";
+			$params[] = "%$keyword%";
 		}
 
 		$per_page = 10;
 		$startpoint = ($curPage * $per_page) - $per_page;
 		$limit = " limit ".$startpoint.",".$per_page;
 		$sql = "select * from #_newsletter where type = ? $where order by stt,id desc $limit";
-		$items = $d->rawQuery($sql,array($type));
+		$items = $d->rawQuery($sql,array_merge(array($type),$params));
 		$sqlNum = "select count(*) as 'num' from #_newsletter where type = ? $where order by stt,id desc";
-		$count = $d->rawQueryOne($sqlNum,array($type));
+		$count = $d->rawQueryOne($sqlNum,array_merge(array($type),$params));
 		$total = $count['num'];
 		$url = "index.php?com=newsletter&act=man&type=".$type;
 		$paging = $func->pagination($total,$per_page,$curPage,$url);

@@ -184,20 +184,22 @@
 		global $d, $func, $curPage, $items, $paging;
 
 		$where = "";
+		$params = array();
 		
 		if(isset($_REQUEST['keyword']))
 		{
 			$keyword = htmlspecialchars($_REQUEST['keyword']);
-			$where .= " and ten LIKE '%$keyword%'";
+			$where .= " and ten LIKE ?";
+			$params[] = "%$keyword%";
 		}
 
 		$per_page = 10;
 		$startpoint = ($curPage * $per_page) - $per_page;
 		$limit = " limit ".$startpoint.",".$per_page;
 		$sql = "select * from #_permission_group where id<>0 $where order by stt,id desc $limit";
-		$items = $d->rawQuery($sql);
+		$items = $d->rawQuery($sql,$params);
 		$sqlNum = "select count(*) as 'num' from #_permission_group where id<>0 $where order by stt,id desc";
-		$count = $d->rawQueryOne($sqlNum);
+		$count = $d->rawQueryOne($sqlNum,$params);
 		$total = $count['num'];
 		$url = "index.php?com=user&act=permission_group";
 		$paging = $func->pagination($total,$per_page,$curPage,$url);
@@ -382,20 +384,23 @@
 		global $d, $func, $curPage, $items, $paging, $config;
 
 		$where = "";
+		$params = array();
 
 		if(isset($_REQUEST['keyword']))
 		{
 			$keyword = htmlspecialchars($_REQUEST['keyword']);
-			$where .= " and (username LIKE '%$keyword%' or ten LIKE '%$keyword%')";
+			$where .= " and (username LIKE ? or ten LIKE ?)";
+			$params[] = "%$keyword%";
+			$params[] = "%$keyword%";
 		}
 
 		$per_page = 10;
 		$startpoint = ($curPage * $per_page) - $per_page;
 		$limit = " limit ".$startpoint.",".$per_page;
 		$sql = "select * from #_user where id <> 1 and (username <> 'coder') $where order by stt,id desc $limit";
-		$items = $d->rawQuery($sql);
+		$items = $d->rawQuery($sql,$params);
 		$sqlNum = "select count(*) as 'num' from #_user where id <> 1 and (username <> 'coder') $where order by stt,id desc";
-		$count = $d->rawQueryOne($sqlNum);
+		$count = $d->rawQueryOne($sqlNum,$params);
 		$total = $count['num'];
 		$url = "index.php?com=user&act=man_admin";
 		$paging = $func->pagination($total,$per_page,$curPage,$url);
@@ -494,7 +499,7 @@
 					$func->transfer("Xác nhận mật khẩu mới không chính xác","index.php?com=user&act=edit_admin&id=".$id."&p=".$curPage, false);
 				}
 
-				$data['password'] = md5($config['website']['secret'].$password.$config['website']['salt']);
+				$data['password'] = $func->hash_admin_password($password);
 			}
 			else unset($data['password']);
 			
@@ -513,7 +518,7 @@
 			if(isset($row['id']) && $row['id'] > 0) $func->transfer("Tên đăng nhập nay đã tồn tại. Xin chọn tên khác", "index.php?com=user&act=man_admin&p=".$curPage, false);
 			
 			if(isset($data['password']) && ($data['password'] == '')) $func->transfer("Chưa nhập mật khẩu", "index.php?com=user&act=add_admin&p=".$curPage, false);
-			$data['password'] = md5($config['website']['secret'].$data['password'].$config['website']['salt']);
+			$data['password'] = $func->hash_admin_password($data['password']);
 			
 			if($d->insert('user',$data))
 			{
@@ -571,20 +576,23 @@
 		global $d, $func, $curPage, $items, $paging, $config;
 
 		$where = "";
+		$params = array();
 
 		if(isset($_REQUEST['keyword']))
 		{
 			$keyword = htmlspecialchars($_REQUEST['keyword']);
-			$where .= " and (username LIKE '%$keyword%' or ten LIKE '%$keyword%')";
+			$where .= " and (username LIKE ? or ten LIKE ?)";
+			$params[] = "%$keyword%";
+			$params[] = "%$keyword%";
 		}
 
 		$per_page = 10;
 		$startpoint = ($curPage * $per_page) - $per_page;
 		$limit = " limit ".$startpoint.",".$per_page;
 		$sql = "select * from #_member where id <> 0 $where order by stt,id desc $limit";
-		$items = $d->rawQuery($sql);
+		$items = $d->rawQuery($sql,$params);
 		$sqlNum = "select count(*) as 'num' from #_member where id <> 0 $where order by stt,id desc";
-		$count = $d->rawQueryOne($sqlNum);
+		$count = $d->rawQueryOne($sqlNum,$params);
 		$total = $count['num'];
 		$url = "index.php?com=user&act=man";
 		$paging = $func->pagination($total,$per_page,$curPage,$url);
@@ -745,7 +753,7 @@
 
 					if(isset($row['id']) && $row['id'] > 0)
 					{
-						if($row['password'] != md5($config['website']['secret'].$old_pass.$config['website']['salt'])) $func->transfer("Mật khẩu không chính xác","index.php?com=user&act=admin_edit&changepass=1", false);
+						if(!$func->verify_admin_password($old_pass, $row['password'])) $func->transfer("Mật khẩu không chính xác","index.php?com=user&act=admin_edit&changepass=1", false);
 					}
 					else
 					{
@@ -755,7 +763,7 @@
 					if($new_pass!="")
 					{
 						if($new_pass=='123qwe' || $new_pass=='123456' || $new_pass=='ninaco') $func->transfer("Mật khẩu bạn đặt quá đơn giãn, xin vui lòng chọn mật khẩu khác","index.php?com=user&act=admin_edit&changepass=1", false);			
-						$data['password'] = md5($config['website']['secret'].$new_pass.$config['website']['salt']);
+						$data['password'] = $func->hash_admin_password($new_pass);
 						$flagchangepass = true;
 					}
 				}

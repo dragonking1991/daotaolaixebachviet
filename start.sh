@@ -59,9 +59,12 @@ for i in $(seq 1 60); do
   sleep 1
 done
 
+# Datadir tạo bởi MariaDB cũ hơn (vd 10.5 của image Bullseye) cần nâng cấp bảng hệ thống; đã đúng phiên bản thì bỏ qua.
+mariadb-upgrade -u root --silent || echo "WARNING: mariadb-upgrade failed, check MariaDB logs"
+
 # Create database and user if not exists
 mysql -u root -e "CREATE DATABASE IF NOT EXISTS daotaola6686_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-mysql -u root -e "CREATE USER IF NOT EXISTS 'daotaola6686_db'@'localhost' IDENTIFIED BY 'localpass123';"
+mysql -u root -e "CREATE USER IF NOT EXISTS 'daotaola6686_db'@'localhost' IDENTIFIED BY '${MYSQLPASSWORD:-localpass123}';"
 mysql -u root -e "GRANT ALL PRIVILEGES ON daotaola6686_db.* TO 'daotaola6686_db'@'localhost';"
 mysql -u root -e "FLUSH PRIVILEGES;"
 

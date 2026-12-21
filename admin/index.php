@@ -35,6 +35,13 @@
 	/* Requick */
 	require_once LIBRARIES."requick.php";
 	if(isset($_GET['elfinder'])){
+		$elfinderCmd = isset($_REQUEST['cmd']) ? (string)$_REQUEST['cmd'] : '';
+		$elfinderReadOnly = array('open', 'tree', 'parents', 'ls', 'tmb', 'size', 'dim', 'file', 'info', 'search', 'get', 'url');
+		if(!$func->check_login() || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' || !in_array($elfinderCmd, $elfinderReadOnly, true)) && !admin_csrf_valid())
+		{
+			http_response_code(403);
+			exit;
+		}
 		require_once "elfinder/php/connector.minimal.php";
 		exit;
 	}
