@@ -2,6 +2,7 @@
 docker-compose.yml
 README-ADMIN.md
 README-FRONTEND.md
+docs/
 logs/
 caches/
 thumbs/

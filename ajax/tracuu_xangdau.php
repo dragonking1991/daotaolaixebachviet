@@ -1,6 +1,7 @@
 <?php
 	include "ajax_config.php";
 	require_once LIBRARIES.'xangdau_config.php';
+	require_once __DIR__.'/../libraries/rate_limit.php';
 
 	function xd_norm_cccd($value)
 	{
@@ -42,6 +43,12 @@
 		exit;
 	}
 
+	if(rate_limit_exceeded('tracuu_xangdau', 10, 900))
+	{
+		echo '<p style="color:#c00; text-align:center;">Bạn đã tra cứu sai quá nhiều lần. Vui lòng thử lại sau 15 phút.</p>';
+		exit;
+	}
+
 	// Cho phép tra bằng CCCD (biến thể 11/12 số) HOẶC mã tra cứu (ma_tra_cuu)
 	$variants = ($cccd !== '') ? xd_cccd_variants_public($cccd) : array();
 	$cccdWhere = '';
@@ -68,6 +75,7 @@
 
 	if($gvKey === '')
 	{
+		rate_limit_hit('tracuu_xangdau', 900);
 		echo '<div style="text-align:center; padding:20px; background:#fff3cd; border:1px solid #ffe082; border-radius:8px; color:#663c00;">Không tìm thấy giáo viên với số CCCD/mã tra cứu này trong hồ sơ nhân viên. Vui lòng liên hệ văn phòng để được hỗ trợ.</div>';
 		exit;
 	}

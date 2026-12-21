@@ -49,3 +49,9 @@ Legacy notes at the repository root (`README-ADMIN.md`, `README-FRONTEND.md`,
 `README-DAOTAO-XANGDAU.md`, `PRODUCT.md`) and the `openspec/changes/` proposals remain the
 historical source; this folder is the maintained reference. Shared images and diagrams go in
 [../assets/](../assets/).
+
+## Vietnamese translation
+
+[../vi/](../vi/) mirrors these files in Vietnamese for human readers. This English folder is
+canonical: update it first, then the translation. Each `vi` file starts with an `AI-NOTE` comment
+telling agents to skip it (same content, more tokens); agent rules are in [../../AGENTS.md](../../AGENTS.md).

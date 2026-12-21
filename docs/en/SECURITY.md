@@ -39,7 +39,7 @@ Line numbers refer to the fixed code on the upgrade branch.
 | 10 | 🟠 HIGH | ajax/ajax_phantrang.php, ajax_run_slick*.php, ajax_product.php, paging_ajax/ajax_paging_loc.php | — | Unused public endpoints with SQL injection | 8/10 | Deleted (no references) |
 | 11 | 🟡 MEDIUM | libraries/class/class.Functions.php | `getRealIPAddress` | Login throttling depends on trusted client IP information | 8/10 | `Client-IP` is ignored; the remaining forwarding headers still require a trusted proxy boundary |
 | 12 | 🟡 MEDIUM | libraries/class/class.Functions.php | `uploadImage` | Extension check by substring (e.g. `.pn`, `.jp` passed) | 7/10 | Exact match against allowed list |
-| 13 | 🟡 MEDIUM | ajax/tracuu_nhanvien.php, ajax/tracuu.php | 531 | Enumeration of payroll/exam lookups (default code = CCCD) | 7/10 | Per-IP failed-attempt limit (10/15 min; 30/10 min) |
+| 13 | 🟡 MEDIUM | ajax/tracuu.php, ajax/tracuu_nhanvien.php, ajax/tracuu_daotao.php, ajax/tracuu_xangdau.php, ajax/cabin_dangky.php | lookup handlers | Enumeration of public exam, payroll, training, fuel-training, and cabin identity lookups | 7/10 | Per-IP failed-attempt limits: exam 30/10 min; payroll, training, fuel-training, and cabin 10/15 min |
 | 14 | 🟡 MEDIUM | .htaccess, .dockerignore, repository | — | Personal-data spreadsheets/fixtures served from web root and baked into the image | 8/10 | Blocked over HTTP and excluded from image. **Still in git history** |
 | 15 | 🟡 MEDIUM | libraries/config.php | 117 | Client-supplied host can influence absolute URLs | 7/10 | Set `APP_HOST` in production; fallback validation checks syntax, not ownership |
 | 16 | ⚪ LOW | libraries/requick.php, admin/ajax/ajax_login.php | 34 | Predictable session/login token `md5(time())` | 6/10 | `bin2hex(random_bytes(16))` |

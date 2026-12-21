@@ -1,11 +1,18 @@
 <?php
 	include "ajax_config.php";
 	require_once LIBRARIES.'daotao_lib.php';
+	require_once __DIR__.'/../libraries/rate_limit.php';
 
 	$cccd = isset($_POST['cccd']) ? dt_normalize_cccd($_POST['cccd']) : '';
-	if($cccd === '' || strlen($cccd) < 9)
+	if($cccd === '' || strlen($cccd) < 9 || strlen($cccd) > 12)
 	{
 		echo '<p style="text-align:center;color:#c00;">Vui lòng nhập đúng số CCCD.</p>';
+		exit;
+	}
+
+	if(rate_limit_exceeded('tracuu_daotao', 10, 900))
+	{
+		echo '<p style="text-align:center;color:#c00;">Bạn đã tra cứu sai quá nhiều lần. Vui lòng thử lại sau 15 phút.</p>';
 		exit;
 	}
 
@@ -18,6 +25,7 @@
 
 	if(empty($hvs))
 	{
+		rate_limit_hit('tracuu_daotao', 900);
 		echo '<p style="text-align:center;color:#c00;">Không tìm thấy học viên với CCCD này.</p>';
 		exit;
 	}

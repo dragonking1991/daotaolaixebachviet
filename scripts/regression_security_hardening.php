@@ -56,10 +56,40 @@ foreach(array('shell.php' => false, 'a.pn' => false, 'a.jp' => false, 'a.PNG' =>
 
 /* Giới hạn tra cứu công khai */
 $bucket = 'test_'.bin2hex(random_bytes(4));
-for($i = 0; $i < 3; $i++) { sh_check(!rate_limit_exceeded($bucket, 3, 60, 'ip-a'), "attempt $i allowed"); rate_limit_hit($bucket, 60, 'ip-a'); }
-sh_check(rate_limit_exceeded($bucket, 3, 60, 'ip-a'), 'limit reached after max failures');
+for($i = 0; $i < 10; $i++) { sh_check(!rate_limit_exceeded($bucket, 10, 900, 'ip-a'), "attempt $i allowed"); rate_limit_hit($bucket, 900, 'ip-a'); }
+sh_check(rate_limit_exceeded($bucket, 10, 900, 'ip-a'), 'limit reached after 10 failures');
 sh_check(!rate_limit_exceeded($bucket, 3, 60, 'ip-b'), 'other IP not affected');
 @unlink(rate_limit_file($bucket, 'ip-a'));
+
+$expiredBucket = 'test_expired_'.bin2hex(random_bytes(4));
+file_put_contents(rate_limit_file($expiredBucket, 'ip-a'), json_encode(array(time() - 901)));
+sh_check(!rate_limit_exceeded($expiredBucket, 10, 900, 'ip-a'), 'failures older than 15 minutes expire');
+@unlink(rate_limit_file($expiredBucket, 'ip-a'));
+
+/* Public lookup endpoints: policy wiring and response contracts */
+$trainingSource = file_get_contents(ROOT.'/ajax/tracuu_daotao.php');
+$trainingGate = strpos($trainingSource, "rate_limit_exceeded('tracuu_daotao', 10, 900)");
+$trainingQuery = strpos($trainingSource, 'select h.*, k.ma_khoa, k.ten_khoa');
+$trainingValidation = strpos($trainingSource, 'strlen($cccd) > 12');
+sh_check($trainingGate !== false && $trainingQuery !== false && $trainingGate < $trainingQuery, 'training lookup is rate-limited before identity query');
+sh_check($trainingValidation !== false && $trainingGate !== false && $trainingValidation < $trainingGate, 'oversized training CCCDs are rejected before consuming the IP limit');
+sh_check(strpos($trainingSource, "rate_limit_hit('tracuu_daotao', 900)") !== false, 'training lookup counts failed identity matches');
+sh_check(strpos($trainingSource, 'Bạn đã tra cứu sai quá nhiều lần') !== false, 'training limit response remains HTML');
+
+$fuelSource = file_get_contents(ROOT.'/ajax/tracuu_xangdau.php');
+$fuelGate = strpos($fuelSource, "rate_limit_exceeded('tracuu_xangdau', 10, 900)");
+$fuelQuery = strpos($fuelSource, 'select ten$lang as ten');
+sh_check($fuelGate !== false && $fuelQuery !== false && $fuelGate < $fuelQuery, 'fuel lookup is rate-limited before identity query');
+sh_check(strpos($fuelSource, "rate_limit_hit('tracuu_xangdau', 900)") !== false, 'fuel lookup counts failed identity matches');
+sh_check(strpos($fuelSource, 'Bạn đã tra cứu sai quá nhiều lần') !== false, 'fuel limit response remains HTML');
+
+$cabinSource = file_get_contents(ROOT.'/ajax/cabin_dangky.php');
+$cabinGate = strpos($cabinSource, "rate_limit_exceeded('cabin_identity', 10, 900)");
+$cabinQuery = strpos($cabinSource, "select * from #_product where type = 'cabin'");
+sh_check($cabinGate !== false && $cabinQuery !== false && $cabinGate < $cabinQuery, 'cabin identity is rate-limited before student query');
+sh_check(substr_count($cabinSource, 'cabin_enforce_identity_rate_limit();') === 3, 'cabin shared limit is checked in lookup, registration, and cancellation');
+sh_check(substr_count($cabinSource, "rate_limit_hit('cabin_identity', 900)") === 3, 'cabin lookup, registration, and cancellation share failure bucket');
+sh_check(strpos($cabinSource, "cabin_json(false, 'Bạn đã tra cứu sai quá nhiều lần") !== false, 'cabin limit response remains JSON');
 
 echo $failures ? "FAILED ($failures)\n" : "OK security hardening\n";
 exit($failures ? 1 : 0);

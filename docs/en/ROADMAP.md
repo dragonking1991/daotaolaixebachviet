@@ -13,7 +13,7 @@ Decision records: [ADR 0001](adr/0001-upgrade-php-8.3.md), [ADR 0002](adr/0002-d
 | 1. Blockers | Parse error in `libraries/type/config-type-newsletter.php` (blocked admin bootstrap); PHPExcel `{}` string offsets (fatal) | ✅ Done (commit `0afc5c6`) | — |
 | 2. Deprecations / TypeErrors | optional-before-required params, dynamic property, Excel5 autofilter TypeError, `strftime`, `utf8_decode` | ✅ Done (commit `0afc5c6`) | 12 Excel fixtures byte-identical 7.4 vs 8.3 |
 | 3. Runtime image | `php:8.3-apache-bookworm`, LibreOffice from Debian, `mariadb-upgrade` in start.sh | ✅ Done | Image builds: PHP 8.3.38, MariaDB 10.11.19, LibreOffice 7.4.7 |
-| 4. Security hardening | Implemented mitigations and remaining findings — see [SECURITY.md](SECURITY.md) | In review | Focused DB-free checks passed on 7.4 and 8.3; end-to-end coverage is pending |
+| 4. Security hardening | Implemented mitigations and remaining findings — see [SECURITY.md](SECURITY.md) | In review | DB-free checks pass on 7.4 and 8.3; failed-lookup limits cover public exam, payroll, training, fuel-training, and cabin identity checks; image excludes `docs/`; DB/browser staging is pending |
 | 5. Staging (DB + browser) | Full workflows against an isolated, sanitized database | Pending | — |
 | 6. Production cut-over | Volume snapshot, secrets, deploy | ⏳ Pending | — |
 

@@ -1,4 +1,21 @@
 {
+  // Keeps translations, dumps, uploads and vendor code out of search results (incl. Copilot's search tools).
+  "search.exclude": {
+    "docs/vi/**": true,
+    "daotaola6686_db.sql": true,
+    "libraries/database/**": true,
+    "backups/**": true,
+    "upload/**": true,
+    "thumbs/**": true,
+    "caches/**": true,
+    "assets/webfonts/**": true,
+    "admin/ckeditor/**": true,
+    "admin/elfinder/**": true,
+    "libraries/PHPExcel/**": true,
+    "libraries/PHPWord/**": true,
+    "**/*.min.js": true,
+    "**/*.min.css": true
+  },
   "chat.tools.terminal.autoApprove": {
     "/^docker compose exec -T web php scripts/regression_htkh\\.php /tmp/htkh-verify\\.kSRHJ8; docker compose exec -T web libreoffice -env:UserInstallation=file:///tmp/htkh-verify\\.kSRHJ8/lo-profile --headless --convert-to pdf --outdir /tmp/htkh-verify\\.kSRHJ8/docx /tmp/htkh-verify\\.kSRHJ8/certificates\\.docx; docker compose exec -T web libreoffice -env:UserInstallation=file:///tmp/htkh-verify\\.kSRHJ8/lo-profile --headless --convert-to pdf --outdir /tmp/htkh-verify\\.kSRHJ8/xlsx /tmp/htkh-verify\\.kSRHJ8/certificates\\.xlsx$/": {
       "approve": true,
