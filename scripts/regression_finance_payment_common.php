@@ -97,6 +97,41 @@ try
 	foreach($paid as $item) if($item['hoten'] === 'Up Cee')
 		pay_assert($item['note'] === 'Khoán B lên C' && (int)$item['tam_ung'] === 2000000 && (int)$item['nhan'] === 4000000, 'Khoán payment row must show the real advance and the amount paid.');
 	echo "PASS B lên C khoán advance/payment and compact Excel template\n";
+	pay_rows("update #_dt_taichinh set duyet_boi='admin',duyet_luc=? where id_hocvien in (302,303,305)", array(time()));
+	$approved = dt_finance_approved_courses(7);
+	pay_assert(count($approved) === 1 && (int)$approved[0]['tu_n'] === 2 && (int)$approved[0]['tu_sum'] === 3000000
+		&& (int)$approved[0]['tt_n'] === 3 && (int)$approved[0]['tt_sum'] === 14000000, 'Approved totals per course must sum only approved advances/payments: '.json_encode($approved));
+	$lookup = dt_finance_lookup(array('id_khoa'=>7,'entry_kind'=>'thanh_toan','entry_status'=>'approved'));
+	pay_assert($lookup['total'] === 3 && (int)$lookup['amount'] === 14000000, 'Lookup of approved payments must match the course total.');
+	$lookup = dt_finance_lookup(array('id_khoa'=>7,'entry_status'=>'pending'));
+	foreach($lookup['rows'] as $entry) pay_assert((int)$entry['duyet_luc'] === 0, 'Pending lookup must exclude approved entries.');
+	echo "PASS approved totals per course and approved/pending lookup\n";
+	$markPaid = function($kind, $n, $sum) {
+		$_POST = array('id_khoa'=>7,'loai'=>$kind,'so_lenh'=>$n,'tong_tien'=>$sum,'csrf'=>'pay-token');
+		try { dt_finance_mark_paid(); } catch(PaymentNotice $notice) { return $notice; }
+		throw new RuntimeException('Mark paid must return an outcome.');
+	};
+	pay_assert(!$markPaid('thanh_toan', 3, '9999')->success, 'Stale total must not be marked as paid.');
+	pay_assert((int)pay_rows('select count(*) c from #_dt_taichinh where chi_luc>0')[0]['c'] === 0, 'Rejected mark-paid must not change anything.');
+	$notice = $markPaid('thanh_toan', 3, '14000000');
+	pay_assert($notice->success, 'Approved payment total must be marked as paid: '.$notice->getMessage());
+	$approved = dt_finance_approved_courses(7)[0];
+	pay_assert($approved['tt_cho_n'] === 0 && $approved['tt_chi_luc'] > 0 && $approved['tu_cho_n'] === 2 && (int)$approved['tu_cho'] === 3000000,
+		'Only approved payments are marked paid; approved advances stay pending.');
+	pay_assert((int)pay_rows("select count(*) c from #_dt_taichinh where chi_luc>0 and (duyet_luc=0 or loai<>'thanh_toan')")[0]['c'] === 0, 'Unapproved entries must never be marked paid.');
+	pay_assert(!$markPaid('thanh_toan', 3, '14000000')->success, 'Paying the same total twice must be rejected.');
+	echo "PASS click approved total = mark paid, with stale/duplicate guard\n";
+	$blocked = function($scope, $ids) {
+		try { dt_finance_block_delete($scope, $ids, 'back'); return null; } catch(PaymentNotice $notice) { return $notice; }
+	};
+	foreach(array(array('hocvien', array(302)), array('khoa', array(7)), array('all', array())) as $case)
+	{
+		$notice = $blocked($case[0], $case[1]);
+		pay_assert($notice && !$notice->success && strpos($notice->getMessage(), 'Không thể xóa') === 0, 'Deleting '.$case[0].' with approved money must be blocked.');
+	}
+	$free = (int)pay_rows('select h.id from #_dt_hocvien h where not exists (select 1 from #_dt_taichinh f where f.id_hocvien=h.id and f.duyet_luc>0) limit 1')[0]['id'];
+	pay_assert($free > 0 && $blocked('hocvien', array($free)) === null && $blocked('khoa', array(999)) === null, 'Students/courses without approved money stay deletable.');
+	echo "PASS approved money blocks deleting student/course/all, like Xăng dầu\n";
 	echo "PASS common payment amount, CE lump-sum advance/payment and teacher seat norm on save\n";
 }
 catch(Throwable $error) { $failure = $error; }

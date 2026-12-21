@@ -59,6 +59,8 @@ function dt_finance_ensure_schema()
 		'chi_tiet' => 'TEXT NULL',
 		'duyet_boi' => "VARCHAR(255) NOT NULL DEFAULT ''",
 		'duyet_luc' => 'INT NOT NULL DEFAULT 0',
+		'chi_boi' => "VARCHAR(255) NOT NULL DEFAULT ''",
+		'chi_luc' => 'INT NOT NULL DEFAULT 0',
 	);
 	foreach($columns as $column => $definition)
 	{
@@ -159,13 +161,15 @@ function dt_finance_lookup($input)
 {
 	global $d;
 	$filters = array();
-	foreach(array('entry_kind', 'created_from', 'created_to') as $key)
+	foreach(array('entry_kind', 'entry_status', 'created_from', 'created_to') as $key)
 	{
 		if(isset($input[$key]) && !is_string($input[$key])) throw new InvalidArgumentException('Bộ lọc tra cứu lệnh không hợp lệ.');
 		$filters[$key] = trim($input[$key] ?? '');
 	}
 	if($filters['entry_kind'] !== '' && !in_array($filters['entry_kind'], array('tam_ung', 'thanh_toan'), true))
 		throw new InvalidArgumentException('Chọn loại lệnh tạm ứng hoặc thanh toán.');
+	if($filters['entry_status'] !== '' && !in_array($filters['entry_status'], array('approved', 'pending'), true))
+		throw new InvalidArgumentException('Trạng thái duyệt không hợp lệ.');
 	$dates = array();
 	foreach(array('created_from', 'created_to') as $key)
 	{
@@ -185,6 +189,7 @@ function dt_finance_lookup($input)
 	$course = max(0, (int)($input['id_khoa'] ?? 0));
 	if($course) { $where .= ' and h.id_khoa=?'; $params[] = $course; }
 	if($filters['entry_kind'] !== '') { $where .= ' and f.loai=?'; $params[] = $filters['entry_kind']; }
+	if($filters['entry_status'] !== '') $where .= $filters['entry_status'] === 'approved' ? ' and f.duyet_luc>0' : ' and f.duyet_luc=0';
 	if(isset($dates['created_from'])) { $where .= ' and f.ngaytao>=?'; $params[] = $dates['created_from']->getTimestamp(); }
 	if(isset($dates['created_to'])) { $where .= ' and f.ngaytao<?'; $params[] = $dates['created_to']->modify('+1 day')->getTimestamp(); }
 	$totals = $d->rawQueryOne("select count(*) as total,coalesce(sum(f.so_tien),0) as amount
@@ -201,11 +206,103 @@ function dt_finance_lookup($input)
 	return array('rows'=>$rows, 'total'=>(int)$totals['total'], 'amount'=>(float)$totals['amount'], 'page'=>$page, 'pages'=>$pages);
 }
 
+/* Học viên còn lệnh tạm ứng/thanh toán đã duyệt trong phạm vi xóa ('hocvien' | 'khoa' theo id, 'all' toàn bộ). */
+function dt_finance_approved_holders($scope, $ids = array())
+{
+	global $d;
+	dt_finance_ensure_schema();
+	$ids = array_values(array_unique(array_filter(array_map('intval', (array)$ids))));
+	$where = 'f.duyet_luc>0'; $params = array();
+	if($scope !== 'all')
+	{
+		if(!$ids) return array();
+		$where .= ' and h.'.($scope === 'khoa' ? 'id_khoa' : 'id').' in ('.implode(',', array_fill(0, count($ids), '?')).')';
+		$params = $ids;
+	}
+	$rows = $d->rawQuery("select h.hoten, count(*) as n from #_dt_taichinh f inner join #_dt_hocvien h on h.id=f.id_hocvien where $where group by h.id, h.hoten order by h.hoten", $params);
+	if($d->getLastErrorCode() !== '00000') throw new RuntimeException('Không kiểm tra được giao dịch tài chính đã duyệt.');
+	return (array)$rows;
+}
+
+/* Giống Xăng dầu: hồ sơ đã có tiền được duyệt thì không ai xóa được (kể cả xóa khóa / xóa toàn bộ). */
+function dt_finance_block_delete($scope, $ids, $back)
+{
+	global $func;
+	try { $rows = dt_finance_approved_holders($scope, $ids); }
+	catch(RuntimeException $e) { $func->transfer($e->getMessage().' Chưa xóa dữ liệu.', $back, false); return; }
+	if(!$rows) return;
+	$names = array_slice(array_column($rows, 'hoten'), 0, 5);
+	$more = count($rows) > 5 ? ' và '.(count($rows) - 5).' học viên khác' : '';
+	$func->transfer('Không thể xóa: '.implode(', ', $names).$more.' đã có tạm ứng/thanh toán được admin duyệt. Hồ sơ đã duyệt tiền được giữ lại để bảo toàn lịch sử chi, giống Xăng dầu.', $back, false);
+}
+
+/* Tổng tiền đã duyệt theo khóa (tạm ứng / thanh toán) để kế toán chi theo khóa. */
+function dt_finance_approved_courses($course = 0)
+{
+	global $d;
+	$where = 'f.duyet_luc>0'; $params = array();
+	if($course) { $where .= ' and h.id_khoa=?'; $params[] = (int)$course; }
+	$rows = (array)$d->rawQuery("select h.id_khoa,max(k.ma_khoa) as ma_khoa,max(k.ten_khoa) as ten_khoa,
+		sum(case when f.loai='tam_ung' then f.so_tien else 0 end) as tu_sum,sum(f.loai='tam_ung') as tu_n,
+		sum(case when f.loai='thanh_toan' then f.so_tien else 0 end) as tt_sum,sum(f.loai='thanh_toan') as tt_n,
+		sum(case when f.loai='tam_ung' and f.chi_luc=0 then f.so_tien else 0 end) as tu_cho,sum(f.loai='tam_ung' and f.chi_luc=0) as tu_cho_n,
+		sum(case when f.loai='thanh_toan' and f.chi_luc=0 then f.so_tien else 0 end) as tt_cho,sum(f.loai='thanh_toan' and f.chi_luc=0) as tt_cho_n,
+		max(case when f.loai='tam_ung' then f.chi_luc else 0 end) as tu_chi_luc,max(case when f.loai='thanh_toan' then f.chi_luc else 0 end) as tt_chi_luc,
+		max(f.duyet_luc) as duyet_cuoi
+		from #_dt_taichinh f inner join #_dt_hocvien h on h.id=f.id_hocvien left join #_dt_khoa k on k.id=h.id_khoa
+		where $where and f.loai in ('tam_ung','thanh_toan') group by h.id_khoa order by (tu_cho_n+tt_cho_n>0) desc,duyet_cuoi desc limit 200", $params);
+	if($d->getLastErrorCode() !== '00000') throw new RuntimeException('Không đọc được tổng tiền đã duyệt theo khóa.');
+	foreach($rows as $i => $row)
+	{
+		foreach(array('id_khoa','tu_n','tt_n','tu_cho_n','tt_cho_n','tu_chi_luc','tt_chi_luc','duyet_cuoi') as $k) $rows[$i][$k] = (int)$row[$k];
+		foreach(array('tu_sum','tt_sum','tu_cho','tt_cho') as $k) $rows[$i][$k] = (float)$row[$k];
+	}
+	return $rows;
+}
+
+/* Kế toán bấm vào tổng đã duyệt của khóa = đã chi (thanh toán) đúng các lệnh đó. Chỉ khóa đúng tổng đang hiển thị. */
+function dt_finance_mark_paid()
+{
+	global $d, $func;
+	dt_finance_ensure_schema();
+	$course = (int)($_POST['id_khoa'] ?? 0);
+	$kind = ($_POST['loai'] ?? '') === 'thanh_toan' ? 'thanh_toan' : 'tam_ung';
+	$label = $kind === 'tam_ung' ? 'tạm ứng' : 'thanh toán';
+	$group = in_array($_POST['nhom'] ?? '', array('BT', 'CK', 'DAT'), true) ? $_POST['nhom'] : '';
+	$back = 'index.php?com=daotao&act=taichinh'.((int)($_POST['tu_khoa'] ?? 0) ? '&id_khoa='.$course : '').($group !== '' ? '&nhom='.$group : '').'#tc-approved';
+	if(empty($_SESSION['dt_finance_csrf']) || !hash_equals($_SESSION['dt_finance_csrf'], (string)($_POST['csrf'] ?? '')))
+		$func->transfer('Phiên thao tác không hợp lệ.', $back, false);
+	$expectN = (int)($_POST['so_lenh'] ?? -1); $expectSum = (string)($_POST['tong_tien'] ?? '');
+	if(!$course || $expectN <= 0 || !preg_match('/^\d+$/', $expectSum)) $func->transfer('Chọn khóa có '.$label.' đã duyệt cần chi.', $back, false);
+	$d->startTransaction();
+	try
+	{
+		$rows = (array)$d->rawQuery("select f.id,f.so_tien from #_dt_taichinh f inner join #_dt_hocvien h on h.id=f.id_hocvien
+			where h.id_khoa=? and f.loai=? and f.duyet_luc>0 and f.chi_luc=0 order by f.id for update", array($course, $kind));
+		if($d->getLastErrorCode() !== '00000') throw new RuntimeException('Không đọc được lệnh đã duyệt.');
+		$sum = 0; $ids = array();
+		foreach($rows as $row) { $sum += (int)round((float)$row['so_tien']); $ids[] = (int)$row['id']; }
+		if(count($ids) !== $expectN || (string)$sum !== $expectSum)
+			throw new RuntimeException('Tổng '.$label.' đã duyệt của khóa vừa thay đổi (có lệnh mới được duyệt hoặc đã được chi). Tải lại trang và kiểm tra trước khi chi.');
+		$in = implode(',', array_fill(0, count($ids), '?'));
+		$d->rawQuery("update #_dt_taichinh set chi_boi=?,chi_luc=? where id in ($in) and chi_luc=0", array_merge(array(dt_username(), time()), $ids));
+		if($d->getLastErrorCode() !== '00000') throw new RuntimeException('Không thể ghi nhận đã chi.');
+		if($d->commit() === false) throw new RuntimeException('Không thể hoàn tất thao tác.');
+	}
+	catch(Exception $error)
+	{
+		$d->rollback();
+		$func->transfer($error->getMessage(), $back, false);
+	}
+	dt_audit('payment', 'taichinh', count($ids), 'da_chi '.$kind.' id_khoa='.$course.' tong='.$sum.' entry='.implode(',', $ids));
+	$func->transfer('Đã ghi nhận chi '.$label.' '.number_format($sum, 0, ',', '.').' đ cho '.count($ids).' lệnh của khóa.', $back);
+}
+
 function dt_finance_list()
 {
 	global $d, $func, $tcPaidIds, $finance_students, $finance_courses, $finance_history, $finance_course, $finance_group,
 		$finance_source, $finance_source_courses, $finance_source_course, $finance_source_paging, $finance_config, $finance_due, $finance_waiting, $finance_search, $finance_search_rows, $finance_teachers,
-		$finance_lookup, $finance_lookup_error;
+		$finance_lookup, $finance_lookup_error, $finance_approved, $finance_course_approved;
 	dt_finance_ensure_schema();
 	$finance_lookup = null;
 	$finance_lookup_error = '';
@@ -224,6 +321,9 @@ function dt_finance_list()
 	$finance_config = dt_tc_config();
 	$finance_due = dt_tc_due_courses($finance_config);
 	$finance_waiting = dt_finance_waiting_list();
+	$finance_approved = dt_finance_approved_courses();
+	$finance_course_approved = null;
+	foreach($finance_approved as $approved) if($approved['id_khoa'] === $finance_course) $finance_course_approved = $approved;
 	$finance_source_course = trim((string)dt_req('source_khoa'));
 	$finance_source_courses = $d->rawQuery("select x.khoa,count(distinct x.id) as total,max(k.ten_khoa) as ten_khoa,
 		sum(x.hoc_phi>0 or x.hoc_phi_da_dong>0 or x.hoc_phi_con_thieu>0 or x.tam_ung_nguon>0 or x.thanh_toan_luong_nguon>0 or x.mien_giam>0) as co_so_lieu
@@ -549,7 +649,10 @@ function dt_finance_entry_approve()
 		$func->transfer($error->getMessage().' Chưa duyệt giao dịch nào.', $back, false);
 	}
 	dt_audit('payment', 'taichinh', count($ids), 'duyet entry='.implode(',', $ids).' id_khoa='.$course.' nguoi_duyet='.dt_username());
-	$func->transfer(count($ids) === 1 ? 'Đã duyệt giao dịch của '.$entries[0]['hoten'].'. Giao dịch này không thể sửa hoặc xóa.' : 'Đã duyệt '.count($ids).' giao dịch. Các giao dịch này không thể sửa hoặc xóa.', $back);
+	$money = function($value) { return number_format((float)$value, 0, ',', '.'); };
+	$total = dt_finance_approved_courses($course);
+	$note = $total ? ' Tổng đã duyệt của khóa: tạm ứng '.$money($total[0]['tu_sum']).' đ, thanh toán '.$money($total[0]['tt_sum']).' đ.' : '';
+	$func->transfer((count($ids) === 1 ? 'Đã duyệt giao dịch của '.$entries[0]['hoten'].'. Giao dịch này không thể sửa hoặc xóa.' : 'Đã duyệt '.count($ids).' giao dịch. Các giao dịch này không thể sửa hoặc xóa.').$note, $back.'#tc-approved-note');
 }
 
 /* Phiếu thanh toán tốt nghiệp chi tiết theo GV (các học viên đã thanh toán trong khóa). */

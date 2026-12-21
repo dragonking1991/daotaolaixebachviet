@@ -106,6 +106,7 @@ function dt_khoa_delete()
 	$back = dt_crud_ret_url() ?: 'index.php?com=daotao&act=khoa';
 	$id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 	if(!$id) $func->transfer("Không nhận được dữ liệu", $back, false);
+	dt_finance_block_delete('khoa', array($id), $back);
 	if(dt_backup_tables(array('dt_khoa','dt_hocvien','dt_lythuyet','dt_mophong','dt_cabin_kq','dt_dat_phien','dt_dat_override','dt_thuchanh_hinh'), 'del_khoa') === '')
 		$func->transfer('Không thể sao lưu dữ liệu; đã hủy thao tác xóa.', $back, false);
 

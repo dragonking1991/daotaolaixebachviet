@@ -162,6 +162,7 @@ function dt_crud_delete()
 	$config = dt_crud_context($entity);
 	$id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 	if(!$config || !$id) $func->transfer('Dữ liệu không hợp lệ', 'index.php?com=daotao&act=khoa', false);
+	if($entity === 'hocvien' || $entity === 'khoa') dt_finance_block_delete($entity, array($id), dt_crud_ret_url() ?: dt_crud_back($config, dt_crud_ret_query()));
 
 	if($entity === 'xe')
 	{
@@ -258,6 +259,7 @@ function dt_khoa_delete_selected()
 	$rows = $d->rawQuery("select id from #_dt_khoa where id in ($placeholders)", $ids);
 	$ids = array_map('intval', array_column($rows, 'id'));
 	if(!$ids) $func->transfer('Không tìm thấy khóa đã chọn', $back, false);
+	dt_finance_block_delete('khoa', $ids, $back);
 	if(dt_backup_tables(array('dt_khoa','dt_hocvien','dt_lythuyet','dt_mophong','dt_cabin_kq','dt_dat_phien','dt_dat_override','dt_thuchanh_hinh'), 'del_khoa') === '')
 		$func->transfer('Không thể sao lưu dữ liệu; đã hủy thao tác xóa.', $back, false);
 
@@ -281,6 +283,8 @@ function dt_crud_delete_all()
 {
 	global $d, $func;
 	$entity = preg_replace('/[^a-z]/', '', isset($_GET['entity']) ? $_GET['entity'] : '');
+	if(in_array($entity, array('all','khoa','hocvien'), true))
+		dt_finance_block_delete('all', array(), $entity === 'all' ? 'index.php?com=daotao&act=tonghop' : dt_crud_back(dt_crud_context($entity)));
 	if($entity === 'all')
 	{
 		$d->startTransaction();
@@ -365,6 +369,7 @@ function dt_crud_delete_selected()
 	$back = dt_crud_back($config, dt_crud_ret_query());
 	$ids = isset($_POST['ids']) && is_array($_POST['ids']) ? array_values(array_unique(array_filter(array_map('intval', $_POST['ids'])))) : array();
 	if(!$ids) $func->transfer('Vui lòng chọn ít nhất một mục để xóa', $back, false);
+	if($entity === 'hocvien') dt_finance_block_delete('hocvien', $ids, $back);
 
 	if($entity === 'xe')
 	{

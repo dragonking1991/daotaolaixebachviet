@@ -73,6 +73,7 @@
         <?php
             $lookupValue = function($key) { $value = dt_req($key); return is_string($value) ? $value : ''; };
             $lookupKind = $lookupValue('entry_kind');
+            $lookupStatus = $lookupValue('entry_status');
             $lookupFrom = $lookupValue('created_from');
             $lookupTo = $lookupValue('created_to');
         ?>
@@ -93,6 +94,12 @@
                         <option value="tam_ung" <?=$lookupKind==='tam_ung'?'selected':''?>>Tạm ứng</option>
                         <option value="thanh_toan" <?=$lookupKind==='thanh_toan'?'selected':''?>>Thanh toán</option>
                     </select>
+                    <label for="tc-lookup-status">Trạng thái</label>
+                    <select id="tc-lookup-status" name="entry_status" class="form-control form-control-sm">
+                        <option value="">Tất cả</option>
+                        <option value="approved" <?=$lookupStatus==='approved'?'selected':''?>>Đã duyệt</option>
+                        <option value="pending" <?=$lookupStatus==='pending'?'selected':''?>>Chờ duyệt</option>
+                    </select>
                     <label for="tc-created-from">Từ ngày tạo lệnh</label><input id="tc-created-from" name="created_from" type="date" value="<?=htmlspecialchars($lookupFrom)?>" class="form-control form-control-sm">
                     <label for="tc-created-to">Đến ngày tạo lệnh</label><input id="tc-created-to" name="created_to" type="date" value="<?=htmlspecialchars($lookupTo)?>" class="form-control form-control-sm">
                     <button type="submit" class="btn btn-sm bg-gradient-primary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="mr-1" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>Tra cứu</button>
@@ -112,14 +119,14 @@
                     <td><?=htmlspecialchars(trim((string)$entry['ten_khoa']) !== '' ? $entry['ten_khoa'] : ($entry['ma_khoa'] ?? ''))?></td>
                     <td><span class="badge <?=$entry['loai']==='tam_ung'?'badge-info':'badge-success'?>"><?=$entry['loai']==='tam_ung'?'Tạm ứng':'Thanh toán'?></span></td>
                     <td class="text-right"><?=$tcMoney($entry['so_tien'])?></td><td><?=htmlspecialchars($entry['nguoi_nhap'])?></td>
-                    <td><span class="badge <?=(int)$entry['duyet_luc'] > 0 ? 'badge-success' : 'badge-warning'?>"><?=(int)$entry['duyet_luc'] > 0 ? 'Đã duyệt' : 'Chờ duyệt'?></span></td>
+                    <td><span class="badge <?=(int)$entry['duyet_luc'] > 0 ? 'badge-success' : 'badge-warning'?>"><?=(int)$entry['duyet_luc'] > 0 ? 'Đã duyệt' : 'Chờ duyệt'?></span><?php if((int)($entry['chi_luc'] ?? 0) > 0): ?> <span class="badge badge-primary" title="<?=htmlspecialchars($entry['chi_boi'] ?? '')?>">Đã chi <?=date('d/m/Y', (int)$entry['chi_luc'])?></span><?php elseif((int)$entry['duyet_luc'] > 0): ?> <span class="badge badge-light">Chờ chi</span><?php endif; ?></td>
                 </tr><?php endforeach; ?>
                 <?php if(!$finance_lookup['rows']): ?><tr><td colspan="8" class="text-center text-muted py-3">Không có lệnh tạm ứng / thanh toán phù hợp với bộ lọc.</td></tr><?php endif; ?>
                 </tbody>
             </table></div>
             <?php if($finance_lookup['pages'] > 1):
                 $lookupUrl = array('com'=>'daotao','act'=>'taichinh','entry_lookup'=>'1','id_khoa'=>$finance_course,'nhom'=>$finance_group,
-                    'source_khoa'=>$finance_source_course,'entry_kind'=>$lookupKind,'created_from'=>$lookupFrom,'created_to'=>$lookupTo);
+                    'source_khoa'=>$finance_source_course,'entry_kind'=>$lookupKind,'entry_status'=>$lookupStatus,'created_from'=>$lookupFrom,'created_to'=>$lookupTo);
             ?>
             <div class="d-flex align-items-center justify-content-center p-2" style="gap:.5rem">
                 <?php if($finance_lookup['page'] > 1): ?><a class="btn btn-sm btn-outline-primary" href="<?=htmlspecialchars('index.php?'.http_build_query(array_merge($lookupUrl,array('entry_page'=>$finance_lookup['page']-1))))?>#tc-entry-lookup">Trước</a><?php endif; ?>
@@ -138,6 +145,45 @@
             <i class="fas fa-chevron-right text-muted" aria-hidden="true"></i>
             <span><i class="fas fa-calculator" aria-hidden="true"></i><b>3. Thanh toán</b> = Tổng lương + (Nhiên liệu − Đã tạm ứng)</span>
         </div>
+
+        <?php
+            $tcApprovedUrl = function($course, $kind) use ($finance_group) {
+                return 'index.php?'.http_build_query(array('com'=>'daotao','act'=>'taichinh','entry_lookup'=>'1','id_khoa'=>(int)$course,'nhom'=>$finance_group,'entry_kind'=>$kind,'entry_status'=>'approved')).'#tc-entry-lookup';
+            };
+            $tcCanPayKind = function($kind) use ($tcCanAdvance, $tcCanPay) { return $kind === 'tam_ung' ? $tcCanAdvance : $tcCanPay; };
+            // Tổng chờ chi = nút bấm "đã chi"; đã chi hết thì hiện nhãn Đã chi + link xem lệnh.
+            $tcApprovedLink = function($ap, $kind, $inCourse = false) use ($tcApprovedUrl, $tcMoney, $tcCanPayKind, $finance_group) {
+                $p = $kind === 'tam_ung' ? 'tu' : 'tt'; $label = $kind === 'tam_ung' ? 'tạm ứng' : 'thanh toán';
+                if($ap[$p.'_n'] <= 0) return '<span class="text-muted">—</span>';
+                $view = '<a class="dt-sub d-block" href="'.htmlspecialchars($tcApprovedUrl($ap['id_khoa'], $kind)).'">'.(int)$ap[$p.'_n'].' lệnh đã duyệt · xem</a>';
+                if($ap[$p.'_cho_n'] <= 0)
+                    return '<span class="badge badge-success" title="Đã chi lúc '.date('d/m/Y H:i', $ap[$p.'_chi_luc']).'">Đã chi '.$tcMoney($ap[$p.'_sum']).' đ</span>'.$view;
+                $amount = $tcMoney($ap[$p.'_cho']).' đ';
+                if(!$tcCanPayKind($kind)) return '<b>'.$amount.'</b><span class="dt-sub d-block">chờ chi '.(int)$ap[$p.'_cho_n'].' lệnh</span>'.$view;
+                return '<form method="post" action="index.php?com=daotao&amp;act=payTaichinhApproved" class="d-inline tc-pay-form" data-confirm="Xác nhận đã chi '.$label.' '.$amount.' ('.(int)$ap[$p.'_cho_n'].' lệnh đã duyệt) cho khóa này?">'
+                    .'<input type="hidden" name="id_khoa" value="'.(int)$ap['id_khoa'].'"><input type="hidden" name="loai" value="'.$kind.'"><input type="hidden" name="nhom" value="'.htmlspecialchars($finance_group).'">'
+                    .'<input type="hidden" name="tu_khoa" value="'.($inCourse ? 1 : 0).'"><input type="hidden" name="so_lenh" value="'.(int)$ap[$p.'_cho_n'].'"><input type="hidden" name="tong_tien" value="'.(int)round($ap[$p.'_cho']).'">'
+                    .'<input type="hidden" name="csrf" value="'.htmlspecialchars($_SESSION['dt_finance_csrf']).'">'
+                    .'<button type="submit" class="btn btn-sm btn-outline-success tc-pay-btn" title="Bấm khi đã chi số tiền này"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>'
+                    .'<b>'.$amount.'</b><span class="d-block small">Chờ chi '.(int)$ap[$p.'_cho_n'].' lệnh · bấm khi đã chi</span></button></form>'.$view;
+            };
+        ?>
+        <?php if(!empty($finance_approved)): $apTu = 0; $apTt = 0; foreach($finance_approved as $ap) { $apTu += $ap['tu_cho']; $apTt += $ap['tt_cho']; } ?>
+        <details id="tc-approved" class="tc-due tc-approved mb-3" <?=$finance_course || ($apTu + $apTt) <= 0 ? '' : 'open'?>>
+            <summary><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1 text-success" aria-hidden="true"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg><strong>Tổng tiền đã duyệt theo khóa</strong>
+                <small class="text-muted ml-1">Chờ chi: tạm ứng <?=$tcMoney($apTu)?> đ · thanh toán <?=$tcMoney($apTt)?> đ. Chi xong thì bấm vào số tiền để ghi nhận đã thanh toán.</small></summary>
+            <div class="table-responsive"><table class="table table-sm table-hover mb-0"><thead><tr><th>Khóa</th><th class="text-right">Tạm ứng đã duyệt</th><th class="text-right">Thanh toán đã duyệt</th><th class="text-right">Còn chờ chi</th><th>Duyệt gần nhất</th><th></th></tr></thead><tbody>
+            <?php foreach($finance_approved as $ap): ?>
+                <tr<?=(int)$ap['id_khoa'] === (int)$finance_course ? ' class="table-active"' : ''?>><td><strong><?=htmlspecialchars(trim((string)$ap['ten_khoa']) !== '' ? $ap['ten_khoa'] : (string)$ap['ma_khoa'])?></strong></td>
+                    <td class="text-right"><?=$tcApprovedLink($ap, 'tam_ung')?></td>
+                    <td class="text-right"><?=$tcApprovedLink($ap, 'thanh_toan')?></td>
+                    <td class="text-right"><?=($ap['tu_cho'] + $ap['tt_cho']) > 0 ? '<b>'.$tcMoney($ap['tu_cho'] + $ap['tt_cho']).' đ</b>' : '<span class="badge badge-success">Đã chi hết</span>'?></td>
+                    <td><?=$ap['duyet_cuoi'] ? date('d/m/Y H:i', $ap['duyet_cuoi']) : ''?></td>
+                    <td class="text-right"><a class="btn btn-xs btn-outline-primary" href="<?=htmlspecialchars('index.php?'.http_build_query(array('com'=>'daotao','act'=>'taichinh','id_khoa'=>(int)$ap['id_khoa'],'nhom'=>$finance_group)))?>#tc-approved-note">Mở khóa <i class="fas fa-chevron-right" aria-hidden="true"></i></a></td></tr>
+            <?php endforeach; ?>
+            </tbody></table></div>
+        </details>
+        <?php endif; ?>
 
         <?php if(!empty($finance_waiting)): $waitSum = 0; foreach($finance_waiting as $w) $waitSum += (float)$w['tam_ung']; ?>
         <details class="tc-due mb-3" <?=$finance_course ? '' : 'open'?>>
@@ -305,6 +351,13 @@
         <div class="text-muted text-center py-3"><i class="fas fa-hand-pointer mr-1" aria-hidden="true"></i>Chọn khóa để tạm ứng / thanh toán cho giáo viên.</div>
         <?php endif; ?>
         </div>
+        <?php if($finance_course && !empty($finance_course_approved)): $ca = $finance_course_approved; ?>
+        <div id="tc-approved-note" class="tc-approved-note d-flex flex-wrap align-items-center mt-3 mb-2" role="note">
+            <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1" aria-hidden="true"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg><strong>Tổng đã duyệt trong khóa</strong> <span class="small">· chi xong thì bấm vào số tiền để ghi nhận đã thanh toán</span></span>
+            <?php if($ca['tu_n'] > 0): ?><span class="tc-approved-item"><span class="small d-block">Tạm ứng</span><?=$tcApprovedLink($ca, 'tam_ung', true)?></span><?php endif; ?>
+            <?php if($ca['tt_n'] > 0): ?><span class="tc-approved-item"><span class="small d-block">Thanh toán</span><?=$tcApprovedLink($ca, 'thanh_toan', true)?></span><?php endif; ?>
+        </div>
+        <?php endif; ?>
         <?php if($finance_history): ?>
         <h6 class="mt-3"><i class="fas fa-history mr-1" aria-hidden="true"></i>Lịch sử giao dịch trong khóa</h6>
         <div class="table-responsive"><table class="table table-sm">
@@ -314,7 +367,7 @@
                 <td><?=date('d/m/Y', strtotime($entry['ngay']))?></td>
                 <td><?=htmlspecialchars($entry['hoten'].' / '.$entry['cccd'])?><div class="dt-sub"><?=htmlspecialchars($entry['gv_hoten'] ?? '')?></div></td>
                 <td><?=$entry['loai']==='tam_ung'?'<span class="badge badge-info">Tạm ứng</span>':'<span class="badge badge-success">Thanh toán</span>'?></td>
-                <td><?php if($entryApproved): ?><span class="badge badge-success">Đã duyệt</span><div class="dt-sub"><?=htmlspecialchars($entry['duyet_boi'])?> · <?=date('d/m/Y H:i', (int)$entry['duyet_luc'])?></div><?php else: ?><span class="badge badge-warning">Chờ duyệt</span><?php endif; ?></td>
+                <td><?php if($entryApproved): ?><span class="badge badge-success">Đã duyệt</span><div class="dt-sub"><?=htmlspecialchars($entry['duyet_boi'])?> · <?=date('d/m/Y H:i', (int)$entry['duyet_luc'])?></div><?php if((int)($entry['chi_luc'] ?? 0) > 0): ?><div><span class="badge badge-primary">Đã chi</span></div><div class="dt-sub"><?=htmlspecialchars($entry['chi_boi'] ?? '')?> · <?=date('d/m/Y H:i', (int)$entry['chi_luc'])?></div><?php else: ?><div><span class="badge badge-light">Chờ chi</span></div><?php endif; ?><?php else: ?><span class="badge badge-warning">Chờ duyệt</span><?php endif; ?></td>
                 <td class="text-right"><?=(float)($entry['gia_xang'] ?? 0) || (float)($entry['gia_dau'] ?? 0) ? $tcMoney($entry['gia_xang'] ?? 0).' / '.$tcMoney($entry['gia_dau'] ?? 0) : ''?></td>
                 <?php foreach(array('tien_luong','tien_nhien_lieu','so_tien') as $field): ?><td class="text-right"><?=$tcMoney($entry[$field])?></td><?php endforeach; ?>
                 <td><?=htmlspecialchars($entry['nguoi_nhap'])?></td>
@@ -343,6 +396,11 @@
 </div>
 </section>
 <style>
+.tc-pay-btn{text-align:right;line-height:1.25}
+.tc-pay-btn .small{font-weight:400;opacity:.85}
+#tc-approved-note{gap:.5rem 1.25rem;padding:.6rem .9rem;border:1px solid #b7e1c7;border-left:4px solid #1e9e5a;border-radius:.5rem;background:#f1faf4;color:#14532d}
+#tc-approved-note a{color:#0b5d33}
+#tc-approved-note .tc-approved-item{text-align:right}
 .tc-manual{-moz-appearance:textfield;appearance:textfield}
 .tc-manual::-webkit-outer-spin-button,.tc-manual::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .tc-steps{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;font-size:.85rem}
@@ -494,3 +552,6 @@ var hit=document.getElementById('tc-hit');if(hit)hit.scrollIntoView({block:'cent
 })();
 </script>
 <?php endif; ?>
+<script>
+document.querySelectorAll('.tc-pay-form').forEach(function(f){f.addEventListener('submit',function(e){if(!confirm(f.getAttribute('data-confirm'))){e.preventDefault();return;}var b=f.querySelector('button');if(b)b.disabled=true;});});
+</script>
