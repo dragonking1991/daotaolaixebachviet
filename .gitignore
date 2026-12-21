@@ -6,3 +6,4 @@ upload/
 dist/
 backups/
 .npm-cache
+.DS_Store
