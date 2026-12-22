@@ -20,7 +20,7 @@ jobs:
           php-version: '8.3'
           tools: phpcs
 
-      - name: Kiểm tra lỗi cú pháp (PHP Lint)
+      - name: Test lỗi cú pháp (PHP Lint)
         run: find . -name "*.php" -not -path "./vendor/*" -print0 | xargs -0 -n1 -P4 php -l
 
       - name: Cài đặt bộ luật PHPCompatibility
