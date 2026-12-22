@@ -28,3 +28,9 @@ mau_import_daotao/
 *.csv
 test_xd_*.php
 xd_*.php
+
+# Thư mục cục bộ đã bị .gitignore: không đóng gói vào image (dist/ chứa SQL cập nhật production)
+node_modules/
+.npm-cache/
+.venv/
+dist/
