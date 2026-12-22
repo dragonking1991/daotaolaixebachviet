@@ -44,6 +44,39 @@ jobs:
       - name: Lấy code nhánh dev
         uses: actions/checkout@v4
 
+      - name: Kiểm tra kết nối FTPS trước khi deploy
+        env:
+          FTPS_HOST: ${{ secrets.FTP_SERVER }}
+        run: |
+          timeout --verbose 25s python3 -u - <<'PY'
+          from contextlib import closing
+          import ftplib
+          import os
+          import re
+          import socket
+          import ssl
+
+          host = os.environ.get("FTPS_HOST", "")
+          if not re.fullmatch(r"[A-Za-z0-9.-]+", host):
+              raise SystemExit("::error::FTP_SERVER must contain only the FTP hostname.")
+
+          phase = "DNS lookup"
+          print(f"FTPS preflight: {phase}")
+          try:
+              socket.getaddrinfo(host, 21, type=socket.SOCK_STREAM)
+              with closing(ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=7)) as ftp:
+                  phase = "TCP port 21 / FTP greeting"
+                  print(f"FTPS preflight: {phase}")
+                  ftp.connect(host, 21)
+                  phase = "AUTH TLS / certificate verification"
+                  print(f"FTPS preflight: {phase}")
+                  ftp.auth()
+          except ftplib.all_errors as exc:
+              raise SystemExit(f"::error::FTPS preflight failed at {phase} ({type(exc).__name__}).")
+
+          print("FTPS preflight passed. No FTP login or file transfer attempted.")
+          PY
+
       - name: Đẩy file lên Hosting
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:

@@ -251,9 +251,19 @@ the dev docroot (*Account Manager → FTP Management*), not the main hosting acc
 Complete the manual bootstrap first: CI does not sync `.htaccess` (including dev `SetEnv` and
 access rules), `config.php`, uploads, writable runtime directories, database dumps or test
 data. Apply any later `.htaccess` or `config.php` changes manually without overwriting dev
-settings. If FTPS times out before login, compare the hostname and mode with a working
-explicit-FTPS client, then ask the provider whether the GitHub-hosted runner can reach TCP 21.
-For a TLS error, fix the hostname or certificate rather than disabling verification.
+settings.
+
+The workflow checks DNS, TCP port 21 and the FTP greeting, then `AUTH TLS` and the certificate
+before the upload. This check uses no FTP credentials and transfers no files. If it fails:
+
+| Last reported stage | What to check |
+|---|---|
+| DNS lookup | Compare `FTP_SERVER` with the provider's hostname or the host in a working explicit-FTPS client. |
+| TCP port 21 / FTP greeting | Ask the provider to check the FTP service and firewall logs for the GitHub-hosted runner at the failed run's UTC time. |
+| AUTH TLS / certificate verification | Check explicit FTPS support and the certificate chain and hostname. Do not disable verification. |
+
+If all three stages pass but the upload action still fails, investigate login and FTP session
+setup separately. The preflight does not check credentials, permissions or passive data ports.
 
 ### 5.2 Permissions
 
