@@ -242,8 +242,18 @@ Notes:
 4. Merge the `SetEnv` block from 4.4 into the top of `public_html/.htaccess`.
 5. Delete the zip and the empty `release/` folder.
 
-With SFTP/FTPS instead, use an FTP account limited to the dev docroot
-(*Account Manager → FTP Management*), not the system account `daotaola6686`.
+For subsequent code updates, the [GitHub Actions workflow](../../.github/workflows/deploy.yml)
+uses **explicit FTPS on port 21** with certificate verification. Set `FTP_SERVER` to the
+provider's FTP hostname (without a scheme, port or path) that matches the TLS certificate.
+`FTP_USERNAME_DEV` and `FTP_PASSWORD_DEV` must belong to a DirectAdmin FTP account rooted at
+the dev docroot (*Account Manager → FTP Management*), not the main hosting account.
+
+Complete the manual bootstrap first: CI does not sync `.htaccess` (including dev `SetEnv` and
+access rules), `config.php`, uploads, writable runtime directories, database dumps or test
+data. Apply any later `.htaccess` or `config.php` changes manually without overwriting dev
+settings. If FTPS times out before login, compare the hostname and mode with a working
+explicit-FTPS client, then ask the provider whether the GitHub-hosted runner can reach TCP 21.
+For a TLS error, fix the hostname or certificate rather than disabling verification.
 
 ### 5.2 Permissions
 

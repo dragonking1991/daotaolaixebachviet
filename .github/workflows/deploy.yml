@@ -50,12 +50,34 @@ jobs:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME_DEV }}
           password: ${{ secrets.FTP_PASSWORD_DEV }}
+          protocol: ftps
+          port: 21
+          security: strict
           server-dir: /
           exclude: |
             **/.git*
             **/.git*/**
             **/.github/**
+            **/.vscode/**
+            **/.impeccable/**
             **/node_modules/**
+            **/docs/**
+            **/openspec/**
+            **/scripts/**
+            **/backups/**
+            **/private_upload/**
+            **/verification-fixtures/**
+            **/mau_import_daotao/**
+            **/upload/**
             **/uploads/**
+            **/caches/**
+            **/thumbs/**
+            **/watermark/**
+            **/.htaccess
             **/config.php
-            **/.env
+            **/.env*
+            **/*.sql
+            **/*.[xX][lL][sS]*
+            **/*.[cC][sS][vV]
+            **/xd_*.php
+            **/test_xd_*.php
