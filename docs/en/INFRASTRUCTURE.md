@@ -21,7 +21,7 @@ flowchart LR
 |-------|---------|
 | Base | `php:8.3-apache-bookworm` (Debian 12). See [ADR 0002](adr/0002-debian-bookworm-base-image.md). |
 | Apache modules | `rewrite headers expires deflate`; `AllowOverride All` so the root [.htaccess](../../.htaccess) applies. |
-| PHP extensions | `pdo pdo_mysql mysqli gd(freetype,jpeg) curl zip intl mbstring exif` (+ bundled defaults). |
+| PHP extensions | `pdo pdo_mysql mysqli gd(freetype,jpeg) curl zip intl mbstring exif calendar` (+ bundled defaults). `calendar` provides `cal_days_in_month()` for the admin dashboard. |
 | Database | `mariadb-server` from Debian (10.11 on Bookworm). |
 | Office | `libreoffice-calc libreoffice-writer libreoffice-core` + `fonts-dejavu fonts-liberation`, installed without recommends. Used to read `.xlsb` fuel-training imports and to render Mẫu 03/BV documents to PDF. |
 | PHP ini | `upload_max_filesize=64M`, `post_max_size=64M`, `memory_limit=256M`, `max_execution_time=300`, `date.timezone=Asia/Ho_Chi_Minh`, `pdo_mysql.default_socket=/run/mysqld/mysqld.sock`. |
@@ -32,13 +32,12 @@ Verified build (upgrade branch): PHP 8.3.38, MariaDB 10.11.19, LibreOffice 7.4.7
 
 ### Build context exclusions ([.dockerignore](../../.dockerignore))
 
-Excluded from the image: `.git`, compose/fly files, READMEs, logs, caches, thumbs, `backups/`,
-`*.zip`, `openspec/`, `verification-fixtures/`, `mau_import_daotao/`, `*.xlsx`, `*.xls`, `*.csv`,
-and the root debug scripts `xd_*.php` / `test_xd_*.php`.
+Excluded from the image: `.git`, `.DS_Store`, compose/fly files, READMEs, `docs/`, logs, caches,
+thumbs, `backups/`, `*.zip`, `openspec/`, `verification-fixtures/`, `mau_import_daotao/`, `*.xlsx`,
+`*.xls`, `*.csv`, the root debug scripts `xd_*.php` / `test_xd_*.php`, and the git-ignored local
+folders `node_modules/`, `.npm-cache/`, `.venv/` and `dist/` (`dist/` holds production update SQL).
 The seed dump `daotaola6686_db.sql` and `migration_*.sql` are included. `start.sh` imports only
 the dump and `migration_kysathach.sql` when the embedded database has fewer than five tables.
-The current build context also includes `docs/`; exclude it from any image serving the application
-to the public.
 
 ## Startup sequence ([start.sh](../../start.sh))
 
@@ -47,7 +46,11 @@ to the public.
    (docker-compose), wait up to 60 s for it and start Apache. No local MariaDB.
 3. **Embedded DB mode** (Fly/Render):
    1. `mysql_install_db` if `/var/lib/mysql/mysql` is missing.
-   2. Clean stale pid/socket, fix ownership, start `mysqld` in the background.
+   2. Clean stale pid/socket, fix ownership, start `mysqld` in the background. The ownership step
+      is required for the Bookworm upgrade: `mysql` is UID 101 in the Bullseye image and UID 100 in
+      Bookworm. Without it, MariaDB 10.11 fails on an old volume with
+      `Can't create/write to file './ddl_recovery.log' (Errcode: 13)`. This was verified on a
+      disposable 10.5 → 10.11 rehearsal.
    3. Wait up to 60 s for `mysqladmin ping`.
    4. `mariadb-upgrade -u root --silent` — upgrades system tables when the data directory was
       created by an older MariaDB (10.5 from the Bullseye image). Startup currently logs a warning
@@ -98,6 +101,12 @@ Set on Fly with `fly secrets set NAME=value -a bachviet-daotao`.
 Docker web service `bachviet-daotao`, region singapore, free plan, health check `/robots.txt`,
 `PORT=10000`. No persistent disk is declared, so the embedded DB is ephemeral there.
 
+### DirectAdmin dev subdomain
+
+`dev.daotaolaixebachviet.edu.vn` on the DirectAdmin account `daotaola6686` is a manual,
+non-Docker staging target. It uses the host's own PHP 8.3 handler and web server, with a separate
+database and settings passed through `SetEnv`. Follow [DEPLOY_DIRECTADMIN_DEV.md](DEPLOY_DIRECTADMIN_DEV.md).
+
 ### Local development ([docker-compose.yml](../../docker-compose.yml))
 
 - `web`: builds the image, binds the repo to `/var/www/html`, port `8080:80`, external DB mode.
@@ -122,6 +131,8 @@ git ls-files '*.php' | docker run --rm -i --network none -v "$PWD:/app:ro" -w /a
 # DB-free regression tests
 docker run --rm --network none -v "$PWD:/app:ro" -w /app php:8.3-cli \
   php scripts/regression_security_hardening.php
+docker run --rm --network none -v "$PWD:/app:ro" -w /app php:8.3-cli \
+  php scripts/regression_php83_runtime.php
 ```
 
 Scripts that print `Usage: … --local-db` need a throwaway local database — never point them at

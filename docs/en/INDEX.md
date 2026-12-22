@@ -10,6 +10,7 @@
 | [ROLES.md](ROLES.md) | Developers, admins | Actors, permissions, permission matrix |
 | [SECURITY.md](SECURITY.md) | Developers, ops | Security model, audit findings and fixes, secrets |
 | [INFRASTRUCTURE.md](INFRASTRUCTURE.md) | Ops | Docker image, Fly.io/Render, env vars, DB, backups, rollback |
+| [DEPLOY_DIRECTADMIN_DEV.md](DEPLOY_DIRECTADMIN_DEV.md) | Ops | PHP 8.3 setup, isolated DB, release upload, and smoke tests for the dev subdomain |
 | [EXTENSIONS.md](EXTENSIONS.md) | Developers | How to add modules/endpoints; third-party libraries |
 | [I18N.md](I18N.md) | Developers | Language handling and Vietnamese text |
 | [UX.md](UX.md) | Developers, designers | Admin/front UI structure, assets, patterns |

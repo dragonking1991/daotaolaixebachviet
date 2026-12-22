@@ -44,6 +44,7 @@ Line numbers refer to the fixed code on the upgrade branch.
 | 15 | 🟡 MEDIUM | libraries/config.php | 117 | Client-supplied host can influence absolute URLs | 7/10 | Set `APP_HOST` in production; fallback validation checks syntax, not ownership |
 | 16 | ⚪ LOW | libraries/requick.php, admin/ajax/ajax_login.php | 34 | Predictable session/login token `md5(time())` | 6/10 | `bin2hex(random_bytes(16))` |
 | 17 | ⚪ LOW | Dockerfile | 1 | Unsupported PHP 7.4 runtime and manually installed LibreOffice packages | 8/10 | `php:8.3-apache-bookworm`, LibreOffice from Debian repo |
+| 18 | 🟠 HIGH | daotaola6686_db.sql | `table_setting` row | Tracked seed dump contains the live SMTP passwords (`password_gmail`, `password_host` in `options`) | 9/10 | Open: blocked over HTTP and blanked in the dev export ([DEPLOY_DIRECTADMIN_DEV.md](DEPLOY_DIRECTADMIN_DEV.md#42-data-schema-plus-public-content-only)). **Rotate both passwords; still in git history** |
 
 Tests: [scripts/regression_security_hardening.php](../../scripts/regression_security_hardening.php)
 passed on PHP 7.4 and 8.3 without a database. Selected checks also failed against the pre-hardening
@@ -55,7 +56,8 @@ requires `--local-db`; the full DB-backed run and browser checks are pending.
 1. **Set secrets** on Fly: `APP_SECRET`, `APP_SALT` (keep the *current* values until all admins have
    logged in once, because legacy md5 hashes need them), `RECAPTCHA_SITEKEY`, `RECAPTCHA_SECRET`,
    `ONESIGNAL_APP_ID`, `ONESIGNAL_REST_KEY`, `APP_HOST`, `MYSQLPASSWORD`.
-2. **Rotate** reCAPTCHA and OneSignal keys — the old ones are in git history.
+2. **Rotate** reCAPTCHA and OneSignal keys — the old ones are in git history. Rotate the two SMTP
+   mailbox passwords stored in `table_setting.options` too (finding 18), then update them in the admin settings.
 3. **Change admin passwords** that may have been exposed; each admin's hash migrates to bcrypt on next login.
 4. If `MYSQLPASSWORD` changes on an existing volume, run `ALTER USER` (see [INFRASTRUCTURE.md](INFRASTRUCTURE.md)).
 5. **Purge personal data from git history** (`backups/*.sql`, `*.xlsx` with student lists,
