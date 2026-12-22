@@ -221,6 +221,12 @@ class AltoRouter
                 continue;
             }
 
+            // Non-string routes (e.g. array paths in libraries/router.php) never matched on PHP 7.4,
+            // where strpos(array) returned null; PHP 8 throws a TypeError instead, so skip them.
+            if (!is_string($route)) {
+                continue;
+            }
+
             if ($route === '*') {
                 // * wildcard (matches all)
                 $match = true;
