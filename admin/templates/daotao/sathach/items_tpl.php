@@ -1,4 +1,4 @@
-<?php if(!defined('SOURCES')) die("Error"); $shExtra=true; foreach($sh_periods as $period) if((int)$period['id']===$sh_period_sel) $shExtra=$period['loai']!=='moto'; if(!$sh_period_sel && !empty($items)) { $shMoto=true; foreach($items as $shItem) if(strpos(strtoupper(trim($shItem['hang'])),'A')!==0) { $shMoto=false; break; } if($shMoto) $shExtra=false; } ?>
+<?php if(!defined('SOURCES')) die("Error"); $shExtra=true; foreach($sh_periods as $period) if((int)$period['id']===$sh_period_sel) $shExtra=$period['loai']!=='moto'; if(!$sh_period_sel && !empty($items)) { $shMoto=true; foreach($items as $shItem) { if(strpos(strtoupper(trim($shItem['hang'])),'A')!==0) { $shMoto=false; break; } } if($shMoto) $shExtra=false; } ?>
 <section class="content-header text-sm">
 	<div class="container-fluid">
 		<ol class="breadcrumb float-sm-left">

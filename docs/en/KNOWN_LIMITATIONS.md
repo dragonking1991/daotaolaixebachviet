@@ -65,4 +65,7 @@ them, remove them only when fixed and verified.
 - An exploratory PHP 8.3 run reported errors in `regression_htkh.php`, `regression_kythi_roster.php`
   and `regression_xe_suachua.php`. The missing `dt_finance_block_delete()` helper in the vehicle
   repair regression also failed at the compatibility baseline. Do not count these runs as passes.
-- No automated CI: tests are run manually (see [CONVENTIONS.md](CONVENTIONS.md)).
+- `.github/workflows/deploy.yml` runs PHP lint and PHPCompatibility 8.3 checks on pushes to
+  `dev`, then deploys through FTP if checks pass. The compatibility scan excludes bundled
+  upstream elFinder, PHPMailer, PHPExcel and PHPWord code; these libraries are not covered by
+  that CI gate. Other application regressions remain manual (see [CONVENTIONS.md](CONVENTIONS.md)).

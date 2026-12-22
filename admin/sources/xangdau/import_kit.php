@@ -68,7 +68,9 @@ function xd_import_history_page()
 	$ikCanUndo = xd_can_xoa() && xd_can_import();
 	$ikUndoableId = 0;
 	foreach($ikHistoryRows as $row)
+	{
 		if(xd_import_undo_blocker($row) === '') { $ikUndoableId = (int)$row['id']; break; }
+	}
 	$ikModuleTitles = array();
 	foreach($ikHistoryRows as $row) $ikModuleTitles[$row['module']] = xd_import_module_title($row['module']);
 	$ikUndoNote = 'Không hoàn tác được nếu sau lượt import đã có thanh toán, kiểm tra, duyệt hoặc bảng kê.';
