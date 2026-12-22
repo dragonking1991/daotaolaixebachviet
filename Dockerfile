@@ -25,6 +25,7 @@ RUN apt-get update && apt-get install -y \
         intl \
         mbstring \
         exif \
+        calendar \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Configure Apache to allow .htaccess overrides

@@ -2,6 +2,7 @@
 if(!defined('SOURCES')) die("Error");
 
 require_once SOURCES.'xangdau/helpers.php';
+require_once SOURCES.'xangdau/schema.php';
 require_once SOURCES.'xangdau/hocvien_financial_import.php';
 require_once LIBRARIES.'course_options.php';
 require_once __DIR__.'/taichinh_calc.php';
@@ -68,6 +69,8 @@ function dt_finance_ensure_schema()
 		if(!$exists) $d->rawQuery("alter table table_dt_taichinh add column `$column` $definition");
 		if($d->getLastErrorCode() !== '00000') throw new RuntimeException('Không thể cập nhật cấu trúc sổ tài chính.');
 	}
+	// Bảng tiền nguồn đọc cột tài chính xd_hocvien; DB mới chưa mở trang Xăng dầu thì chưa có các cột này.
+	xd_ensure_student_financial_columns();
 	$done = true;
 }
 
@@ -250,7 +253,7 @@ function dt_finance_approved_courses($course = 0)
 		max(case when f.loai='tam_ung' then f.chi_luc else 0 end) as tu_chi_luc,max(case when f.loai='thanh_toan' then f.chi_luc else 0 end) as tt_chi_luc,
 		max(f.duyet_luc) as duyet_cuoi
 		from #_dt_taichinh f inner join #_dt_hocvien h on h.id=f.id_hocvien left join #_dt_khoa k on k.id=h.id_khoa
-		where $where and f.loai in ('tam_ung','thanh_toan') group by h.id_khoa order by (tu_cho_n+tt_cho_n>0) desc,duyet_cuoi desc limit 200", $params);
+		where $where and f.loai in ('tam_ung','thanh_toan') group by h.id_khoa order by (sum(f.loai='tam_ung' and f.chi_luc=0)+sum(f.loai='thanh_toan' and f.chi_luc=0)>0) desc,duyet_cuoi desc limit 200", $params);
 	if($d->getLastErrorCode() !== '00000') throw new RuntimeException('Không đọc được tổng tiền đã duyệt theo khóa.');
 	foreach($rows as $i => $row)
 	{
