@@ -2,9 +2,9 @@
 	$monKw = array(
 		'cau_tao' => array('cautao'),
 		'ky_thuat' => array('kythuat'),
-		'phan_1' => array('phan1', 'phapluat1'),
-		'phan_2' => array('phan2', 'phapluat2'),
-		'phan_3' => array('phan3', 'phapluat3'),
+		'phan_1' => array('phan1', 'phapluat1', 'phapluatp1'),
+		'phan_2' => array('phan2', 'phapluat2', 'phapluatp2'),
+		'phan_3' => array('phan3', 'phapluat3', 'phapluatp3'),
 		'dao_duc' => array('daoduc'),
 		'mophong' => array('mophong'),
 	);
@@ -27,7 +27,7 @@
 			<div class="card-header"><h3 class="card-title"><strong>Import kết quả lý thuyết (tự nhận môn theo tên file)</strong></h3></div>
 			<div class="card-body">
 				<?php $ikStep = 1; $ikHasPreview = false; include TEMPLATE.LAYOUT.'import_steps.php'; $ikKey = 'daotao.lythuyet'; include TEMPLATE.LAYOUT.'import_guide.php'; ?>
-				<div class="alert alert-warning">Tổng cộng 7 môn lý thuyết, bao gồm Mô phỏng. Sáu môn lý thuyết còn lại đọc cột <strong>Mã đăng nhập (CCCD), Tiến độ hoàn thành, Điểm kiểm tra</strong>; đạt khi tiến độ &gt; 70 và điểm kiểm tra &gt; 5. Mô phỏng đạt khi tiến độ &gt; 70. Môn được tự nhận theo tên file hoặc chọn lại cho từng file.</div>
+				<div class="alert alert-warning"><i class="fas fa-info-circle mr-1"></i>Mẫu file LMS: cột <strong>Mã đăng nhập</strong>, 3 cột vàng <strong>Xem giáo trình + Ôn luyện + Kiểm tra</strong> và <strong>Điểm kiểm tra</strong>. Tiến độ = tổng 3 cột / mẫu số: Cấu tạo <?php $ltH = dt_lythuyet_denom_hang(); echo 'B11 '.$ltH['B11']['cau_tao'].', B1/C1 '.$ltH['B1']['cau_tao']; ?>; Đạo đức <?php echo 'B11 '.$ltH['B11']['dao_duc'].', B1/C1 '.$ltH['B1']['dao_duc']; ?>; Kỹ thuật lái <?=dt_lythuyet_denom('ky_thuat')?>; Pháp luật P1 <?=dt_lythuyet_denom('phan_1')?>, P2 <?=dt_lythuyet_denom('phan_2')?>, P3 <?=dt_lythuyet_denom('phan_3')?>. Đạt khi tiến độ ≥ 70% <strong>và</strong> điểm kiểm tra ≥ 5 (dưới 5: <em>Chưa đạt kiểm tra</em>). Mô phỏng: giờ / <?=dt_lythuyet_denom('mophong')?> ≥ 70%. Môn tự nhận theo tên file hoặc chọn lại cho từng file.</div>
 				<div class="row">
 					<div class="col-md-6 form-group">
 						<label>Khóa <span class="text-muted">(tùy chọn)</span></label>

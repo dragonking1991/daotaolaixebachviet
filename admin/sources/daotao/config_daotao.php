@@ -50,16 +50,39 @@ function dt_lythuyet_parts_reset_cache($idKhoa)
 	unset($GLOBALS['dt_lythuyet_parts_cache'][$idKhoa]);
 }
 
-/* Mẫu số tính tiến độ từng môn: tiến độ = (Xem giáo trình + Ôn luyện + Kiểm tra) / mẫu số * 100 (Note LT). */
-function dt_lythuyet_denom($mon, $idKhoa = 0)
+/* Mẫu số Cấu tạo / Đạo đức cố định theo hạng (B11: 8/14; B1, C1: 18/20). */
+function dt_lythuyet_denom_hang()
+{
+	return array(
+		'B11' => array('cau_tao' => 8, 'dao_duc' => 14),
+		'B1'  => array('cau_tao' => 18, 'dao_duc' => 20),
+		'C1'  => array('cau_tao' => 18, 'dao_duc' => 20),
+	);
+}
+
+/*
+ * Mẫu số tính tiến độ: tiến độ = (Xem giáo trình + Ôn luyện + Kiểm tra) / mẫu số * 100.
+ * Cấu tạo, Đạo đức theo hạng (truyền $hang, hoặc lấy hạng của khóa); các môn khác cố định.
+ */
+function dt_lythuyet_denom($mon, $idKhoa = 0, $hang = '')
 {
 	$m = array('cau_tao' => 8, 'dao_duc' => 14, 'ky_thuat' => 20, 'phan_1' => 25, 'phan_2' => 40, 'phan_3' => 25, 'mophong' => 4);
-	if($idKhoa > 0 && in_array($mon, array('ky_thuat', 'cau_tao', 'mophong'), true))
+	if($mon === 'cau_tao' || $mon === 'dao_duc')
 	{
-		static $courseHours = array();
-		if(!array_key_exists($idKhoa, $courseHours)) $courseHours[$idKhoa] = json_decode(dt_setting_get('lt_hours_'.(int)$idKhoa, '{}'), true) ?: array();
-		$hours = $courseHours[$idKhoa][$mon] ?? null;
-		if(is_numeric($hours) && (float)$hours > 0) return (float)$hours;
+		if($hang === '' && $idKhoa > 0)
+		{
+			global $d;
+			static $courseHang = array();
+			if(!array_key_exists($idKhoa, $courseHang))
+			{
+				$row = $d->rawQueryOne('select hang from #_dt_khoa where id = ? limit 0,1', array((int)$idKhoa));
+				$courseHang[$idKhoa] = $row ? (string)$row['hang'] : '';
+			}
+			$hang = $courseHang[$idKhoa];
+		}
+		$byHang = dt_lythuyet_denom_hang();
+		$h = dt_norm_hang($hang);
+		if(isset($byHang[$h][$mon])) return $byHang[$h][$mon];
 	}
 	return isset($m[$mon]) ? $m[$mon] : 0;
 }

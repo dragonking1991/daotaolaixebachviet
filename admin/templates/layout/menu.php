@@ -526,14 +526,14 @@
                     $active_cabin = "";
                     $menuopen_cabin = "";
                     $none_cabin = "";
-                    $can_cabin_man = true;
+                    $can_cabin_list = true;
                     $can_cabin_upload = true;
                     if(isset($kiemtra) && $kiemtra == true)
                     {
                         $list_quyen = (isset($_SESSION['list_quyen']) && is_array($_SESSION['list_quyen'])) ? $_SESSION['list_quyen'] : array();
-                        $can_cabin_man = in_array('cabin_man', $list_quyen) || in_array('product_man_cabin', $list_quyen);
+                        $can_cabin_list = in_array('cabin_man', $list_quyen) || in_array('product_man_cabin', $list_quyen) || in_array('cabin_add', $list_quyen);
                         $can_cabin_upload = in_array('cabin_upload', $list_quyen) || in_array('import_man_cabin', $list_quyen);
-                        if(!$can_cabin_man && !$can_cabin_upload) $none_cabin = "d-none";
+                        if(!$can_cabin_list && !$can_cabin_upload) $none_cabin = "d-none";
                     }
                     if($com=='cabin')
                     {
@@ -553,7 +553,7 @@
                         <?php
                             $active_cabin_man = "";
                             $none_cabin_man = "";
-                            if(isset($kiemtra) && $kiemtra == true && !$can_cabin_man) $none_cabin_man = "d-none";
+                            if(isset($kiemtra) && $kiemtra == true && !$can_cabin_list) $none_cabin_man = "d-none";
                             if($com=='cabin' && ($act=='man' || $act=='add' || $act=='edit' || $act=='dangky' || $act=='data')) $active_cabin_man = "active";
                         ?>
                         <li class="nav-item <?=$none_cabin_man?>">

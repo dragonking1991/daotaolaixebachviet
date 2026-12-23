@@ -118,7 +118,7 @@
 										<span class="dt-ly-val"><a href="index.php?com=daotao&act=mophong&id_khoa=<?=(int)$hv['id_khoa']?>&keyword=<?=urlencode($hv['cccd'])?>" title="Tiến độ mô phỏng <?=htmlspecialchars($m['tien_do'])?>% — xem mô phỏng"><span class="badge badge-<?=$m['dat']?'success':'danger'?>"><?=$m['dat']?'Đạt':'Chưa đạt'?></span></a></span>
 									<?php else: ?>
 										<span class="dt-ly-val">
-											<a href="index.php?com=daotao&act=crudEdit&entity=lythuyet&id=<?=$m['id']?>&ret=<?=$lt_ret?>" title="TĐ <?=htmlspecialchars($m['tien_do'])?><?=$mk==='mophong'?'%':''?> / Điểm <?=htmlspecialchars($m['diem_kt'])?> — bấm để sửa"><span class="badge badge-<?=$m['dat']?'success':'danger'?>"><?=$m['dat']?'Đạt':'Chưa đạt'?></span></a>
+											<a href="index.php?com=daotao&act=crudEdit&entity=lythuyet&id=<?=$m['id']?>&ret=<?=$lt_ret?>" title="TĐ <?=htmlspecialchars($m['tien_do'])?><?=$mk==='mophong'?'%':''?> / Điểm <?=htmlspecialchars($m['diem_kt'])?> — bấm để sửa"><?php $kt=($m['trang_thai'] ?? '')==='chua_dat_kt'; ?><span class="badge badge-<?=$m['dat']?'success':($kt?'warning':'danger')?>"><?=$m['dat']?'Đạt':($kt?'Chưa đạt KT':'Chưa đạt')?></span></a>
 											<a href="index.php?com=daotao&act=crudDelete&entity=lythuyet&id=<?=$m['id']?>&ret=<?=$lt_ret?>" onclick="return confirm('Xóa kết quả môn này?')" class="text-danger dt-ly-del" title="Xóa"><i class="fas fa-times"></i></a>
 										</span>
 									<?php endif; ?>

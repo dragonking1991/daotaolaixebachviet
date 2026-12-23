@@ -116,10 +116,17 @@ if(!function_exists('dt_mb_lower'))
 	}
 
 	/* -------- Đánh giá -------- */
-	function dt_lythuyet_dat($tienDo, $diemKt)
+	function dt_lythuyet_dat($tienDo, $diemKt, $mon = '', $xetDiemKt = 0)
+	{
+		return dt_lythuyet_trang_thai($tienDo, $diemKt, $mon, $xetDiemKt) === 'dat' ? 1 : 0;
+	}
+	/* Giống admin/sources/daotao/helpers.php: dòng import luật mới (xet_diem_kt = 1) của 6 môn LT cần điểm KT >= 5. */
+	function dt_lythuyet_trang_thai($tienDo, $diemKt, $mon = '', $xetDiemKt = 0)
 	{
 		$ng = dt_nguong_lythuyet();
-		return ((float)$tienDo >= $ng['tien_do']) ? 1 : 0;
+		if((float)$tienDo < $ng['tien_do']) return 'chua_dat';
+		if((int)$xetDiemKt === 1 && $mon !== 'mophong' && isset(dt_mon_lythuyet()[$mon]) && (float)$diemKt < $ng['diem_kt']) return 'chua_dat_kt';
+		return 'dat';
 	}
 	function dt_hinh_dat($hang, $gio, $km, $override = null)
 	{
@@ -217,10 +224,10 @@ if(!function_exists('dt_mb_lower'))
 		$monSet = dt_mon_lythuyet();
 		$tongMon = count($monSet);
 		$by = array();
-		$rows = $d->rawQuery("select mon, tien_do, diem_kt from #_dt_lythuyet where id_khoa = ? and cccd = ?", array($idKhoa, $cccd));
-		foreach($rows as $row) $by[$row['mon']] = dt_lythuyet_dat($row['tien_do'], $row['diem_kt']);
+		$rows = $d->rawQuery("select * from #_dt_lythuyet where id_khoa = ? and cccd = ?", array($idKhoa, $cccd));
+		foreach($rows as $row) $by[$row['mon']] = dt_lythuyet_dat($row['tien_do'], $row['diem_kt'], $row['mon'], $row['xet_diem_kt'] ?? 0);
 		$mophong = $d->rawQueryOne("select tien_do from #_dt_mophong where id_khoa = ? and cccd = ? limit 0,1", array($idKhoa, $cccd));
-		if($mophong) $by['mophong'] = dt_lythuyet_dat($mophong['tien_do'], 0);
+		if($mophong) $by['mophong'] = dt_lythuyet_dat($mophong['tien_do'], 0, 'mophong');
 		$soDat = 0; $soCo = 0;
 		foreach($monSet as $mon => $label)
 			if(isset($by[$mon])) { $soCo++; $soDat += $by[$mon]; }
@@ -404,7 +411,7 @@ if(!function_exists('dt_mb_lower'))
 	{
 		global $d;
 		$idKhoa = (int)$hv['id_khoa']; $cccd = $hv['cccd'];
-		$rows = $d->rawQuery("select mon, tien_do, diem_kt, dat from #_dt_lythuyet where id_khoa = ? and cccd = ?", array($idKhoa, $cccd));
+		$rows = $d->rawQuery("select * from #_dt_lythuyet where id_khoa = ? and cccd = ?", array($idKhoa, $cccd));
 		$by = array();
 		foreach($rows as $rw) $by[$rw['mon']] = $rw;
 		$mophong = $d->rawQueryOne("select tien_do from #_dt_mophong where id_khoa = ? and cccd = ? limit 0,1", array($idKhoa, $cccd));
@@ -414,7 +421,8 @@ if(!function_exists('dt_mb_lower'))
 		{
 			if(!isset($by[$mk])) { $out[$mk] = array('label' => $lbl, 'trang_thai' => 'chua_du_lieu'); continue; }
 			$rw = $by[$mk];
-			if(dt_lythuyet_dat($rw['tien_do'], $rw['diem_kt'])) { $out[$mk] = array('label' => $lbl, 'trang_thai' => 'dat'); continue; }
+			$tt = dt_lythuyet_trang_thai($rw['tien_do'], $rw['diem_kt'], $mk, $rw['xet_diem_kt'] ?? 0);
+			if($tt !== 'chua_dat') { $out[$mk] = array('label' => $lbl, 'trang_thai' => $tt); continue; }
 			if($mk !== 'mophong' && (float)$rw['diem_kt'] <= 0) $out[$mk] = array('label' => $lbl, 'trang_thai' => 'chua_kiem_tra');
 			else $out[$mk] = array('label' => $lbl, 'trang_thai' => 'chua_dat');
 		}
@@ -430,6 +438,7 @@ if(!function_exists('dt_mb_lower'))
 		{
 			if($m['trang_thai'] === 'dat') continue;
 			if($m['trang_thai'] === 'chua_kiem_tra') $tag = 'chưa kiểm tra';
+			elseif($m['trang_thai'] === 'chua_dat_kt') $tag = 'chưa đạt kiểm tra';
 			elseif($m['trang_thai'] === 'chua_du_lieu') $tag = 'chưa có dữ liệu';
 			else $tag = 'chưa đạt';
 			$parts[] = $m['label'].': '.$tag;

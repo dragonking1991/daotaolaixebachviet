@@ -6,12 +6,12 @@ require_once SOURCES.'cabin/daotao_link.php';
 switch($act)
 {
 	case "man":
-		if(cabin_permission_denied(array('cabin_man', 'product_man_cabin'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		if(cabin_permission_denied(array('cabin_man', 'product_man_cabin', 'cabin_add'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
 		get_items_cabin();
 		$template = "cabin/man/items";
 		break;
 	case "add":
-		if(cabin_permission_denied(array('cabin_man', 'product_man_cabin'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		if(cabin_permission_denied(array('cabin_add'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
 		get_items_cabin();
 		$template = "cabin/man/items";
 		break;
@@ -21,10 +21,16 @@ switch($act)
 		$template = "cabin/man/items";
 		break;
 	case "save":
-		if(cabin_permission_denied(array('cabin_man', 'product_man_cabin'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
-		$cabinSaveSync = (bool)cabin_dt_parse_ids($_POST['dt_khoa_ids'] ?? array());
-		ops_track('cabin', $cabinSaveSync ? 'syncDaotao' : $act, $cabinSaveSync ? 'lưu khóa + lấy học viên từ khóa đào tạo' : '');
-		save_item_cabin();
+		$cabinCourseId = filter_var($_POST['id'] ?? 0, FILTER_VALIDATE_INT, array('options' => array('min_range' => 0)));
+		if($cabinCourseId === false) $func->transfer("Khóa học cabin không hợp lệ", "index.php?com=cabin&act=man", false);
+		$cabinCanManage = !cabin_permission_denied(array('cabin_man', 'product_man_cabin'));
+		if($cabinCourseId > 0 ? !$cabinCanManage : cabin_permission_denied(array('cabin_add')))
+			$func->transfer("Bạn không có quyền lưu khóa học cabin", "index.php?com=cabin&act=man", false);
+		$cabinTrainingIds = cabin_dt_parse_ids($_POST['dt_khoa_ids'] ?? array());
+		if($cabinTrainingIds && !$cabinCanManage)
+			$func->transfer("Bạn không có quyền lấy học viên từ khóa đào tạo", "index.php?com=cabin&act=man", false);
+		ops_track('cabin', $cabinTrainingIds ? 'syncDaotao' : $act, $cabinTrainingIds ? 'lưu khóa + lấy học viên từ khóa đào tạo' : '');
+		save_item_cabin($cabinCourseId, $cabinTrainingIds);
 		break;
 	case "syncDaotao":
 		if(cabin_permission_denied(array('cabin_man', 'product_man_cabin'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
@@ -186,8 +192,12 @@ function get_items_cabin()
 		. "(select count(*) from #_cabin_dangky dk where dk.id_khoahoc = k.id) as so_dang_ky "
 		. "from #_cabin_khoahoc k where k.hienthi >= 0 $where order by k.ngay_batdau desc, k.id desc $limit";
 	$items = $d->rawQuery($sql,$params);
-	cabin_dt_link_ensure_column();
-	$dtKhoaOptions = cabin_dt_khoa_options();
+	$dtKhoaOptions = array();
+	if(!cabin_permission_denied(array('cabin_man', 'product_man_cabin')))
+	{
+		cabin_dt_link_ensure_column();
+		$dtKhoaOptions = cabin_dt_khoa_options();
+	}
 	$sqlNum = "select count(*) as 'num' from #_cabin_khoahoc k where k.hienthi >= 0 $where";
 	$count = $d->rawQueryOne($sqlNum,$params);
 	$total = $count['num'];
@@ -217,7 +227,7 @@ function get_item_cabin()
 		$func->transfer("Dữ liệu không có thực", "index.php?com=cabin&act=man&p=".$curPage, false);
 }
 
-function save_item_cabin()
+function save_item_cabin($id, $dtKhoaIds)
 {
 	global $d, $func, $curPage, $login_admin;
 
@@ -273,8 +283,6 @@ function save_item_cabin()
 	if(!empty($hanDangKyValue) && strtotime($hanDangKyValue) > strtotime($data['ngay_ketthuc'].' 23:59:59'))
 		$func->transfer("Hạn đăng ký không được vượt quá ngày kết thúc khóa", "index.php?com=cabin&act=man&p=".$curPage, false);
 
-	$id = isset($_POST['id']) ? (int)htmlspecialchars($_POST['id']) : 0;
-
 	$holidays = array();
 	foreach((array)($_POST['ngay_nghi'] ?? array()) as $date)
 	{
@@ -291,7 +299,6 @@ function save_item_cabin()
 	if($d->getLastErrorCode() !== '00000') $func->transfer('Không tạo được cấu hình ngày nghỉ; chưa lưu khóa.', 'index.php?com=cabin&act=man', false);
 	$data['ngay_nghi'] = json_encode($holidays);
 
-	$dtKhoaIds = cabin_dt_parse_ids($_POST['dt_khoa_ids'] ?? array());
 	if(!cabin_dt_link_ensure_column())
 		$func->transfer('Không tạo được cột liên kết khóa đào tạo; chưa lưu khóa.', 'index.php?com=cabin&act=man', false);
 	$data['dt_khoa_ids'] = json_encode($dtKhoaIds);

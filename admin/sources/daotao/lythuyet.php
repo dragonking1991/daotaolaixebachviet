@@ -38,7 +38,7 @@ function dt_lythuyet_list()
 			$lt_mode = 'check';
 		}
 		$hvs = $d->rawQuery("select * from #_dt_hocvien where id_khoa = ? order by substring_index(hoten, ' ', -1) asc, hoten asc", array($id_khoa_sel));
-		$rows = $d->rawQuery("select id, id_khoa, cccd, mon, tien_do, diem_kt, dat, ngaytao, ngay_capnhat from #_dt_lythuyet where id_khoa = ?", array($id_khoa_sel));
+		$rows = $d->rawQuery("select id, id_khoa, cccd, mon, tien_do, diem_kt, dat, xet_diem_kt, ngaytao, ngay_capnhat from #_dt_lythuyet where id_khoa = ?", array($id_khoa_sel));
 		$mpRows = $d->rawQuery("select id_khoa, cccd, tien_do, dat from #_dt_mophong where id_khoa = ?", array($id_khoa_sel));
 	}
 	else
@@ -52,14 +52,15 @@ function dt_lythuyet_list()
 		if($ids)
 		{
 			$in = implode(',', array_map('intval', array_keys($ids)));
-			$rows = $d->rawQuery("select id, id_khoa, cccd, mon, tien_do, diem_kt, dat, ngaytao, ngay_capnhat from #_dt_lythuyet where id_khoa in ($in)");
+			$rows = $d->rawQuery("select id, id_khoa, cccd, mon, tien_do, diem_kt, dat, xet_diem_kt, ngaytao, ngay_capnhat from #_dt_lythuyet where id_khoa in ($in)");
 			$mpRows = $d->rawQuery("select id_khoa, cccd, tien_do, dat from #_dt_mophong where id_khoa in ($in)");
 		}
 	}
 	$byCccd = array();
 	foreach($rows as $rw)
 	{
-		$rw['dat'] = dt_lythuyet_dat($rw['tien_do'], $rw['diem_kt'], $rw['mon']);
+		$rw['trang_thai'] = dt_lythuyet_trang_thai($rw['tien_do'], $rw['diem_kt'], $rw['mon'], $rw['xet_diem_kt']);
+		$rw['dat'] = $rw['trang_thai'] === 'dat' ? 1 : 0;
 		$byCccd[$rw['id_khoa'].'|'.$rw['cccd']][$rw['mon']] = $rw;
 	}
 	foreach($mpRows as $rw)
@@ -192,7 +193,7 @@ function dt_lythuyet_upload_excel()
 		}
 		$idKhoa = (int)$hv['id_khoa'];
 
-		$denom = $hourOverride !== '' ? (float)$hourOverride : dt_lythuyet_denom($mon, $idKhoa);
+		$denom = $hourOverride !== '' ? (float)$hourOverride : dt_lythuyet_denom($mon, $idKhoa, (string)($hv['hang'] ?? ''));
 		if($online)
 			$tienDo = dt_lt_online_progress($row, $online, dt_lythuyet_parts($mon, $idKhoa));
 		elseif($mon === 'mophong')
@@ -204,10 +205,10 @@ function dt_lythuyet_upload_excel()
 		}
 		else $tienDo = dt_parse_number(dt_val($row, $map, 'tien_do'));
 		$diemKt = dt_parse_number(dt_val($row, $map, 'diem_kt'));
-		$dat = dt_lythuyet_dat($tienDo, $diemKt, $mon);
+		$dat = dt_lythuyet_dat($tienDo, $diemKt, $mon, 1);
 
 		$data = array('id_khoa' => $idKhoa, 'cccd' => $hv['cccd'], 'mon' => $mon,
-			'tien_do' => $tienDo, 'diem_kt' => $diemKt, 'dat' => $dat);
+			'tien_do' => $tienDo, 'diem_kt' => $diemKt, 'dat' => $dat, 'xet_diem_kt' => 1);
 
 		$exist = $d->rawQueryOne("select id from #_dt_lythuyet where id_khoa = ? and cccd = ? and mon = ? limit 0,1", array($idKhoa, $hv['cccd'], $mon));
 		if($exist && $exist['id']) { $d->where('id', $exist['id']); $d->update('dt_lythuyet', $data); }

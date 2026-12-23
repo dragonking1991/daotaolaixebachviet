@@ -49,19 +49,11 @@
 					<label>Hệ đào tạo</label>
 					<input type="text" class="form-control form-control-sm" name="data[he_daotao]" value="<?=$isEdit ? htmlspecialchars($item['he_daotao']) : ''?>">
 				</div>
-				<?php $ltHours = $isEdit ? (json_decode(dt_setting_get('lt_hours_'.(int)$item['id'], '{}'), true) ?: array()) : array(); ?>
 				<div class="border-top pt-3">
-					<h6>Số giờ tối đa lý thuyết</h6>
-					<div class="row">
-						<?php foreach(array('ky_thuat'=>'Kỹ thuật lái', 'cau_tao'=>'Cấu tạo', 'mophong'=>'Mô phỏng') as $mon=>$label): ?>
-						<div class="col-sm-4 form-group">
-							<label for="lt-hours-<?=$mon?>"><?=$label?></label>
-							<div class="input-group input-group-sm">
-								<input id="lt-hours-<?=$mon?>" type="number" name="lt_hours[<?=$mon?>]" class="form-control" min="0.01" step="0.01" placeholder="Mặc định <?=dt_lythuyet_denom($mon)?>" value="<?=htmlspecialchars((string)($ltHours[$mon] ?? ''), ENT_QUOTES, 'UTF-8')?>">
-								<div class="input-group-append"><span class="input-group-text">giờ</span></div>
-							</div>
-						</div>
-						<?php endforeach; ?>
+					<h6><i class="fas fa-calculator mr-1"></i>Mẫu số tính tiến độ lý thuyết (cố định theo hạng)</h6>
+					<div class="text-muted small">
+						Cấu tạo / Đạo đức: <?php $ltParts = array(); foreach(dt_lythuyet_denom_hang() as $h => $v) $ltParts[] = '<b>'.$h.'</b> '.$v['cau_tao'].' / '.$v['dao_duc'].' giờ'; echo implode(' · ', $ltParts); ?><br>
+						Kỹ thuật lái <?=dt_lythuyet_denom('ky_thuat')?> · Pháp luật P1 <?=dt_lythuyet_denom('phan_1')?> · P2 <?=dt_lythuyet_denom('phan_2')?> · P3 <?=dt_lythuyet_denom('phan_3')?> · Mô phỏng <?=dt_lythuyet_denom('mophong')?> giờ
 					</div>
 				</div>
 			</div>

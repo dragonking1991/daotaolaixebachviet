@@ -1008,6 +1008,10 @@
 	                        <label for="quyen-cabin-view" class="custom-control-label font-weight-normal">Xem danh sách</label>
 	                    </div>
 	                    <div class="custom-control custom-checkbox d-inline-block align-middle mb-2 mr-4 text-md">
+	                        <input type="checkbox" class="custom-control-input" name="dataQuyen[]" id="quyen-cabin-add" value="cabin_add" <?=(isset($ds_quyen) && in_array('cabin_add', $ds_quyen))?'checked':'';?>>
+	                        <label for="quyen-cabin-add" class="custom-control-label font-weight-normal">Tạo khóa Cabin</label>
+	                    </div>
+	                    <div class="custom-control custom-checkbox d-inline-block align-middle mb-2 mr-4 text-md">
 	                        <input type="checkbox" class="custom-control-input" name="dataQuyen[]" id="quyen-cabin-upload" value="cabin_upload" <?=(isset($ds_quyen) && in_array('cabin_upload', $ds_quyen))?'checked':'';?>>
 	                        <label for="quyen-cabin-upload" class="custom-control-label font-weight-normal">Import học viên</label>
 	                    </div>

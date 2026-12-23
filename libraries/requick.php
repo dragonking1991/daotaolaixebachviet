@@ -92,6 +92,9 @@
 						}
 						if($com == 'cabin')
 						{
+							if($act == 'man') $quyen_aliases[] = 'cabin_add';
+							if($act == 'save' && filter_var($_POST['id'] ?? 0, FILTER_VALIDATE_INT) !== 0)
+								$quyen_aliases = array_diff($quyen_aliases, array('cabin_add'));
 							if(in_array($act, array('man', 'add', 'edit', 'delete', 'data', 'saveData', 'deleteData', 'deleteAllData', 'ajaxData', 'dangky', 'full_dangky', 'autofill_dangky', 'add_dangky', 'edit_dangky', 'save_dangky', 'delete_dangky', 'exportExcel')))
 							{
 								$quyen_aliases[] = 'cabin_man';

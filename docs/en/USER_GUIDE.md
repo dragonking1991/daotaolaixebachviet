@@ -89,10 +89,10 @@ Each group has an "Import" link (`com=import&act=man&type=<type>`). On that scre
 ### 4.3 Cabin courses ("Quản lý khóa học cabin")
 
 1. "Danh sách khóa": create a course with its time window.
-2. "Import học viên": upload the student Excel file.
+2. "Import học viên": upload the student Excel file. Column F contains "Người nộp hồ sơ" (the applicant's file submitter), not the licence class.
 3. Students open `/dang-ky-hoc-cabin`, identify themselves with their CCCD, pick a free shift and press "Xác nhận đăng ký" (confirm booking).
 4. Staff can view, edit, auto-fill or delete bookings from the course's registration list (`act=dangky`).
-5. Instead of importing Excel, pick one or more Training courses in "Lấy danh sách học viên từ khóa đào tạo" on the cabin course form. Saving copies those courses' students into the cabin roster; save again after new students are added in Training.
+5. Instead of importing Excel, pick one or more Training courses in "Lấy danh sách học viên từ khóa đào tạo" on the cabin course form. Saving copies the students and their file submitter names from Training. For a linked course, use "Lấy lại danh sách từ khóa đào tạo" to refresh names or add new students without recreating existing bookings.
 
 ### 4.4 Payroll
 
@@ -162,7 +162,12 @@ The maximum file size is the smaller of the server's `upload_max_filesize` and `
    - "Giáo viên": includes a password reset for the teacher portal, retirement ("thanh lý") and salary ("lương").
    - "Xe tập lái": includes the repair log ("sửa chữa", with photos and status "Đang sửa"/"Hoàn tất") and vehicle retirement.
 3. **Theory**: progress and scores per subject.
-   - Import the online LT export as is: row 1 holds lesson titles plus "Ôn luyện" and "Kiểm tra", and row 2 holds "Tiến độ hoàn thành" (%). This is the same rule the online system uses:
+   - **LMS template (3 yellow columns), recommended:** one file per subject with "Mã đăng nhập", the yellow hour columns "Xem giáo trình", "Ôn luyện", "Kiểm tra", and "Điểm kiểm tra". The upload page picks the subject from the file name (e.g. "Cấu tạo-code", "pháp luật-P1 code", "Đạo đức-code").
+     - progress = (Xem + Ôn luyện + Kiểm tra) ÷ denominator × 100;
+     - denominators are fixed: Cấu tạo **B11 8, B1/C1 18**; Đạo đức **B11 14, B1/C1 20** (by the student's licence class, else the course's); Kỹ thuật lái 20; Phần 1 25; Phần 2 40; Phần 3 25; Mô phỏng 4 (the "Điểm" hour column). The old per-course "Số giờ tối đa lý thuyết" inputs were removed; saved `lt_hours_<id_khoa>` values are ignored;
+     - **Đạt** = progress ≥ 70 % **and** Điểm kiểm tra ≥ 5. Progress ≥ 70 % with a score below 5 shows **"Chưa đạt kiểm tra"** (badge "Chưa đạt KT"). Mô phỏng needs progress ≥ 70 % only.
+     - The score rule applies to rows imported from 23/12/2026 and to any row saved in the "Sửa Lý thuyết" form; they carry `dt_lythuyet.xet_diem_kt = 1`. Older rows keep the progress-only rule until the course is re-imported.
+   - Per-lesson online LT export (row 1 lesson titles plus "Ôn luyện" and "Kiểm tra", row 2 "Tiến độ hoàn thành" %) still works, using the same rule as the online system:
      - hours = Xem giáo trình hours × (lessons at 100 % ÷ all lessons) + Ôn luyện hours × Ôn luyện % + Kiểm tra hours × Kiểm tra %, with each part rounded to 2 decimals;
      - progress = hours ÷ total hours;
      - **Đạt** at 70 % or more. Simulation must be above 70 %.

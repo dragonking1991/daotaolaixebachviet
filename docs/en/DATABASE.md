@@ -122,7 +122,7 @@ Types are declared in [config-type-product.php](../../libraries/type/config-type
 | `table_dt_xe_thue` | Teacher vehicle booking ([xe_thue_lib.php](../../libraries/xe_thue_lib.php), auto-created): `id_xe`, `gv_key`, `gv_hoten`, `ngay`, `gio_tu`, `gio_den`, `ghi_chu`, `trang_thai` (`dang_ky` / `huy`), `nguoi_huy`. No two active bookings may overlap on the same vehicle and date |
 | `table_dt_gia_xd_ngay` | Daily fuel price ([gia_xd_ngay.php](../../admin/sources/daotao/gia_xd_ngay.php), auto-created): `ngay` (PK), `gia_xang`, `gia_dau`, `nguoi_nhap`. Payments use the average of the entered days from course start to end |
 | `table_dt_xe_suachua` | Vehicle repair log ([xe_suachua_lib.php](../../libraries/xe_suachua_lib.php)): `id_xe`, `trang_thai`, `chi_phi`, `anh_minh_chung` (JSON) |
-| `table_dt_lythuyet`, `table_dt_mophong` | Theory subjects and simulator progress per (`id_khoa`, `cccd`). For the online LT export, progress is weighted hours from `dt_lythuyet_parts()`; per-course splits are in `table_dt_setting` key `lt_parts_<id_khoa>` |
+| `table_dt_lythuyet`, `table_dt_mophong` | Theory subjects and simulator progress per (`id_khoa`, `cccd`). For the online LT export, progress is weighted hours from `dt_lythuyet_parts()`; per-course splits are in `table_dt_setting` key `lt_parts_<id_khoa>`. `xet_diem_kt` = 1 marks rows imported under the score rule (Điểm kiểm tra ≥ 5, migration `lythuyet_xet_diem_v1`); 0 = legacy progress-only rows |
 | `table_dt_cabin_kq` | Cabin results |
 | `table_dt_thuchanh_hinh` | Yard practice hours and km, `dat_override` |
 | `table_dt_dat_phien`, `table_dt_dat_override` | DAT on-road sessions (`ma_phien`, `gio_thuchanh`, `km`, `bien_so`) and manual pass flags |

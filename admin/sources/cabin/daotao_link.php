@@ -46,7 +46,7 @@ function cabin_dt_sync($cabinId, $khoaIds)
 	if($cabinId <= 0 || empty($khoaIds)) return $result;
 
 	$placeholders = implode(',', array_fill(0, count($khoaIds), '?'));
-	$students = $d->rawQuery("select hoten, ngaysinh, cccd, hang from #_dt_hocvien where id_khoa in ($placeholders) order by id_khoa, id", $khoaIds);
+	$students = $d->rawQuery("select hoten, ngaysinh, cccd, nguoi_gioithieu from #_dt_hocvien where id_khoa in ($placeholders) order by id_khoa, id", $khoaIds);
 
 	$byCccd = array();
 	foreach((array)$students as $student)
@@ -54,7 +54,7 @@ function cabin_dt_sync($cabinId, $khoaIds)
 		$cccd = preg_replace('/\D+/', '', (string)$student['cccd']);
 		$hoTen = trim((string)$student['hoten']);
 		if($hoTen === '' || strlen($cccd) < 9) { $result['skipped']++; continue; }
-		if(!isset($byCccd[$cccd])) $byCccd[$cccd] = array('hoten' => $hoTen, 'ngaysinh' => trim((string)$student['ngaysinh']), 'hang' => trim((string)$student['hang']));
+		if(!isset($byCccd[$cccd])) $byCccd[$cccd] = array('hoten' => $hoTen, 'ngaysinh' => trim((string)$student['ngaysinh']), 'nguoi_nop' => trim((string)$student['nguoi_gioithieu']));
 	}
 
 	$maxStt = $d->rawQueryOne("select max(stt) as m from #_product where type = 'cabin' and id_cabin_khoahoc = ?", array($cabinId));
@@ -67,7 +67,7 @@ function cabin_dt_sync($cabinId, $khoaIds)
 			'tenkhongdauvi' => $func->changeTitle($student['hoten']),
 			'ngaysinh' => $student['ngaysinh'],
 			'cccd' => $cccd,
-			'hang' => $student['hang'],
+			'hang' => $student['nguoi_nop'], // Cabin lưu người nộp hồ sơ trong cột hang cũ.
 			'type' => 'cabin',
 			'hienthi' => 1,
 			'id_cabin_khoahoc' => $cabinId

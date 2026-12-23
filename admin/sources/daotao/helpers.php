@@ -204,11 +204,22 @@ function dt_parse_datetime($v)
 
 /* ============================ Đánh giá kết quả ============================ */
 
-/* Tat ca cac mon dat khi tien do >= 70%. */
-function dt_lythuyet_dat($tienDo, $diemKt, $mon = '')
+/*
+ * Đạt khi tiến độ >= 70%. Dòng import theo luật mới ($xetDiemKt = 1) của 6 môn lý thuyết cần thêm điểm KT >= 5;
+ * mô phỏng và dữ liệu cũ chỉ xét tiến độ.
+ */
+function dt_lythuyet_dat($tienDo, $diemKt, $mon = '', $xetDiemKt = 0)
+{
+	return dt_lythuyet_trang_thai($tienDo, $diemKt, $mon, $xetDiemKt) === 'dat' ? 1 : 0;
+}
+
+/* dat | chua_dat (tiến độ < 70%) | chua_dat_kt (đủ tiến độ nhưng điểm KT < 5). */
+function dt_lythuyet_trang_thai($tienDo, $diemKt, $mon = '', $xetDiemKt = 0)
 {
 	$ng = dt_nguong_lythuyet();
-	return ((float)$tienDo >= $ng['tien_do']) ? 1 : 0;
+	if((float)$tienDo < $ng['tien_do']) return 'chua_dat';
+	if((int)$xetDiemKt === 1 && $mon !== 'mophong' && isset(dt_mon_lythuyet()[$mon]) && (float)$diemKt < $ng['diem_kt']) return 'chua_dat_kt';
+	return 'dat';
 }
 
 /*
@@ -339,7 +350,7 @@ function dt_cabin_pass($cabin)
 
 /**
  * Trạng thái từng môn lý thuyết của học viên (mô phỏng gộp chung trong nội dung lý thuyết).
- * @return array mon => ['label','trang_thai'] với trang_thai ∈ dat|chua_dat|chua_kiem_tra|chua_du_lieu
+ * @return array mon => ['label','trang_thai'] với trang_thai ∈ dat|chua_dat|chua_dat_kt|chua_kiem_tra|chua_du_lieu
  */
 function dt_lythuyet_mon_status($hv)
 {
@@ -347,7 +358,7 @@ function dt_lythuyet_mon_status($hv)
 	$idKhoa = (int)$hv['id_khoa'];
 	$cccd = $hv['cccd'];
 	$monSet = dt_mon_lythuyet_for_hang($hv['hang']);
-	$rows = $d->rawQuery("select mon, tien_do, diem_kt, dat from #_dt_lythuyet where id_khoa = ? and cccd = ?", array($idKhoa, $cccd));
+	$rows = $d->rawQuery("select mon, tien_do, diem_kt, dat, xet_diem_kt from #_dt_lythuyet where id_khoa = ? and cccd = ?", array($idKhoa, $cccd));
 	$by = array();
 	foreach($rows as $rw) $by[$rw['mon']] = $rw;
 	$mophong = $d->rawQueryOne("select tien_do, dat from #_dt_mophong where id_khoa = ? and cccd = ? limit 0,1", array($idKhoa, $cccd));
@@ -357,7 +368,8 @@ function dt_lythuyet_mon_status($hv)
 	{
 		if(!isset($by[$mk])) { $out[$mk] = array('label' => $lbl, 'trang_thai' => 'chua_du_lieu'); continue; }
 		$rw = $by[$mk];
-		if(dt_lythuyet_dat($rw['tien_do'], $rw['diem_kt'], $mk)) { $out[$mk] = array('label' => $lbl, 'trang_thai' => 'dat'); continue; }
+		$tt = dt_lythuyet_trang_thai($rw['tien_do'], $rw['diem_kt'], $mk, $rw['xet_diem_kt'] ?? 0);
+		if($tt !== 'chua_dat') { $out[$mk] = array('label' => $lbl, 'trang_thai' => $tt); continue; }
 		// Chưa đạt: điểm kiểm tra = 0 (và không phải mô phỏng) => chưa kiểm tra; còn lại => chưa đạt.
 		if($mk !== 'mophong' && (float)$rw['diem_kt'] <= 0) $out[$mk] = array('label' => $lbl, 'trang_thai' => 'chua_kiem_tra');
 		else $out[$mk] = array('label' => $lbl, 'trang_thai' => 'chua_dat');
@@ -374,6 +386,7 @@ function dt_lythuyet_cell_text($hv, $lyThuyetDat)
 	{
 		if($m['trang_thai'] === 'dat') continue;
 		if($m['trang_thai'] === 'chua_kiem_tra') $tag = 'chưa kiểm tra';
+		elseif($m['trang_thai'] === 'chua_dat_kt') $tag = 'chưa đạt kiểm tra';
 		elseif($m['trang_thai'] === 'chua_du_lieu') $tag = 'chưa có dữ liệu';
 		else $tag = 'chưa đạt';
 		$parts[] = $m['label'].': '.$tag;
@@ -411,9 +424,9 @@ function dt_student_summary($hv)
 	// Lý thuyết: nâng hạng (C/CE) cần 4 môn check; còn lại cần 7 môn.
 	$monSet = dt_mon_lythuyet_for_hang($hv['hang']);
 	$tongMon = count($monSet);
-	$ltRows = $d->rawQuery("select mon, tien_do, diem_kt from #_dt_lythuyet where id_khoa = ? and cccd = ?", array($idKhoa, $cccd));
+	$ltRows = $d->rawQuery("select mon, tien_do, diem_kt, xet_diem_kt from #_dt_lythuyet where id_khoa = ? and cccd = ?", array($idKhoa, $cccd));
 	$ltByMon = array();
-	foreach($ltRows as $rw) $ltByMon[$rw['mon']] = dt_lythuyet_dat($rw['tien_do'], $rw['diem_kt'], $rw['mon']);
+	foreach($ltRows as $rw) $ltByMon[$rw['mon']] = dt_lythuyet_dat($rw['tien_do'], $rw['diem_kt'], $rw['mon'], $rw['xet_diem_kt']);
 	$mophong = $d->rawQueryOne("select tien_do from #_dt_mophong where id_khoa = ? and cccd = ? limit 0,1", array($idKhoa, $cccd));
 	if($mophong) $ltByMon['mophong'] = dt_lythuyet_dat($mophong['tien_do'], 0, 'mophong');
 	$soDat = 0; $soCo = 0;

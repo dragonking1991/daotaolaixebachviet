@@ -102,7 +102,12 @@ function dt_crud_save()
 		else $value = htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 		$data[$field] = $value;
 	}
-	if($entity === 'lythuyet') $data['dat'] = dt_lythuyet_dat($data['tien_do'] ?? 0, $data['diem_kt'] ?? 0, $data['mon'] ?? '');
+	if($entity === 'lythuyet')
+	{
+		// Thêm/sửa tay luôn theo luật mới (cần điểm KT >= 5).
+		$data['xet_diem_kt'] = 1;
+		$data['dat'] = dt_lythuyet_dat($data['tien_do'] ?? 0, $data['diem_kt'] ?? 0, $data['mon'] ?? '', 1);
+	}
 	if($entity === 'cabinkq') $data['dat'] = (strpos(dt_norm_header($data['ghi_chu'] ?? ''), 'dapung') !== false && strpos(dt_norm_header($data['ghi_chu'] ?? ''), 'khong') === false) ? 1 : 0;
 	if(isset($data['gv_hoten'])) $data['gv_key'] = dt_gv_key($data['gv_hoten']);
 	if($entity === 'giaovien' && isset($data['hoten'])) $data['gv_key'] = dt_gv_key($data['hoten']);

@@ -46,9 +46,9 @@ function ik_specs()
 		),
 		'daotao.lythuyet' => array(
 			'title' => 'Lý thuyết / Mô phỏng', 'section' => 'lythuyet', 'upload' => 'index.php?com=daotao&act=uploadLythuyet', 'list' => 'index.php?com=daotao&act=lythuyet', 'system_export' => 'phần mềm học lý thuyết trực tuyến',
-			'required' => array('Mã đăng nhập / CCCD' => '', 'Tiến độ hoàn thành' => '%'),
-			'optional' => array('Điểm kiểm tra' => 'Thang 10', 'Xem giáo trình / Ôn luyện / Kiểm tra (giờ)' => 'Cột thời lượng theo môn'),
-			'notes' => array('Mỗi file một môn; hệ thống tự nhận môn theo tên file và cho chỉnh lại trước khi import.'),
+			'required' => array('Mã đăng nhập / CCCD' => '', 'Xem giáo trình / Ôn luyện / Kiểm tra (giờ)' => '3 cột vàng', 'Điểm kiểm tra' => 'Thang 10, đạt khi ≥ 5'),
+			'optional' => array('Tiến độ hoàn thành' => '% — chỉ dùng khi file thiếu 3 cột giờ'),
+			'notes' => array('Mỗi file một môn; hệ thống tự nhận môn theo tên file và cho chỉnh lại trước khi import.', 'Tiến độ = tổng 3 cột giờ / mẫu số (Cấu tạo, Đạo đức theo hạng). Mô phỏng: giờ / 4.'),
 		),
 		'daotao.cabin' => array(
 			'title' => 'Kết quả Cabin', 'section' => 'cabinkq', 'upload' => 'index.php?com=daotao&act=uploadCabin', 'list' => 'index.php?com=daotao&act=cabinkq', 'system_export' => 'phần mềm Cabin',

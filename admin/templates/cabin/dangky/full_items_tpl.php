@@ -167,11 +167,12 @@ $(document).ready(function(){
 		var idDangky = parseInt($(this).data('iddk') || 0, 10);
 		var editUrl = idDangky > 0 ? 'index.php?com=cabin&act=edit_dangky&id=' + idDangky + '&return_act=full_dangky' : '#';
 		var deleteUrl = idDangky > 0 ? 'index.php?com=cabin&act=delete_dangky&id=' + idDangky + '&return_act=full_dangky' : '#';
+		var submitter = $('<span>').text($(this).attr('data-hang') || '').html();
 		var html = '';
 		html += '<p class="mb-2"><strong>Họ tên:</strong> ' + ($(this).data('ten') || '') + '</p>';
 		html += '<p class="mb-2"><strong>CCCD:</strong> ' + ($(this).data('cccd') || '') + '</p>';
 		html += '<p class="mb-2"><strong>Ngày sinh:</strong> ' + ($(this).data('ngaysinh') || '') + '</p>';
-		html += '<p class="mb-2"><strong>Người nộp hồ sơ:</strong> ' + ($(this).data('hang') || '') + '</p>';
+		html += '<p class="mb-2"><strong>Người nộp hồ sơ:</strong> ' + submitter + '</p>';
 		html += '<hr>';
 		html += '<p class="mb-2"><strong>Ngày học:</strong> ' + ($(this).data('ngayhoc') || '') + '</p>';
 		html += '<p class="mb-0"><strong>Ca học:</strong> ' + ($(this).data('ca') || '') + ' (' + ($(this).data('gio') || '') + ')</p>';

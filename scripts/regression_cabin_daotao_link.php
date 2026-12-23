@@ -35,26 +35,30 @@ try
 		$khoaIds[$suffix] = (int)$d->getLastInsertId();
 	}
 	$students = array(
-		array('A', '079100000001', 'NGUYỄN VĂN MỘT', '01/02/1990', 'B'),
-		array('A', '079100000002', 'TRẦN THỊ HAI', '03/04/1991', 'B'),
-		array('B', '079100000003', 'LÊ VĂN BA', '05/06/1992', 'C1'),
-		array('B', '079100000001', 'NGUYỄN VĂN MỘT', '01/02/1990', 'B'),
+		array('A', '079100000001', 'NGUYỄN VĂN MỘT', '01/02/1990', 'B1', 'PHẠM THỊ THU'),
+		array('A', '079100000002', 'TRẦN THỊ HAI', '03/04/1991', 'B1', 'VŨ VĂN SƠN'),
+		array('B', '079100000003', 'LÊ VĂN BA', '05/06/1992', 'C1', ''),
+		array('B', '079100000001', 'NGUYỄN VĂN MỘT', '01/02/1990', 'B1', 'PHẠM THỊ THU'),
 	);
 	foreach($students as $i => $s)
-		$d->insert('dt_hocvien', array('id_khoa' => $khoaIds[$s[0]], 'ma_hv' => $tag.'-'.$i, 'cccd' => $s[1], 'hoten' => $s[2], 'ngaysinh' => $s[3], 'hang' => $s[4], 'ngaytao' => time()));
+		$d->insert('dt_hocvien', array('id_khoa' => $khoaIds[$s[0]], 'ma_hv' => $tag.'-'.$i, 'cccd' => $s[1], 'hoten' => $s[2], 'ngaysinh' => $s[3], 'hang' => $s[4], 'nguoi_gioithieu' => $s[5], 'ngaytao' => time()));
 
 	$d->insert('cabin_khoahoc', array('ten' => 'Cabin '.$tag, 'ngay_batdau' => '2026-12-01', 'ngay_ketthuc' => '2026-12-31', 'suc_chua_ca' => 3, 'ngaytao' => time(), 'hienthi' => 1));
 	$cabinId = (int)$d->getLastInsertId();
-	$d->insert('product', array('tenvi' => 'TRẦN THỊ HAI (cũ)', 'cccd' => '079100000002', 'type' => 'cabin', 'id_cabin_khoahoc' => $cabinId, 'hienthi' => 1, 'stt' => 9, 'ngaytao' => 1));
-	$d->insert('product', array('tenvi' => 'HỌC VIÊN NHẬP TAY', 'cccd' => '079100000099', 'type' => 'cabin', 'id_cabin_khoahoc' => $cabinId, 'hienthi' => 1, 'stt' => 1, 'ngaytao' => 1));
+	$d->insert('product', array('tenvi' => 'TRẦN THỊ HAI (cũ)', 'cccd' => '079100000002', 'hang' => 'B1', 'type' => 'cabin', 'id_cabin_khoahoc' => $cabinId, 'hienthi' => 1, 'stt' => 9, 'ngaytao' => 1));
+	$existingId = (int)$d->getLastInsertId();
+	$d->insert('product', array('tenvi' => 'HỌC VIÊN NHẬP TAY', 'cccd' => '079100000099', 'hang' => 'TÊN NHẬP TAY', 'type' => 'cabin', 'id_cabin_khoahoc' => $cabinId, 'hienthi' => 1, 'stt' => 1, 'ngaytao' => 1));
 
 	$result = cabin_dt_sync($cabinId, array($khoaIds['A'], $khoaIds['B']));
 	cl_check($result['added'] === 2 && $result['updated'] === 1, 'Sync adds new CCCDs once and updates existing, got '.json_encode($result));
-	$rows = $d->rawQuery("select cccd, tenvi, ngaysinh, hang from #_product where type = 'cabin' and id_cabin_khoahoc = ? order by cccd", array($cabinId));
+	$rows = $d->rawQuery("select id, cccd, tenvi, ngaysinh, hang from #_product where type = 'cabin' and id_cabin_khoahoc = ? order by cccd", array($cabinId));
 	cl_check(count($rows) === 4, 'Cabin course has 4 students (3 linked + 1 manual), got '.count($rows));
 	$byCccd = array_column($rows, null, 'cccd');
 	cl_check($byCccd['079100000002']['tenvi'] === 'TRẦN THỊ HAI' && $byCccd['079100000002']['ngaysinh'] === '03/04/1991', 'Existing cabin student refreshed from training data');
-	cl_check($byCccd['079100000003']['hang'] === 'C1' && isset($byCccd['079100000099']), 'New student carries hạng; manual student kept');
+	cl_check((int)$byCccd['079100000002']['id'] === $existingId && $byCccd['079100000002']['hang'] === 'VŨ VĂN SƠN', 'Re-sync replaces the old licence code with the submitter without replacing the roster row');
+	cl_check($byCccd['079100000001']['hang'] === 'PHẠM THỊ THU', 'New cabin student receives the training submitter');
+	cl_check($byCccd['079100000003']['hang'] === '', 'Missing submitter stays blank even when a licence class is present');
+	cl_check($byCccd['079100000099']['hang'] === 'TÊN NHẬP TAY', 'Unmatched manual submitter is unchanged');
 	echo "PASS sync adds/updates without duplicates and keeps manual rows\n";
 
 	$again = cabin_dt_sync($cabinId, array($khoaIds['A'], $khoaIds['B']));

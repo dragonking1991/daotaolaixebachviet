@@ -396,7 +396,20 @@ function dt_ensure_tables()
 		dt_tc_migrate_hao_xang7();
 		dt_migration_mark('taichinh_hao_xang7_13_v1');
 	}
+	if(function_exists('dt_migration_applied') && !dt_migration_applied('lythuyet_xet_diem_v1'))
+	{
+		dt_ensure_lythuyet_xet_diem_col();
+		dt_migration_mark('lythuyet_xet_diem_v1');
+	}
 	$done = true;
+}
+
+/* Cờ xet_diem_kt = 1: dòng import theo luật mới (cần điểm KT >= 5); dữ liệu cũ = 0 giữ luật chỉ xét tiến độ. */
+function dt_ensure_lythuyet_xet_diem_col()
+{
+	global $d;
+	$exists = $d->rawQueryOne("select column_name from information_schema.columns where table_schema = database() and table_name = 'table_dt_lythuyet' and column_name = 'xet_diem_kt' limit 0,1");
+	if(!$exists) $d->rawQuery("ALTER TABLE table_dt_lythuyet ADD COLUMN `xet_diem_kt` TINYINT(1) NOT NULL DEFAULT 0");
 }
 
 /* SĐT và biển số xe tập của học viên (cột "Số điện thoại", "Xe" trong file BC1). */

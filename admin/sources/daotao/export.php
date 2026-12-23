@@ -349,7 +349,7 @@ function dt_lythuyet_export()
 	$rk = $d->rawQueryOne("select hang from #_dt_khoa where id = ?", array($idKhoa));
 	$dsMon = dt_mon_lythuyet_for_hang($rk ? $rk['hang'] : '');
 	$hvs = $d->rawQuery("select * from #_dt_hocvien where id_khoa = ? order by substring_index(hoten, ' ', -1) asc, hoten asc", array($idKhoa));
-	$rows = $d->rawQuery("select cccd, mon, tien_do, diem_kt, dat, ngaytao, ngay_capnhat from #_dt_lythuyet where id_khoa = ?", array($idKhoa));
+	$rows = $d->rawQuery("select cccd, mon, tien_do, diem_kt, dat, xet_diem_kt, ngaytao, ngay_capnhat from #_dt_lythuyet where id_khoa = ?", array($idKhoa));
 	$byCccd = array();
 	foreach($rows as $rw) $byCccd[$rw['cccd']][$rw['mon']] = $rw;
 
@@ -377,11 +377,12 @@ function dt_lythuyet_export()
 		foreach($dsMon as $mk => $lbl)
 		{
 			$m = isset($monData[$mk]) ? $monData[$mk] : null;
-			$datMon = ($m && dt_lythuyet_dat($m['tien_do'], $m['diem_kt'], $mk));
+			$ttMon = $m ? dt_lythuyet_trang_thai($m['tien_do'], $m['diem_kt'], $mk, $m['xet_diem_kt'] ?? 0) : '';
+			$datMon = $ttMon === 'dat';
 			if($datMon) $soDat++;
 			$cells[] = $m ? (float)$m['tien_do'] : '';
 			$cells[] = $m ? (float)$m['diem_kt'] : '';
-			$cells[] = !$m ? 'Chưa có dữ liệu' : ($datMon ? 'Đạt' : 'Chưa đạt');
+			$cells[] = !$m ? 'Chưa có dữ liệu' : ($datMon ? 'Đạt' : ($ttMon === 'chua_dat_kt' ? 'Chưa đạt kiểm tra' : 'Chưa đạt'));
 			if(!$datMon) $redRel[] = $baseCols + $mi * 3 + 2;
 			$mi++;
 		}

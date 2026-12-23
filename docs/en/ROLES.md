@@ -98,7 +98,7 @@ flowchart TD
 | Request | Accepted permissions |
 |---|---|
 | `act=save` / `save_xxx` | `com_add[_xxx][_type]` **or** `com_edit[_xxx][_type]`. Plain `save` also accepts `com_capnhat_type`; `save_static` also accepts `com_photo_static_type`; `save_copy` is handled like `save` |
-| `com=cabin` | `cabin_man`, `product_man_cabin`; uploads: `cabin_upload`, `import_man_cabin` |
+| `com=cabin` | `cabin_man`, `product_man_cabin`; list and course creation: `cabin_add`; uploads: `cabin_upload`, `import_man_cabin` |
 | `com=hoadon` | `hoadon_man`, `hoadon_delete`, `hoadon_view`, `xangdau_ketoan_check`, `cabin_man`, `product_man_cabin`, `order_man`; uploads: `hoadon_upload`, `cabin_upload`, `import_man_cabin` |
 | `com=xangdau` | Any of `xangdau_man`, `hoadon_man`, `order_man`, `product_man_cabin`, `xangdau_ketoan_check`, `xangdau_view`, `xangdau_import`, `xangdau_duyet`, `xangdau_xoa`, `xangdau_config` |
 | `com=daotao` | `daotao_man`, `daotao_upload`, `daotao_import`, `daotao_tracuu`, `product_man_cabin`, or any `daotao_*` permission |
@@ -122,7 +122,7 @@ The gate is only the first check. Modules then check permissions per action: `us
 | Permission groups | `user` | `user_permission_group`, `user_add_permission_group`, `user_edit_permission_group`, `user_delete_permission_group` |
 | News / pages / photos / products | `news`, `static`, `photo`, `product` … | `<com>_<act>_<type>`, e.g. `news_man_tin-tuc`, `static_capnhat_gioi-thieu` |
 | Exam sessions | `kysathach` | `kysathach_man`, `kysathach_upload` |
-| Cabin schedule | `cabin` | `cabin_man` / `product_man_cabin`, uploads `cabin_upload` / `import_man_cabin` |
+| Cabin schedule | `cabin` | `cabin_man` / `product_man_cabin`; `cabin_add` ("Tạo khóa Cabin") opens the course list and creates a new course, but does not permit editing, deleting, importing or syncing students; uploads `cabin_upload` / `import_man_cabin` |
 | General invoices | `hoadon` | `hoadon_man`, `hoadon_view`, `hoadon_delete`, `hoadon_upload` (plus the aliases above) |
 | Training | `daotao` | See §5 |
 | Fuel cost | `xangdau` | See §6 |
