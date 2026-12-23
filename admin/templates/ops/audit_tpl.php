@@ -6,7 +6,7 @@ $opsUndoId = isset($ops_undo_id) ? (int)$ops_undo_id : 0;
 $opsIcon = function($path) { return '<svg class="mr-1" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="vertical-align:-2px">'.$path.'</svg>'; };
 ?>
 <section class="content-header text-sm">
-	<div class="container-fluid">
+	<div class="container-fluid clearfix">
 		<ol class="breadcrumb float-sm-left">
 			<li class="breadcrumb-item"><a href="index.php">Bảng điều khiển</a></li>
 			<li class="breadcrumb-item"><a href="index.php?com=<?=$opsCom?>"><?=htmlspecialchars($ops_config['title'])?></a></li>

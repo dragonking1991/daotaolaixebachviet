@@ -72,6 +72,11 @@ try
 	ct_check($an['so_hv'] === 2 && $an['tu_sum'] == 1000000 && $an['tt_sum'] == 2500000 && $an['tong'] == 3500000, 'Lê An approved totals, got '.json_encode($an));
 	ct_check($an['cho_chi'] == 1500000, 'Lê An still to pay = approved minus already paid, got '.$an['cho_chi']);
 	ct_check($rows[1]['tt_sum'] == 0 && $rows[1]['tong'] == 700000, 'Unapproved payment of Trần Bình excluded');
+	ct_check($an['cho_duyet'] == 0 && $rows[1]['cho_duyet'] == 900000, 'Pending (chờ duyệt) amount per teacher shown before approving, got '.json_encode($rows[1]));
+	$d->insert('dt_hocvien', array('id_khoa' => $khoaId, 'ma_hv' => $tag.'-9', 'cccd' => '079199999999', 'hoten' => 'HV CHỜ', 'gv_hoten' => 'Võ Chờ', 'hang' => 'B', 'ngaytao' => time()));
+	$d->insert('dt_taichinh', array('id_hocvien' => (int)$d->getLastInsertId(), 'loai' => 'tam_ung', 'ngay' => '2026-12-01', 'so_tien' => 400000, 'request_key' => $tag.'p', 'ngaytao' => time()));
+	$pending = array_values(array_filter(dt_finance_approved_by_teacher($khoaId), function($r) { return $r['gv_hoten'] === 'Võ Chờ'; }));
+	ct_check(count($pending) === 1 && $pending[0]['cho_duyet'] == 400000 && $pending[0]['tong'] == 0, 'Teacher with only pending entries is listed, got '.json_encode($pending, JSON_UNESCAPED_UNICODE));
 	ct_check(dt_finance_approved_by_teacher(0) === array(), 'No course gives empty list');
 	echo "PASS đào tạo: tổng đã duyệt theo GV trong khóa\n";
 }

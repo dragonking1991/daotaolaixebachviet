@@ -6,6 +6,7 @@ require_once LIBRARIES.'daotao_gv_auth.php';
 require_once LIBRARIES.'payroll_monthly.php';
 require_once LIBRARIES.'lichon_lib.php';
 require_once LIBRARIES.'xe_thue_lib.php';
+require_once LIBRARIES.'gv_taichinh_lib.php';
 
 function dt_gv_badge($ok)
 {
@@ -452,13 +453,17 @@ $dtKhoaList = array();
 $dtHistory = array();
 $dtPayroll = null;
 $dtRequestedTab = $_REQUEST['tab'] ?? '';
-$dtTab = in_array($dtRequestedTab, array('luong', 'xe', 'thuexe', 'lichon', 'sathach', 'xd'), true) ? $dtRequestedTab : 'daotao';
+$dtTab = in_array($dtRequestedTab, array('luong', 'xe', 'thuexe', 'lichon', 'sathach', 'xd', 'taichinh'), true) ? $dtRequestedTab : 'daotao';
 $dtThueXeVehicles = array();
 $dtThueXeMine = array();
 $dtThueXeDay = array();
 $dtThueXeForm = isset($dtThueXeForm) && is_array($dtThueXeForm) ? $dtThueXeForm : array();
 $dtThueXeNgay = is_scalar($_GET['ngay_xe'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$_GET['ngay_xe']) ? (string)$_GET['ngay_xe'] : (string)($dtThueXeForm['ngay'] ?? date('Y-m-d'));
 $dtLoDots = array();
+$dtTcRows = array();
+$dtTcCourses = array();
+$dtTcKhoa = is_scalar($_GET['tc_khoa'] ?? null) ? (int)$_GET['tc_khoa'] : 0;
+$dtTcSummary = dt_portal_taichinh_summary(array());
 $dtLoOpen = 0;
 $dtFilterKhoa = isset($_REQUEST['khoa']) ? (int)$_REQUEST['khoa'] : 0;
 $dtFilterKw = isset($_REQUEST['kw']) ? trim((string)$_REQUEST['kw']) : '';
@@ -535,6 +540,26 @@ elseif($dtGv && $dtTab === 'xd')
 		{
 			error_log('Teacher XD payment lookup failed: '.$error->getMessage());
 			$dtGvErr = 'Chưa thể tải danh sách thanh toán XD. Vui lòng thử lại sau.';
+		}
+	}
+}
+elseif($dtGv && $dtTab === 'taichinh')
+{
+	if(empty($dtGv['must_change']))
+	{
+		try
+		{
+			$dtTcRows = dt_portal_taichinh_rows($dtGv['gv_key'] ?? '');
+			foreach($dtTcRows as $row) $dtTcCourses[(int)$row['id_khoa']] = trim((string)$row['ma_khoa'].' '.(string)$row['ten_khoa']);
+			if($dtTcKhoa > 0 && !isset($dtTcCourses[$dtTcKhoa])) $dtTcKhoa = 0;
+			if($dtTcKhoa > 0) $dtTcRows = array_values(array_filter($dtTcRows, function($row) use ($dtTcKhoa) { return (int)$row['id_khoa'] === $dtTcKhoa; }));
+			$dtTcSummary = dt_portal_taichinh_summary($dtTcRows);
+		}
+		catch(InvalidArgumentException $error) { $dtGvErr = $error->getMessage(); }
+		catch(RuntimeException $error)
+		{
+			error_log('Teacher finance lookup failed: '.$error->getMessage());
+			$dtGvErr = 'Chưa thể tải tạm ứng / thanh toán. Vui lòng thử lại sau.';
 		}
 	}
 }

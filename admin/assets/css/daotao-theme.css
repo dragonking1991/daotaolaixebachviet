@@ -558,16 +558,14 @@ body.com-daotao .dt-summary-score { color: var(--dt-ink); font-size: 1rem; font-
 	body.com-daotao .dt-summary-progress { min-width: 350px; }
 }
 
-/* Danh sách lý thuyết: gộp 6 môn thành lưới chip 2 cột (thay 6 cột riêng). */
+/* Danh sách lý thuyết: cột 1 là checkbox; cột kết quả 7 môn chiếm phần lớn, lưới tự giãn số cột theo bề rộng. */
 body.com-daotao table.dt-lythuyet-list { min-width: 900px; }
-body.com-daotao table.dt-lythuyet-list thead th:nth-child(1) { width: 24%; }
-body.com-daotao table.dt-lythuyet-list thead th:nth-child(2) { width: 60%; }
-body.com-daotao table.dt-lythuyet-list thead th:nth-child(3) { width: 16%; }
+body.com-daotao table.dt-lythuyet-list thead th:nth-child(1) { width: 34px; }
+body.com-daotao table.dt-lythuyet-list thead th:nth-child(2) { width: 20%; }
+body.com-daotao table.dt-lythuyet-list thead th:nth-child(4) { width: 11%; }
 body.com-daotao table.dt-lythuyet-list tbody td { vertical-align: top; }
-body.com-daotao .dt-ly-modules { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
-body.com-daotao .dt-ly-module { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-top: 1px solid #f1f3f8; min-width: 0; }
-body.com-daotao .dt-ly-modules > .dt-ly-module:nth-child(1),
-body.com-daotao .dt-ly-modules > .dt-ly-module:nth-child(2) { border-top: none; }
+body.com-daotao .dt-ly-modules { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px 10px; }
+body.com-daotao .dt-ly-module { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; background: #f8fafc; border: 1px solid #eef1f6; border-radius: 6px; min-width: 0; }
 body.com-daotao .dt-ly-label { color: #475569; font-size: .78rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.com-daotao .dt-ly-val { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; flex-shrink: 0; }
 body.com-daotao .dt-ly-val a { text-decoration: none; }
@@ -577,7 +575,6 @@ body.com-daotao .dt-ly-add { color: #94a3b8; font-size: .74rem; font-weight: 600
 body.com-daotao .dt-ly-add:hover { color: var(--dt-blue-2); }
 @media (max-width: 767px) {
 	body.com-daotao .dt-ly-modules { grid-template-columns: 1fr; }
-	body.com-daotao .dt-ly-modules > .dt-ly-module:nth-child(2) { border-top: 1px solid #f1f3f8; }
 }
 
 /* Persistent import feedback, positioned under the breadcrumb by daotao.js. */

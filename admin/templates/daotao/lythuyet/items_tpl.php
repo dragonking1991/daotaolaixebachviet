@@ -146,4 +146,4 @@
 		</div>
 	</div>
 </section>
-<style>.dt-ly-module.is-chuadat{background:#fff0f0;border-radius:4px;} .dt-ly-module.is-chuadat .dt-ly-label{color:#c0392b;}</style>
+<style>.dt-ly-module.is-chuadat{background:#fff0f0;border-color:#fde2e2;} .dt-ly-module.is-chuadat .dt-ly-label{color:#c0392b;}</style>

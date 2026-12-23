@@ -67,6 +67,7 @@
 			<a href="cong-giao-vien" class="<?=$dtTab==='daotao'?'is-active':''?>"><i class="fas fa-user-graduate" aria-hidden="true"></i> Đào tạo</a>
 			<a href="cong-giao-vien?tab=sathach" class="<?=$dtTab==='sathach'?'is-active':''?>"><svg class="dt-gv-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2m1 10 2 2 4-4"/></svg> Kết quả sát hạch</a>
 			<a href="cong-giao-vien?tab=xd" class="<?=$dtTab==='xd'?'is-active':''?>"><svg class="dt-gv-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 22h12M4 9h10M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0V9.83a2 2 0 0 0-.59-1.42L18 5"/></svg> Thanh toán XD</a>
+			<a href="cong-giao-vien?tab=taichinh" class="<?=$dtTab==='taichinh'?'is-active':''?>"><svg class="dt-gv-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg> Tạm ứng / Thanh toán</a>
 			<a href="cong-giao-vien?tab=luong" class="<?=$dtTab==='luong'?'is-active':''?>"><i class="fas fa-receipt" aria-hidden="true"></i> Lương</a>
 			<a href="cong-giao-vien?tab=xe" class="<?=$dtTab==='xe'?'is-active':''?>"><i class="fas fa-car" aria-hidden="true"></i> Xe phụ trách</a>
 			<a href="cong-giao-vien?tab=thuexe" class="<?=$dtTab==='thuexe'?'is-active':''?>"><i class="fas fa-calendar-plus" aria-hidden="true"></i> Thuê xe</a>
@@ -149,6 +150,49 @@
 						</tr>
 						<?php endforeach; ?>
 						<?php if(!$dtXdStudents): ?><tr><td colspan="6" class="dt-gv-sh-empty">Không có học viên bạn phụ trách trong đợt đã chọn.</td></tr><?php endif; ?>
+					</tbody>
+				</table>
+			</div>
+			<?php endif; ?>
+		</section>
+		<?php elseif($dtTab === 'taichinh'): $dtTcMoney = function($n) { return number_format((float)$n, 0, ',', '.'); }; $dtTcGroups = array('CK' => 'Chính khóa', 'BT' => 'Bổ túc', 'DAT' => 'DAT'); ?>
+		<section class="dt-gv-sathach dt-gv-tc">
+			<h2><svg class="dt-gv-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg> Tra cứu tạm ứng, thanh toán CK</h2>
+			<p>Các khoản tạm ứng / thanh toán đã được trung tâm duyệt cho học viên bạn phụ trách. “Chờ chi” là đã duyệt nhưng kế toán chưa chuyển khoản.</p>
+			<?php if($dtGvErr === ''): ?>
+			<div class="dt-gv-tc-sum">
+				<div><span>Tạm ứng</span><strong><?=$dtTcMoney($dtTcSummary['tam_ung'])?> đ</strong></div>
+				<div><span>Thanh toán</span><strong><?=$dtTcMoney($dtTcSummary['thanh_toan'])?> đ</strong></div>
+				<div class="is-ok"><span><svg class="dt-gv-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg> Đã chi</span><strong><?=$dtTcMoney($dtTcSummary['da_chi'])?> đ</strong></div>
+				<div class="is-wait"><span><svg class="dt-gv-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> Chờ chi</span><strong><?=$dtTcMoney($dtTcSummary['cho_chi'])?> đ</strong></div>
+			</div>
+			<?php if($dtTcCourses): ?>
+			<form method="get" action="cong-giao-vien" class="dt-gv-sh-filter">
+				<input type="hidden" name="tab" value="taichinh">
+				<label for="dt-gv-tc-khoa">Khóa</label>
+				<select id="dt-gv-tc-khoa" name="tc_khoa" onchange="this.form.submit()">
+					<option value="0">Tất cả khóa</option>
+					<?php foreach($dtTcCourses as $courseId => $courseLabel): ?><option value="<?=(int)$courseId?>"<?=(int)$courseId === $dtTcKhoa ? ' selected' : ''?>><?=htmlspecialchars($courseLabel)?></option><?php endforeach; ?>
+				</select>
+				<button type="submit"><svg class="dt-gv-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> Lọc</button>
+			</form>
+			<?php endif; ?>
+			<div class="dt-gv-sh-table">
+				<table>
+					<thead><tr><th>Ngày</th><th>Học viên / CCCD</th><th>Khóa</th><th>Nhóm</th><th>Loại</th><th>Số tiền (đ)</th><th>Trạng thái</th></tr></thead>
+					<tbody>
+						<?php foreach($dtTcRows as $row): ?>
+						<tr>
+							<td><?=htmlspecialchars(date('d/m/Y', strtotime($row['ngay'])))?></td>
+							<td class="dt-gv-student-cell"><?=htmlspecialchars($row['hoten'])?><span class="dt-gv-student-meta">CCCD: <?=htmlspecialchars($row['cccd'])?></span></td>
+							<td><?=htmlspecialchars($row['ma_khoa'])?></td>
+							<td><?=htmlspecialchars($dtTcGroups[$row['nhom']] ?? $row['nhom'])?></td>
+							<td><?=$row['loai'] === 'tam_ung' ? 'Tạm ứng' : 'Thanh toán'?></td>
+							<td class="dt-gv-money"><strong><?=$dtTcMoney($row['so_tien'])?></strong></td>
+							<td><?php if($row['trang_thai'] === 'da_chi'): ?><span class="dt-gv-tc-badge is-ok">Đã chi <?=date('d/m/Y', (int)$row['chi_luc'])?></span><?php else: ?><span class="dt-gv-tc-badge is-wait">Chờ chi</span><?php endif; ?></td>
+						</tr>
+						<?php endforeach; ?>
+						<?php if(!$dtTcRows): ?><tr><td colspan="7" class="dt-gv-sh-empty">Chưa có khoản tạm ứng / thanh toán nào được duyệt cho học viên bạn phụ trách.</td></tr><?php endif; ?>
 					</tbody>
 				</table>
 			</div>
@@ -548,6 +592,15 @@
 .dt-gv-svg { width: 18px; height: 18px; flex: 0 0 18px; }
 .dt-gv-sathach h2 { display: flex; align-items: center; gap: 8px; font-size: 20px; color: #172554; margin: 0 0 6px; }
 .dt-gv-sathach p { color: #64748b; font-size: 13px; }
+.dt-gv-tc-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
+.dt-gv-tc-sum > div { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; background: #fff; }
+.dt-gv-tc-sum span { display: flex; align-items: center; gap: 4px; color: #64748b; font-size: 13px; }
+.dt-gv-tc-sum strong { display: block; font-size: 18px; color: #0f172a; font-variant-numeric: tabular-nums; }
+.dt-gv-tc-sum .is-ok strong { color: #15803d; }
+.dt-gv-tc-sum .is-wait strong { color: #b45309; }
+.dt-gv-tc-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.dt-gv-tc-badge.is-ok { background: #dcfce7; color: #166534; }
+.dt-gv-tc-badge.is-wait { background: #fef3c7; color: #92400e; }
 .dt-gv-sh-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0; }
 .dt-gv-sh-filter label { margin: 0; color: #475569; font-weight: 700; }
 .dt-gv-sh-filter input { height: 40px; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 16px; }

@@ -13,7 +13,7 @@ function dt_tc_defaults()
 	$defaults = array(
 		'luong_A' => 2500, 'luong_B' => 2300, 'luong_C1' => 3000, 'luong_E' => 3300,
 		'km_b1_san' => 770, 'km_b1_td' => 40, 'km_b11_td' => 710, 'km_c1_san' => 795, 'km_c1_td' => 30, 'km_c_san' => 210,
-		'hao_xang' => 11, 'hao_xang_7' => 14, 'xe_mac_dinh' => 7, 'hao_dau' => 14, 'hinh_lit_gio' => 2, 'hinh_gio' => 10, 'hinh_don_gia' => 55000,
+		'hao_xang' => 11, 'hao_xang_7' => 13, 'xe_mac_dinh' => 7, 'hao_dau' => 14, 'hinh_lit_gio' => 2, 'hinh_gio' => 10, 'hinh_don_gia' => 55000,
 		'nhac_b' => 30, 'nhac_c' => 5, 'nhac_gan_day' => 180,
 	);
 	foreach(array_keys(dt_tc_hang_list()) as $hang)
@@ -28,6 +28,16 @@ function dt_tc_text_defaults()
 		'don_vi' => 'TRUNG TÂM GDNN BÁCH VIỆT', 'cong_ty' => 'CÔNG TY CPĐT TRÂM ANH GROUP',
 		'ky_giam_doc' => 'Nguyễn Quang Huy', 'ky_bp2' => 'Nguyễn Thị Thu Hà', 'ky_nguoi_lap' => 'Trần Thị Thanh Nhã',
 	);
+}
+
+/* Định mức xe 7 chỗ đổi 14 → 13 L/100km: chỉ sửa cấu hình đã lưu còn giữ mặc định cũ 14. */
+function dt_tc_migrate_hao_xang7()
+{
+	if(!function_exists('dt_setting_get')) return;
+	$saved = json_decode((string)dt_setting_get('taichinh_tinh', ''), true);
+	if(!is_array($saved) || !isset($saved['hao_xang_7']) || (float)$saved['hao_xang_7'] != 14) return;
+	$saved['hao_xang_7'] = 13;
+	dt_setting_set('taichinh_tinh', json_encode($saved, JSON_UNESCAPED_UNICODE));
 }
 
 function dt_tc_config()

@@ -13,7 +13,7 @@ $opsKind = function($name) {
 $opsToken = htmlspecialchars(admin_csrf_token());
 ?>
 <section class="content-header text-sm">
-	<div class="container-fluid">
+	<div class="container-fluid clearfix">
 		<ol class="breadcrumb float-sm-left">
 			<li class="breadcrumb-item"><a href="index.php">Bảng điều khiển</a></li>
 			<li class="breadcrumb-item"><a href="index.php?com=<?=$opsCom?>"><?=htmlspecialchars($ops_config['title'])?></a></li>

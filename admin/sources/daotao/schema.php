@@ -390,6 +390,12 @@ function dt_ensure_tables()
 		dt_ensure_hocvien_contact_cols();
 		dt_migration_mark('hocvien_contact_v1');
 	}
+	if(function_exists('dt_migration_applied') && !dt_migration_applied('taichinh_hao_xang7_13_v1'))
+	{
+		if(!function_exists('dt_tc_migrate_hao_xang7')) require_once __DIR__.'/taichinh_calc.php';
+		dt_tc_migrate_hao_xang7();
+		dt_migration_mark('taichinh_hao_xang7_13_v1');
+	}
 	$done = true;
 }
 

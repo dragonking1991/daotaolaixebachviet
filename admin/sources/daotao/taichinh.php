@@ -268,26 +268,27 @@ function dt_finance_approved_courses($course = 0)
 	return $rows;
 }
 
-/* Tổng đã duyệt của 1 khóa tách theo giáo viên, để đối chiếu trước khi chuyển khoản. */
+/* Tổng của 1 khóa tách theo giáo viên: chờ duyệt (xem trước khi duyệt) và đã duyệt / còn phải chuyển (trước khi chuyển khoản). */
 function dt_finance_approved_by_teacher($course)
 {
 	global $d;
 	$course = (int)$course;
 	if($course <= 0) return array();
 	$rows = (array)$d->rawQuery("select t.gv_hoten,count(distinct t.id_hocvien) as so_hv,
-		sum(case when t.loai='tam_ung' then t.so_tien else 0 end) as tu_sum,
-		sum(case when t.loai='thanh_toan' then t.so_tien else 0 end) as tt_sum,
-		sum(case when t.chi_luc=0 then t.so_tien else 0 end) as cho_chi
-		from (select f.id_hocvien,f.loai,f.so_tien,f.chi_luc,coalesce(nullif(h.gv_hoten,''),(select x.gv_hoten from #_xd_hocvien x where x.cccd=h.cccd and x.gv_hoten<>'' limit 1),'') as gv_hoten
+		sum(case when t.duyet_luc=0 then t.so_tien else 0 end) as cho_duyet,
+		sum(case when t.duyet_luc>0 and t.loai='tam_ung' then t.so_tien else 0 end) as tu_sum,
+		sum(case when t.duyet_luc>0 and t.loai='thanh_toan' then t.so_tien else 0 end) as tt_sum,
+		sum(case when t.duyet_luc>0 and t.chi_luc=0 then t.so_tien else 0 end) as cho_chi
+		from (select f.id_hocvien,f.loai,f.so_tien,f.duyet_luc,f.chi_luc,coalesce(nullif(h.gv_hoten,''),(select x.gv_hoten from #_xd_hocvien x where x.cccd=h.cccd and x.gv_hoten<>'' limit 1),'') as gv_hoten
 			from #_dt_taichinh f inner join #_dt_hocvien h on h.id=f.id_hocvien
-			where h.id_khoa=? and f.duyet_luc>0 and f.loai in ('tam_ung','thanh_toan')) t
+			where h.id_khoa=? and f.loai in ('tam_ung','thanh_toan')) t
 		group by t.gv_hoten", array($course));
-	if($d->getLastErrorCode() !== '00000') throw new RuntimeException('Không đọc được tổng đã duyệt theo giáo viên.');
+	if($d->getLastErrorCode() !== '00000') throw new RuntimeException('Không đọc được tổng theo giáo viên.');
 	foreach($rows as $i => $row)
 	{
 		$rows[$i]['gv_hoten'] = (string)$row['gv_hoten'];
 		$rows[$i]['so_hv'] = (int)$row['so_hv'];
-		foreach(array('tu_sum','tt_sum','cho_chi') as $k) $rows[$i][$k] = (float)$row[$k];
+		foreach(array('cho_duyet','tu_sum','tt_sum','cho_chi') as $k) $rows[$i][$k] = (float)$row[$k];
 		$rows[$i]['tong'] = $rows[$i]['tu_sum'] + $rows[$i]['tt_sum'];
 	}
 	usort($rows, function($a, $b) {
@@ -361,7 +362,7 @@ function dt_finance_list()
 	$finance_approved = dt_finance_approved_courses();
 	$finance_course_approved = null;
 	foreach($finance_approved as $approved) if($approved['id_khoa'] === $finance_course) $finance_course_approved = $approved;
-	$finance_course_teachers = $finance_course_approved ? dt_finance_approved_by_teacher($finance_course) : array();
+	$finance_course_teachers = $finance_course ? dt_finance_approved_by_teacher($finance_course) : array();
 	$finance_daily = dt_gia_xd_course_avg($finance_course);
 	$finance_daily_tu = dt_gia_xd_avg($finance_daily['from'], date('Y-m-d'));
 	$finance_source_course = trim((string)dt_req('source_khoa'));

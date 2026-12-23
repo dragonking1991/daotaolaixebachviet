@@ -199,8 +199,10 @@ The maximum file size is the smaller of the server's `upload_max_filesize` and `
     - Add entries, approve them, mark approved entries paid.
     - Preview the payment slip ("Xem trước phiếu thanh toán (chưa lưu)").
     - Export.
-    - The "Chi cho giáo viên trong khóa" panel lists, for the selected course, each teacher's approved advance, payment, total and amount still to transfer. Check it before making the bank transfer. The fuel module's "Lọc thanh toán" page has the same per-course totals ("Tổng chi theo khóa").
+    - "Duyệt" (single row) and "Duyệt N mục đã chọn" first open **"Xem nội dung chi trước khi duyệt"**: the selected entries grouped by teacher with each teacher's subtotal, the advance/payment split and the grand total. Nothing is approved until you press "Xác nhận duyệt"; "Quay lại" cancels.
+    - The "Chi cho giáo viên trong khóa" panel lists, for the selected course, each teacher's pending ("Chờ duyệt") amount, approved advance, payment, total and amount still to transfer. It shows as soon as the course has any entry. Check it before approving and before making the bank transfer. The fuel module's "Lọc thanh toán" page has the same per-course totals ("Tổng chi theo khóa").
     - Fuel price: the accountant enters daily prices in **"Giá xăng dầu theo ngày"** (`act=giaXd`; one date or a from/to range). Payments use the average of the entered days from course start (KG) to course end (MK); advances use KG to the advance date. X1/D1 and X2/D2 are no longer needed. A course with no daily price in its range falls back to X1/D1, X2/D2.
+    - Fuel use defaults: 4-seat car 11 L/100 km, 7-seat car 13 L/100 km (edit in "Cấu hình"). On update, a saved 7-seat value of 14 (the old default) is changed to 13 once; other custom values are kept.
 
 ### 5.4 Archive, audit, backups
 
@@ -222,6 +224,7 @@ The maximum file size is the smaller of the server's `upload_max_filesize` and `
   - "Đào tạo": your students with phone, training vehicle, course start (KG) and end (MK) dates; enter practice hours.
   - "Kết quả sát hạch": exam results by date ("Ngày sát hạch").
   - "Thanh toán XD": fuel-payment rounds ("Đợt thanh toán").
+  - "Tạm ứng / Thanh toán": advances and payments that admin has approved for your students (all groups CK/BT/DAT), with totals (advance, payment, "Đã chi" paid, "Chờ chi" approved but not yet transferred) and a course filter. Pending entries are not shown.
   - "Lương": salary by "Tháng" (month).
   - "Xe phụ trách": assigned vehicles, with "Thêm nhật ký" / "Lưu nhật ký" to add repair logs and "Cập nhật trạng thái" to update status.
   - "Thuê xe": book a training vehicle (licence plate · class · type) for a date and from/to time, with an optional note. Bookings that overlap another booking on the same vehicle are refused. Shows the day's booked vehicles and your own bookings; you can cancel your future bookings. Vehicle managers see every booking and per-vehicle totals in admin **"Lịch thuê xe GV"** (`act=thueXe`), where they can also cancel. The vehicle list comes from "Xe tập lái" (vehicles marked liquidated are hidden).
