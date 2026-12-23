@@ -153,9 +153,14 @@ function dt_lythuyet_upload_excel()
 		'kiem_tra_gio' => array('kiemtra'),
 	);
 	list($map, $score) = dt_detect_header($merged, $aliases, $contains);
+	$online = dt_lt_online_columns($sheet, $highestCol);
 	// Tiến độ = (Xem giáo trình + Ôn luyện + Kiểm tra) / mẫu số * 100 (Note LT); nếu thiếu 3 cột thì đọc cột 'Tiến độ hoàn thành'.
 	$have3 = isset($map['xem_giao_trinh']) && isset($map['on_luyen']) && isset($map['kiem_tra_gio']);
-	if($mon === 'mophong')
+	if($online)
+	{
+		if(!isset($map['cccd'])) dt_import_notice("Không nhận diện được cột 'Mã đăng nhập'.", $back, false);
+	}
+	elseif($mon === 'mophong')
 	{
 		if(!isset($map['cccd']) || (!isset($map['on_luyen']) && !isset($map['tien_do'])))
 			dt_import_notice("Không nhận diện được cột 'Mã đăng nhập' và tiến độ (Ôn luyện / Tiến độ hoàn thành) trong file mô phỏng.", $back, false);
@@ -188,7 +193,9 @@ function dt_lythuyet_upload_excel()
 		$idKhoa = (int)$hv['id_khoa'];
 
 		$denom = $hourOverride !== '' ? (float)$hourOverride : dt_lythuyet_denom($mon, $idKhoa);
-		if($mon === 'mophong')
+		if($online)
+			$tienDo = dt_lt_online_progress($row, $online, dt_lythuyet_parts($mon, $idKhoa));
+		elseif($mon === 'mophong')
 			$tienDo = (isset($map['on_luyen']) && $denom > 0) ? round(dt_parse_number(dt_val($row, $map, 'on_luyen')) / $denom * 100, 2) : dt_parse_number(dt_val($row, $map, 'tien_do'));
 		elseif($have3 && $denom > 0)
 		{
@@ -239,22 +246,50 @@ function dt_lythuyet_save_hours()
 	$back = 'index.php?com=daotao&act=lythuyet&id_khoa='.$idKhoa;
 	$course = $d->rawQueryOne('select id from #_dt_khoa where id = ?', array($idKhoa));
 	if(!$course) $func->transfer('Vui lòng chọn khóa để cấu hình giờ LT.', $back, false);
-	$hours = array();
-	foreach(array('ky_thuat', 'cau_tao', 'mophong') as $mon)
+	$hours = null;
+	if(isset($_POST['lt_hours']))
 	{
-		$value = trim((string)($_POST['lt_hours'][$mon] ?? ''));
-		if($value === '') continue;
-		if(!is_numeric($value) || !is_finite((float)$value) || (float)$value <= 0)
-			$func->transfer('Số giờ tối đa phải lớn hơn 0 hoặc để trống.', $back, false);
-		$hours[$mon] = (float)$value;
+		$hours = array();
+		foreach(array('ky_thuat', 'cau_tao', 'mophong') as $mon)
+		{
+			$value = trim((string)($_POST['lt_hours'][$mon] ?? ''));
+			if($value === '') continue;
+			if(!is_numeric($value) || !is_finite((float)$value) || (float)$value <= 0)
+				$func->transfer('Số giờ tối đa phải lớn hơn 0 hoặc để trống.', $back, false);
+			$hours[$mon] = (float)$value;
+		}
+	}
+	$parts = null;
+	if(isset($_POST['lt_parts']) && is_array($_POST['lt_parts']))
+	{
+		$parts = array();
+		$defaults = dt_lythuyet_parts_default();
+		foreach($defaults as $mon => $default)
+		{
+			$in = $_POST['lt_parts'][$mon] ?? array();
+			$values = array(); $custom = false;
+			foreach(array('xem', 'on', 'kt') as $i => $key)
+			{
+				$value = trim((string)($in[$key] ?? ''));
+				if($value === '') { $values[] = (float)$default[$i]; continue; }
+				if(!is_numeric($value) || !is_finite((float)$value) || (float)$value < 0)
+					$func->transfer('Giờ Xem giáo trình / Ôn luyện / Kiểm tra phải là số không âm hoặc để trống.', $back, false);
+				$values[] = (float)$value; $custom = true;
+			}
+			if(!$custom) continue;
+			if(array_sum($values) <= 0) $func->transfer('Tổng giờ của mỗi môn phải lớn hơn 0.', $back, false);
+			$parts[$mon] = $values;
+		}
 	}
 	$d->startTransaction();
-	dt_setting_set('lt_hours_'.$idKhoa, json_encode($hours));
+	if($hours !== null) dt_setting_set('lt_hours_'.$idKhoa, json_encode($hours));
+	if($parts !== null) dt_setting_set('lt_parts_'.$idKhoa, json_encode($parts));
 	if($d->transactionFailed() || $d->commit() === false)
 	{
 		$d->rollback();
 		$func->transfer('Không lưu được cấu hình giờ LT; chưa thay đổi dữ liệu.', $back, false);
 	}
+	dt_lythuyet_parts_reset_cache($idKhoa);
 	$func->transfer('Đã lưu giờ LT của khóa. Import lại kết quả để tính tiến độ theo cấu hình mới.', $back);
 }
 

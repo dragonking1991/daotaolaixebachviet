@@ -10,6 +10,7 @@ require_once SOURCES.'daotao/khoa.php';
 require_once SOURCES.'daotao/hocvien.php';
 require_once SOURCES.'daotao/xe.php';
 require_once SOURCES.'daotao/xe_suachua.php';
+require_once LIBRARIES.'xe_thue_lib.php';
 require_once SOURCES.'daotao/giaovien.php';
 require_once SOURCES.'daotao/lythuyet.php';
 require_once SOURCES.'daotao/dat_eligibility.php';
@@ -138,6 +139,9 @@ switch($act)
 	case 'approveTaichinhEntries': dt_guard(dt_p('taichinh','approve')); dt_finance_entry_approve(); break;
 	case 'payTaichinhApproved': dt_guard(dt_p('taichinh', ($_POST['loai'] ?? '') === 'thanh_toan' ? 'thanhtoan' : 'tamung')); dt_finance_mark_paid(); break;
 	case 'previewTaichinh': dt_guard(dt_p('taichinh','thanhtoan')); dt_finance_list(); dt_finance_preview(); $template='daotao/taichinh/items'; break;
+	case 'giaXd': dt_guard(dt_p('taichinh','view')); if(empty($_SESSION['dt_finance_csrf'])) $_SESSION['dt_finance_csrf'] = bin2hex(random_bytes(24)); $gia_xd_rows = dt_gia_xd_list(); $template='daotao/taichinh/giaxd'; break;
+	case 'saveGiaXd': dt_guard(dt_p('taichinh','edit')); dt_gia_xd_save(); break;
+	case 'deleteGiaXd': dt_guard(dt_p('taichinh','edit')); dt_gia_xd_delete(); break;
 	case 'saveTaichinhConfig': dt_guard(dt_p('taichinh','cauhinh')); dt_tc_config_save(); break;
 	case 'deleteTaichinhEntries': dt_guard(dt_p('taichinh','change')); dt_finance_entries_delete(); break;
 	case 'exportTaichinhMau': dt_guard(dt_p('taichinh','export')); dt_finance_export_mau(); break;
@@ -171,6 +175,8 @@ switch($act)
 
 	/* ---------- Xe ---------- */
 	case "xe":            dt_guard(dt_p('xe','view'));   dt_xe_list();         $template = "daotao/xe/items"; break;
+	case "thueXe":       dt_guard(dt_p('xe','view')); dt_xe_thue_admin_page(); $template = "daotao/xe/thuexe"; break;
+	case "thueXeHuy":    dt_guard(dt_p('xe','edit')); dt_xe_thue_admin_cancel(); break;
 	case "xeSuachua":     dt_guard(dt_p('xe','view'));   dt_xe_suachua_page(); $template = "daotao/xe/suachua"; break;
 	case "xeSuachuaImage": dt_guard(dt_p('xe','view')); dt_xe_suachua_image(); break;
 	case "xeSuachuaSave": dt_guard(dt_p('xe','edit'));   dt_xe_suachua_save(); break;
@@ -302,6 +308,7 @@ switch($act)
 	/* ---------- Tổng quan / Nhật ký / Sao lưu ---------- */
 	case "dashboard": dt_guard($DT_MAN); dt_dashboard_page(); $template = "daotao/dashboard/items"; break;
 	case "audit":     dt_guard($DT_MAN); dt_audit_page();     $template = "daotao/audit/items"; break;
+	case "auditUndoRestore": dt_guard($DT_MAN); dt_audit_undo_restore_action(); break;
 	case "backup":    dt_guard($DT_MAN); dt_backup_page();    $template = "daotao/backup/items"; break;
 	case "backupRestore":  dt_guard($DT_MAN); dt_backup_restore_action(); break;
 	case "backupDownload": dt_guard($DT_MAN); dt_backup_download_action(); break;

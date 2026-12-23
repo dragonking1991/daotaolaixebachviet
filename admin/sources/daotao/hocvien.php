@@ -105,6 +105,8 @@ function dt_hocvien_upload_excel()
 		'he_daotao' => array('hedaotao','nhomdaotao','nhom','he'),
 		'hoc_phi_da_dong' => array('sotiendadong','tiendadong','hocphidadong'),
 		'hoc_phi_con_thieu' => array('sotienconthieu','tienconthieu','hocphiconthieu'),
+		'sdt' => array('sodienthoai','sdt','dienthoai','sodt'),
+		'bien_so' => array('xe','bienso','biensoxe','xetap'),
 	);
 	$contains = array(
 		'ma_hv' => array('madangky','mahoc','mahv'),
@@ -191,6 +193,12 @@ function dt_hocvien_upload_excel()
 			$err++; if(count($errMsgs) < 12) $errMsgs[] = 'Dòng '.$r.': '.$error->getMessage();
 			continue;
 		}
+		/* Ô trống hoặc lỗi công thức (#VALUE!) giữ nguyên giá trị đã lưu. */
+		foreach(array('sdt','bien_so') as $field)
+		{
+			$cell = dt_import_optional_text(dt_val($row, $map, $field));
+			if($cell !== null) $data[$field] = mb_substr($cell, 0, 50);
+		}
 		if($preview) $data['khoa'] = $khoaCode !== '' ? $khoaCode : (string)$idKhoaSel;
 
 		if($preview)
@@ -236,12 +244,12 @@ function dt_hocvien_upload_excel()
 		global $template, $dtPreview;
 		$dtPreview = array(
 			'title' => 'Học viên', 'back' => 'hocvien',
-			'cols' => array('ma_hv'=>'Mã HV','hoten'=>'Họ và tên','cccd'=>'CCCD','ngaysinh'=>'Ngày sinh','hang'=>'Hạng','khoa'=>'Khóa','gv_hoten'=>'Giáo viên','nguoi_gioithieu'=>'Người GT'),
+			'cols' => array('ma_hv'=>'Mã HV','hoten'=>'Họ và tên','cccd'=>'CCCD','ngaysinh'=>'Ngày sinh','hang'=>'Hạng','khoa'=>'Khóa','gv_hoten'=>'Giáo viên','sdt'=>'SĐT','bien_so'=>'Xe','nguoi_gioithieu'=>'Người GT'),
 			'rows' => $previewRows, 'insert' => $insCnt, 'update' => $updCnt, 'err' => $err, 'errMsgs' => $errMsgs,
 			'reupload' => 'index.php?com=daotao&act=uploadHocvien'.($idKhoaSel ? '&id_khoa='.$idKhoaSel : ''),
 			'submit' => 'index.php?com=daotao&act=uploadHocvienExcel', 'hidden' => array(),
 			'staged_token' => ik_stage_upload('daotao.hocvien'), 'filename' => $file['name'],
-			'mapping' => dt_preview_mapping($sheet, $headerRow, $highestCol, $map, array('ma_hv' => 'Mã đăng ký *', 'cccd' => 'Số CCCD *', 'hoten' => 'Họ và tên', 'ngaysinh' => 'Ngày sinh', 'hang' => 'Hạng', 'khoa' => 'Khóa', 'giaovien' => 'Giáo viên', 'nguoi_gioithieu' => 'Người nộp hồ sơ', 'he_daotao' => 'Hệ đào tạo', 'hoc_phi_da_dong' => 'Số tiền đã đóng', 'hoc_phi_con_thieu' => 'Số tiền còn thiếu')),
+			'mapping' => dt_preview_mapping($sheet, $headerRow, $highestCol, $map, array('ma_hv' => 'Mã đăng ký *', 'cccd' => 'Số CCCD *', 'hoten' => 'Họ và tên', 'ngaysinh' => 'Ngày sinh', 'hang' => 'Hạng', 'khoa' => 'Khóa', 'giaovien' => 'Giáo viên', 'nguoi_gioithieu' => 'Người nộp hồ sơ', 'he_daotao' => 'Hệ đào tạo', 'hoc_phi_da_dong' => 'Số tiền đã đóng', 'hoc_phi_con_thieu' => 'Số tiền còn thiếu', 'sdt' => 'Số điện thoại', 'bien_so' => 'Xe')),
 			'note' => (!$hasKhoaCol && $idKhoaSel) ? 'Khóa lấy theo lựa chọn trên form.' : 'Khóa lấy theo cột Khóa trong file; mã khóa chưa có sẽ được tạo mới khi import.',
 		);
 		$template = 'daotao/import_preview';

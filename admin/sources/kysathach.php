@@ -1,5 +1,6 @@
 <?php
 if(!defined('SOURCES')) die("Error");
+require_once SOURCES.'ops/common.php';
 
 switch($act)
 {
@@ -19,10 +20,12 @@ switch($act)
 		break;
 	case "save":
 		if(kysathach_permission_denied(array('kysathach_man'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		ops_track('kysathach', $act);
 		save_item_kysathach();
 		break;
 	case "delete":
 		if(kysathach_permission_denied(array('kysathach_man'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		ops_track('kysathach', $act);
 		delete_item_kysathach();
 		break;
 	case "upload":
@@ -32,6 +35,7 @@ switch($act)
 		break;
 	case "uploadExcel":
 		if(kysathach_permission_denied(array('kysathach_upload'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		ops_track('kysathach', $act);
 		uploadExcel_kysathach();
 		break;
 	case "data":
@@ -41,15 +45,25 @@ switch($act)
 		break;
 	case "deleteData":
 		if(kysathach_permission_denied(array('kysathach_man'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		ops_track('kysathach', $act);
 		deleteData_kysathach();
 		break;
 	case "deleteAllData":
 		if(kysathach_permission_denied(array('kysathach_man'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		ops_track('kysathach', $act);
 		deleteAllData_kysathach();
 		break;
 	case "ajaxData":
 		if(kysathach_permission_denied(array('kysathach_man'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
 		ajaxData_kysathach();
+		break;
+	case "audit":
+	case "auditUndoRestore":
+	case "backup":
+	case "backupRestore":
+	case "backupCreate":
+	case "backupDownload":
+		$template = ops_route('kysathach', $act);
 		break;
 	default:
 		$template = "404";

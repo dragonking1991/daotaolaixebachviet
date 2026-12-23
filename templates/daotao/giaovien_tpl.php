@@ -69,6 +69,7 @@
 			<a href="cong-giao-vien?tab=xd" class="<?=$dtTab==='xd'?'is-active':''?>"><svg class="dt-gv-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 22h12M4 9h10M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0V9.83a2 2 0 0 0-.59-1.42L18 5"/></svg> Thanh toán XD</a>
 			<a href="cong-giao-vien?tab=luong" class="<?=$dtTab==='luong'?'is-active':''?>"><i class="fas fa-receipt" aria-hidden="true"></i> Lương</a>
 			<a href="cong-giao-vien?tab=xe" class="<?=$dtTab==='xe'?'is-active':''?>"><i class="fas fa-car" aria-hidden="true"></i> Xe phụ trách</a>
+			<a href="cong-giao-vien?tab=thuexe" class="<?=$dtTab==='thuexe'?'is-active':''?>"><i class="fas fa-calendar-plus" aria-hidden="true"></i> Thuê xe</a>
 			<a href="cong-giao-vien?tab=lichon" class="<?=$dtTab==='lichon'?'is-active':''?>"><i class="fas fa-calendar-alt" aria-hidden="true"></i> Lịch ôn<?php if(!empty($dtLoOpen)): ?> <span class="dt-lo-tabbadge"><?=(int)$dtLoOpen?></span><?php endif; ?></a>
 		</div>
 
@@ -153,6 +154,77 @@
 			</div>
 			<?php endif; ?>
 		</section>
+		<?php elseif($dtTab === 'thuexe'): $dtCsrf = htmlspecialchars(dt_gv_csrf_token(), ENT_QUOTES, 'UTF-8'); $dtXtStatus = array('dang_ky' => 'Đã đăng ký', 'huy' => 'Đã hủy'); ?>
+		<section class="dt-gv-sathach dt-gv-thuexe">
+			<h2><i class="fas fa-calendar-plus" aria-hidden="true"></i> Đăng ký giờ thuê xe tập lái</h2>
+			<p>Chọn xe, ngày và khung giờ (hoặc ghi chú). Hệ thống không cho đăng ký trùng giờ trên cùng một xe; bộ phận quản lý xe theo dõi và tổng hợp.</p>
+			<?php if($dtMustChange): ?>
+			<p class="dt-gv-sh-empty">Vui lòng đổi mật khẩu mặc định trước khi đăng ký thuê xe.</p>
+			<?php else: ?>
+			<form method="post" action="index.php?com=cong-giao-vien" class="dt-gv-sh-filter dt-gv-xt-form">
+				<input type="hidden" name="dt_act" value="dkThueXe"><input type="hidden" name="dt_csrf" value="<?=$dtCsrf?>"><input type="hidden" name="tab" value="thuexe">
+				<label><span><i class="fas fa-car" aria-hidden="true"></i> Xe</span>
+					<select name="id_xe" required>
+						<option value="">— Chọn xe —</option>
+						<?php foreach($dtThueXeVehicles as $vehicle): ?>
+						<option value="<?=(int)$vehicle['id']?>"<?=(int)($dtThueXeForm['id_xe'] ?? 0) === (int)$vehicle['id'] ? ' selected' : ''?>><?=htmlspecialchars(dt_xe_thue_vehicle_label($vehicle))?></option>
+						<?php endforeach; ?>
+					</select>
+				</label>
+				<label><span><i class="fas fa-calendar-day" aria-hidden="true"></i> Ngày</span><input type="date" name="ngay" min="<?=date('Y-m-d')?>" value="<?=htmlspecialchars($dtThueXeForm['ngay'] ?? $dtThueXeNgay, ENT_QUOTES, 'UTF-8')?>" required></label>
+				<label><span><i class="fas fa-clock" aria-hidden="true"></i> Từ giờ</span><input type="time" name="gio_tu" value="<?=htmlspecialchars(dt_xe_thue_hm($dtThueXeForm['gio_tu'] ?? ''), ENT_QUOTES, 'UTF-8')?>" required></label>
+				<label><span><i class="fas fa-clock" aria-hidden="true"></i> Đến giờ</span><input type="time" name="gio_den" value="<?=htmlspecialchars(dt_xe_thue_hm($dtThueXeForm['gio_den'] ?? ''), ENT_QUOTES, 'UTF-8')?>" required></label>
+				<label class="dt-gv-xt-note"><span><i class="fas fa-sticky-note" aria-hidden="true"></i> Ghi chú</span><input type="text" name="ghi_chu" maxlength="500" placeholder="VD: tập đường trường, cho HV khóa K26B005" value="<?=htmlspecialchars($dtThueXeForm['ghi_chu'] ?? '', ENT_QUOTES, 'UTF-8')?>"></label>
+				<button type="submit"><i class="fas fa-paper-plane" aria-hidden="true"></i> Đăng ký</button>
+			</form>
+			<?php endif; ?>
+
+			<h3><i class="fas fa-list-ul" aria-hidden="true"></i> Lịch xe đã kín ngày</h3>
+			<form method="get" action="cong-giao-vien" class="dt-gv-sh-filter">
+				<input type="hidden" name="tab" value="thuexe">
+				<input type="date" name="ngay_xe" value="<?=htmlspecialchars($dtThueXeNgay, ENT_QUOTES, 'UTF-8')?>" onchange="this.form.submit()">
+				<button type="submit"><i class="fas fa-search" aria-hidden="true"></i> Xem</button>
+			</form>
+			<div class="dt-gv-sh-table">
+				<table>
+					<thead><tr><th>Xe</th><th>Hạng / loại</th><th>Khung giờ</th><th>Giáo viên</th></tr></thead>
+					<tbody>
+						<?php foreach($dtThueXeDay as $row): ?>
+						<tr><td><strong><?=htmlspecialchars($row['bien_so'] ?? '')?></strong></td><td><?=htmlspecialchars(dt_xe_thue_vehicle_label($row, false))?></td><td><?=dt_xe_thue_hm($row['gio_tu'])?>–<?=dt_xe_thue_hm($row['gio_den'])?></td><td><?=htmlspecialchars($row['gv_hoten'])?></td></tr>
+						<?php endforeach; ?>
+						<?php if(!$dtThueXeDay): ?><tr><td colspan="4" class="dt-gv-sh-empty">Ngày này chưa có xe nào được đăng ký.</td></tr><?php endif; ?>
+					</tbody>
+				</table>
+			</div>
+
+			<h3><i class="fas fa-history" aria-hidden="true"></i> Lịch thuê xe của tôi (30 ngày gần đây trở đi)</h3>
+			<div class="dt-gv-sh-table">
+				<table>
+					<thead><tr><th>Ngày</th><th>Khung giờ</th><th>Xe</th><th>Ghi chú</th><th>Trạng thái</th><th></th></tr></thead>
+					<tbody>
+						<?php foreach($dtThueXeMine as $row): $canCancel = !$dtMustChange && $row['trang_thai'] === 'dang_ky' && $row['ngay'] >= date('Y-m-d'); ?>
+						<tr>
+							<td><?=htmlspecialchars(date('d/m/Y', strtotime($row['ngay'])))?></td>
+							<td><?=dt_xe_thue_hm($row['gio_tu'])?>–<?=dt_xe_thue_hm($row['gio_den'])?></td>
+							<td><strong><?=htmlspecialchars($row['bien_so'] ?? '')?></strong><span class="dt-gv-student-meta"><?=htmlspecialchars(dt_xe_thue_vehicle_label($row, false))?></span></td>
+							<td><?=htmlspecialchars($row['ghi_chu'])?></td>
+							<td><span class="dt-gv-badge<?=$row['trang_thai'] === 'dang_ky' ? ' is-pass' : ''?>"><?=htmlspecialchars($dtXtStatus[$row['trang_thai']] ?? $row['trang_thai'])?></span></td>
+							<td><?php if($canCancel): ?><form method="post" action="index.php?com=cong-giao-vien" onsubmit="return confirm('Hủy lịch thuê xe này?');"><input type="hidden" name="dt_act" value="huyThueXe"><input type="hidden" name="dt_csrf" value="<?=$dtCsrf?>"><input type="hidden" name="tab" value="thuexe"><input type="hidden" name="id" value="<?=(int)$row['id']?>"><button type="submit" class="dt-gv-xt-cancel"><i class="fas fa-times" aria-hidden="true"></i> Hủy</button></form><?php endif; ?></td>
+						</tr>
+						<?php endforeach; ?>
+						<?php if(!$dtThueXeMine): ?><tr><td colspan="6" class="dt-gv-sh-empty">Bạn chưa đăng ký thuê xe.</td></tr><?php endif; ?>
+					</tbody>
+				</table>
+			</div>
+		</section>
+		<style>
+			.dt-gv-xt-form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+			.dt-gv-xt-form label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:13px}
+			.dt-gv-xt-form .dt-gv-xt-note{flex:1 1 260px}
+			.dt-gv-xt-form select,.dt-gv-xt-form input{min-height:38px}
+			.dt-gv-thuexe h3{margin:18px 0 8px;font-size:16px}
+			.dt-gv-xt-cancel{border:1px solid #c0392b;background:#fff;color:#c0392b;border-radius:6px;padding:4px 10px;cursor:pointer}
+		</style>
 		<?php elseif($dtTab === 'xe'): ?>
 		<section class="dt-gv-vehicles">
 			<div class="dt-gv-vehicle-heading">
@@ -286,7 +358,7 @@
 				<option value="0">— Tất cả khóa —</option>
 				<?php foreach($dtKhoaList as $k): ?><option value="<?=$k['id']?>" <?=($dtFilterKhoa==$k['id'])?'selected':''?>><?=htmlspecialchars($k['ma_khoa'].' '.$k['ten_khoa'])?></option><?php endforeach; ?>
 			</select>
-			<input type="text" name="kw" value="<?=htmlspecialchars($dtFilterKw)?>" placeholder="Tên / CCCD / Mã HV" style="height:38px;padding:0 12px;border:1px solid #ccc;border-radius:6px;min-width:200px;">
+			<input type="text" name="kw" value="<?=htmlspecialchars($dtFilterKw)?>" placeholder="Tên / CCCD / Mã HV / SĐT" style="height:38px;padding:0 12px;border:1px solid #ccc;border-radius:6px;min-width:200px;">
 			<select name="hinh_thieu" aria-label="Lọc học viên thiếu giờ/km thực hành hình" style="height:38px;padding:0 10px;border:1px solid #ccc;border-radius:6px;">
 				<option value="0">Tất cả giờ/km</option>
 				<option value="1" <?=$dtFilterHinhThieu?'selected':''?>>Thiếu giờ/km</option>
@@ -375,8 +447,18 @@
 					$hinhThieuDuLieu = $showHinh && dt_hinh_thieu_du_lieu($s['hinh']['gio'], $s['hinh']['km']);
 				?>
 				<tr>
-					<td class="dt-gv-student-cell"><?=htmlspecialchars($hv['hoten'])?><span class="dt-gv-student-meta">CCCD: <?=htmlspecialchars($hv['cccd'])?> <span>•</span> Hạng <?=htmlspecialchars($hv['hang'])?></span></td>
-					<td class="dt-gv-course-cell"><?php if(!empty($hv['ten_khoa'])): ?><strong><?=htmlspecialchars($hv['ten_khoa'])?></strong><span class="dt-gv-course-code"><?=htmlspecialchars($hv['ma_khoa'])?></span><?php else: ?><?=htmlspecialchars($hv['ma_khoa'])?><?php endif; ?></td>
+					<td class="dt-gv-student-cell"><?=htmlspecialchars($hv['hoten'])?><span class="dt-gv-student-meta">CCCD: <?=htmlspecialchars($hv['cccd'])?> <span>•</span> Hạng <?=htmlspecialchars($hv['hang'])?></span>
+						<?php if(!empty($hv['sdt']) || !empty($hv['bien_so'])): ?><span class="dt-gv-student-meta">
+							<?php if(!empty($hv['sdt'])): ?><a href="tel:<?=htmlspecialchars(preg_replace('/[^0-9+]/', '', $hv['sdt']))?>" style="color:inherit;"><i class="fas fa-phone" aria-hidden="true"></i> <?=htmlspecialchars($hv['sdt'])?></a><?php endif; ?>
+							<?php if(!empty($hv['sdt']) && !empty($hv['bien_so'])): ?> <span>•</span> <?php endif; ?>
+							<?php if(!empty($hv['bien_so'])): ?><span style="white-space:nowrap;"><i class="fas fa-car-side" aria-hidden="true"></i> Xe <?=htmlspecialchars($hv['bien_so'])?></span><?php endif; ?>
+						</span><?php endif; ?>
+					</td>
+					<td class="dt-gv-course-cell"><?php if(!empty($hv['ten_khoa'])): ?><strong><?=htmlspecialchars($hv['ten_khoa'])?></strong><span class="dt-gv-course-code"><?=htmlspecialchars($hv['ma_khoa'])?></span><?php else: ?><?=htmlspecialchars($hv['ma_khoa'])?><?php endif; ?>
+						<?php foreach(array('ngay_khaigiang' => 'KG', 'ngay_manhoa' => 'MK') as $dateKey => $dateLabel): $dateVal = (string)($hv[$dateKey] ?? ''); if($dateVal === '' || strpos($dateVal, '0000') === 0) continue; ?>
+						<span class="dt-gv-course-date"><i class="fas fa-calendar-day" aria-hidden="true"></i> <?=$dateLabel?> <?=htmlspecialchars(date('d/m/Y', strtotime($dateVal)))?></span>
+						<?php endforeach; ?>
+					</td>
 					<?php if($showLt): ?>
 					<td class="dt-gv-status-cell"><?=dt_gv_badge($s['ly_thuyet']['dat'])?>
 						<?php if(!empty($ltMiss)): ?><div class="dt-gv-miss"><?php foreach($ltMiss as $m): ?><span><i class="fas fa-circle-exclamation" aria-hidden="true"></i><?=htmlspecialchars($m)?></span><?php endforeach; ?></div><?php endif; ?>
@@ -502,6 +584,8 @@
 .dt-gv-student-cell { min-width: 190px; padding: 10px !important; border: 1px solid #e0e0e0; font-weight: 700; }
 .dt-gv-student-meta { display: block; margin-top: 4px; color: #778397; font-size: 12px; font-weight: 400; }
 .dt-gv-course-cell { min-width: 110px; padding: 10px !important; border: 1px solid #e0e0e0; text-align: center; font-weight: 600; }
+.dt-gv-course-code { display: block; font-weight: 400; color: #5b6576; font-size: 12px; }
+.dt-gv-course-date { display: block; margin-top: 3px; color: #778397; font-size: 12px; font-weight: 400; white-space: nowrap; }
 .dt-gv-status-cell, .dt-gv-conclusion-cell { min-width: 145px; padding: 10px !important; border: 1px solid #e0e0e0; text-align: center; vertical-align: middle; }
 .dt-gv-hinh-cell { min-width: 170px; padding: 10px !important; border: 1px solid #e0e0e0; text-align: center; vertical-align: middle; }
 .dt-gv-miss { margin-top: 7px; display: flex; flex-direction: column; gap: 3px; text-align: left; }

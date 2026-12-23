@@ -1,5 +1,6 @@
 <?php
 if(!defined('SOURCES')) die("Error");
+require_once SOURCES.'ops/common.php';
 
 switch($act)
 {
@@ -16,18 +17,29 @@ switch($act)
 		break;
 	case "uploadExcel":
 		if(hoadon_permission_denied(array('hoadon_upload', 'cabin_upload', 'import_man_cabin'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		ops_track('hoadon', $act);
 		hoadon_ensure_table();
 		uploadExcel_hoadon();
 		break;
 	case "delete":
 		if(hoadon_permission_denied(hoadon_delete_permissions())) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		ops_track('hoadon', $act);
 		hoadon_ensure_table();
 		delete_item_hoadon();
 		break;
 	case "deleteAll":
 		if(hoadon_permission_denied(hoadon_delete_permissions())) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		ops_track('hoadon', $act);
 		hoadon_ensure_table();
 		delete_all_hoadon();
+		break;
+	case "audit":
+	case "auditUndoRestore":
+	case "backup":
+	case "backupRestore":
+	case "backupCreate":
+	case "backupDownload":
+		$template = ops_route('hoadon', $act);
 		break;
 	default:
 		$template = "404";

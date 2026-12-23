@@ -5,6 +5,7 @@ require_once LIBRARIES.'daotao_lib.php';
 require_once LIBRARIES.'daotao_gv_auth.php';
 require_once LIBRARIES.'payroll_monthly.php';
 require_once LIBRARIES.'lichon_lib.php';
+require_once LIBRARIES.'xe_thue_lib.php';
 
 function dt_gv_badge($ok)
 {
@@ -399,6 +400,42 @@ elseif(in_array($dtAct, array('loDangky', 'loHuy'), true) && isset($_SESSION['dt
 	}
 }
 
+elseif(in_array($dtAct, array('dkThueXe', 'huyThueXe'), true) && isset($_SESSION['dt_gv']))
+{
+	$_REQUEST['tab'] = 'thuexe';
+	$dtThueXeForm = array();
+	$gvSession = $_SESSION['dt_gv'];
+	if(!empty($gvSession['must_change'])) $dtGvErr = 'Vui lòng đổi mật khẩu mặc định trước khi đăng ký thuê xe.';
+	elseif(trim((string)($gvSession['gv_key'] ?? '')) === '') $dtGvErr = 'Tài khoản chưa gắn mã giáo viên, chưa thể đăng ký thuê xe.';
+	elseif($dtAct === 'dkThueXe')
+	{
+		list($dtThueXeForm, $dtGvErr) = dt_xe_thue_validate($_POST);
+		if($dtGvErr === '')
+		{
+			try
+			{
+				dt_xe_thue_create($gvSession, $dtThueXeForm);
+				$dtGvMsg = 'Đã đăng ký thuê xe ngày '.date('d/m/Y', strtotime($dtThueXeForm['ngay'])).' '.dt_xe_thue_hm($dtThueXeForm['gio_tu']).'–'.dt_xe_thue_hm($dtThueXeForm['gio_den']).'.';
+				dt_portal_gv_log((string)$gvSession['gv_key'], (string)($gvSession['cccd'] ?? ''), '', 'Thuê xe', 'Đăng ký thuê xe #'.$dtThueXeForm['id_xe'].' '.$dtThueXeForm['ngay'].' '.dt_xe_thue_hm($dtThueXeForm['gio_tu']).'–'.dt_xe_thue_hm($dtThueXeForm['gio_den']));
+				$dtThueXeForm = array();
+			}
+			catch(InvalidArgumentException $e) { $dtGvErr = $e->getMessage(); }
+			catch(Exception $e) { $dtGvErr = 'Chưa thể lưu đăng ký thuê xe. Vui lòng thử lại.'; }
+		}
+	}
+	else
+	{
+		try
+		{
+			dt_xe_thue_cancel((int)($_POST['id'] ?? 0), (string)$gvSession['gv_key']);
+			$dtGvMsg = 'Đã hủy lịch thuê xe.';
+			dt_portal_gv_log((string)$gvSession['gv_key'], (string)($gvSession['cccd'] ?? ''), '', 'Thuê xe', 'Hủy lịch thuê xe #'.(int)($_POST['id'] ?? 0));
+		}
+		catch(InvalidArgumentException $e) { $dtGvErr = $e->getMessage(); }
+		catch(Exception $e) { $dtGvErr = 'Chưa thể hủy lịch thuê xe. Vui lòng thử lại.'; }
+	}
+}
+
 /* ----- Dữ liệu cho template ----- */
 $dtGv = isset($_SESSION['dt_gv']) ? $_SESSION['dt_gv'] : null;
 $dtCfg = dt_portal_conggv();
@@ -415,7 +452,12 @@ $dtKhoaList = array();
 $dtHistory = array();
 $dtPayroll = null;
 $dtRequestedTab = $_REQUEST['tab'] ?? '';
-$dtTab = in_array($dtRequestedTab, array('luong', 'xe', 'lichon', 'sathach', 'xd'), true) ? $dtRequestedTab : 'daotao';
+$dtTab = in_array($dtRequestedTab, array('luong', 'xe', 'thuexe', 'lichon', 'sathach', 'xd'), true) ? $dtRequestedTab : 'daotao';
+$dtThueXeVehicles = array();
+$dtThueXeMine = array();
+$dtThueXeDay = array();
+$dtThueXeForm = isset($dtThueXeForm) && is_array($dtThueXeForm) ? $dtThueXeForm : array();
+$dtThueXeNgay = is_scalar($_GET['ngay_xe'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$_GET['ngay_xe']) ? (string)$_GET['ngay_xe'] : (string)($dtThueXeForm['ngay'] ?? date('Y-m-d'));
 $dtLoDots = array();
 $dtLoOpen = 0;
 $dtFilterKhoa = isset($_REQUEST['khoa']) ? (int)$_REQUEST['khoa'] : 0;
@@ -500,6 +542,18 @@ elseif($dtGv && $dtTab === 'luong')
 {
 	if(empty($dtGv['must_change'])) $dtPayroll = payrollMonthlyFindByCccd($d, $dtGv['cccd'], isset($_GET['thang']) ? trim((string)$_GET['thang']) : '', array('GVTH', 'CTV'));
 }
+elseif($dtGv && $dtTab === 'thuexe')
+{
+	try
+	{
+		dt_xe_thue_ensure_table();
+		$dtThueXeVehicles = dt_xe_thue_vehicles();
+		$gvKey = trim((string)($dtGv['gv_key'] ?? ''));
+		if($gvKey !== '') $dtThueXeMine = dt_xe_thue_list(array('gv_key' => $gvKey, 'from' => date('Y-m-d', strtotime('-30 days')), 'trang_thai' => 'all'));
+		$dtThueXeDay = dt_xe_thue_list(array('from' => $dtThueXeNgay, 'to' => $dtThueXeNgay));
+	}
+	catch(Exception $e) { $dtGvErr = 'Chưa thể tải lịch thuê xe. Vui lòng thử lại sau.'; }
+}
 elseif($dtGv && $dtTab === 'xe')
 {
 	$gvKey = trim((string)($dtGv['gv_key'] ?? ''));
@@ -567,14 +621,7 @@ elseif($dtGv)
 	// Danh sách khóa mà giáo viên phụ trách (cho bộ lọc).
 	$dtKhoaList = $d->rawQuery("select distinct k.id, k.ma_khoa, k.ten_khoa from #_dt_hocvien h left join #_dt_khoa k on k.id = h.id_khoa where h.gv_key = ? and k.id is not null order by k.ma_khoa asc", array($dtGv['gv_key']));
 
-	$where = "h.gv_key = ?"; $params = array($dtGv['gv_key']);
-	if($dtFilterKhoa) { $where .= " and h.id_khoa = ?"; $params[] = $dtFilterKhoa; }
-	if($dtFilterKw !== '')
-	{
-		$where .= " and (h.hoten like ? or h.cccd like ? or h.ma_hv like ?)";
-		$like = '%'.$dtFilterKw.'%'; $params[] = $like; $params[] = $like; $params[] = $like;
-	}
-	$rows = $d->rawQuery("select h.*, k.ma_khoa, k.ten_khoa from #_dt_hocvien h left join #_dt_khoa k on k.id = h.id_khoa where $where order by k.ma_khoa asc, substring_index(h.hoten, ' ', -1) asc, h.hoten asc", $params);
+	$rows = dt_portal_student_rows($dtGv['gv_key'], $dtFilterKhoa, $dtFilterKw);
 	foreach($rows as $hv)
 	{
 		$summary = dt_student_summary($hv);

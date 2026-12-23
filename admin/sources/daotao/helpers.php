@@ -146,6 +146,14 @@ function dt_val($row, $map, $field)
 	return isset($row[$idx]) ? trim((string)$row[$idx]) : '';
 }
 
+/* Ô tùy chọn: null khi trống hoặc là lỗi công thức Excel (#VALUE!, #N/A...) để giữ giá trị cũ. */
+function dt_import_optional_text($value)
+{
+	$value = trim((string)$value);
+	if($value === '' || preg_match('~^#(VALUE!|N/A|REF!|DIV/0!|NAME\?|NUM!|NULL!)$~i', $value)) return null;
+	return $value;
+}
+
 /* Parse số thập phân từ ô (chấp nhận dấu phẩy hoặc chấm). */
 function dt_parse_number($v)
 {
@@ -201,6 +209,41 @@ function dt_lythuyet_dat($tienDo, $diemKt, $mon = '')
 {
 	$ng = dt_nguong_lythuyet();
 	return ((float)$tienDo >= $ng['tien_do']) ? 1 : 0;
+}
+
+/*
+ * File xuất từ hệ thống LT online: hàng 1 = tên bài / “Ôn luyện…” / “Kiểm tra”, hàng 2 = “Tiến độ hoàn thành” (%).
+ * Trả về cột tiến độ của bài học, Ôn luyện, Kiểm tra; null nếu không phải định dạng này.
+ */
+function dt_lt_online_columns($sheet, $highestCol)
+{
+	$cols = array('lessons' => array(), 'on' => null, 'kt' => null);
+	for($c = 0; $c <= $highestCol; $c++)
+	{
+		if(dt_norm_header((string)$sheet->getCellByColumnAndRow($c, 2)->getValue()) !== 'tiendohoanthanh') continue;
+		$title = dt_norm_header((string)$sheet->getCellByColumnAndRow($c, 1)->getValue());
+		if($cols['on'] === null && strpos($title, 'onluyen') === 0) $cols['on'] = $c;
+		elseif($cols['kt'] === null && $title === 'kiemtra') $cols['kt'] = $c;
+		else $cols['lessons'][] = $c;
+	}
+	return $cols['on'] !== null ? $cols : null;
+}
+
+/*
+ * Giờ = Xem × (số bài hoàn thành 100% / tổng bài) + Ôn luyện × % + Kiểm tra × % (mỗi phần làm tròn 2 số như LT online).
+ * Tiến độ = giờ / tổng giờ × 100.
+ */
+function dt_lt_online_progress($row, $cols, $parts)
+{
+	list($xem, $on, $kt) = $parts;
+	$total = $xem + $on + $kt;
+	if($total <= 0) return 0.0;
+	$done = 0;
+	foreach($cols['lessons'] as $c) if(dt_parse_number($row[$c] ?? '') >= 100) $done++;
+	$hours = ($cols['lessons'] ? round($xem * $done / count($cols['lessons']), 2) : 0)
+		+ round($on * min(100, dt_parse_number($row[$cols['on']] ?? '')) / 100, 2)
+		+ ($cols['kt'] !== null ? round($kt * min(100, dt_parse_number($row[$cols['kt']] ?? '')) / 100, 2) : 0);
+	return round($hours / $total * 100, 2);
 }
 
 /* Chỉ override = 1 xác nhận Đạt; NULL/0 đều tự xét (PDODb lưu NULL thành 0). */

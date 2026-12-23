@@ -206,15 +206,19 @@ function xd_ensure_index($table, $indexName, $alterAdd)
 function xd_ensure_invoice_unique_key()
 {
 	global $d;
-	$index = $d->rawQueryOne(
-		"select index_name, group_concat(column_name order by seq_in_index separator ',') as columns_list
+	// Explicit aliases: MySQL 8 returns information_schema labels in uppercase.
+	$rows = $d->rawQuery(
+		"select index_name as idx, group_concat(column_name order by seq_in_index separator ',') as cols
 		 from information_schema.statistics
 		 where table_schema = database() and table_name = 'table_xd_hoadon' and index_name in ('uniq_xd_hoadon_ma_ngay', 'uniq_xd_hoadon_ma_ngay_gv')
-		 group by index_name order by index_name = 'uniq_xd_hoadon_ma_ngay_gv' desc limit 0,1",
+		 group by index_name",
 		array()
 	);
-	if(!$index || $index['index_name'] !== 'uniq_xd_hoadon_ma_ngay_gv' || $index['columns_list'] !== 'ma_hoa_don,ngay_hoa_don,gv_key')
-	{
-		$d->rawQuery("alter table #_xd_hoadon drop index if exists uniq_xd_hoadon_ma_ngay, add unique key uniq_xd_hoadon_ma_ngay_gv (ma_hoa_don, ngay_hoa_don, gv_key)");
-	}
+	$indexes = array();
+	foreach((array)$rows as $row) $indexes[$row['idx']] = $row['cols'];
+	if(isset($indexes['uniq_xd_hoadon_ma_ngay_gv']) && $indexes['uniq_xd_hoadon_ma_ngay_gv'] === 'ma_hoa_don,ngay_hoa_don,gv_key' && !isset($indexes['uniq_xd_hoadon_ma_ngay'])) return;
+	$drops = array();
+	foreach(array_keys($indexes) as $name) $drops[] = "drop index $name";
+	$drops[] = "add unique key uniq_xd_hoadon_ma_ngay_gv (ma_hoa_don, ngay_hoa_don, gv_key)";
+	$d->rawQuery("alter table #_xd_hoadon ".implode(', ', $drops));
 }

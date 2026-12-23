@@ -47,22 +47,28 @@
 				<button class="btn btn-sm bg-gradient-primary">Lọc</button>
 			</form>
 			<?php if($id_khoa_sel && dt_can('lythuyet','edit')): ?>
-			<?php $ltHours = json_decode(dt_setting_get('lt_hours_'.(int)$id_khoa_sel, '{}'), true) ?: array(); ?>
+			<?php $ltParts = json_decode(dt_setting_get('lt_parts_'.(int)$id_khoa_sel, '{}'), true) ?: array(); ?>
 			<form method="post" action="index.php?com=daotao&act=saveLythuyetHours" class="border-top border-bottom py-3 mb-3">
 				<input type="hidden" name="id_khoa" value="<?=(int)$id_khoa_sel?>">
-				<h6 class="font-weight-bold">Số giờ tối đa LT của khóa đang chọn</h6>
-				<div class="form-row align-items-end">
-					<?php foreach(array('ky_thuat'=>'Kỹ thuật lái', 'cau_tao'=>'Cấu tạo', 'mophong'=>'Mô phỏng') as $mon=>$label): ?>
-					<div class="form-group col-sm-3 mb-2">
-						<label for="lt-course-hours-<?=$mon?>"><?=$label?></label>
-						<div class="input-group input-group-sm">
-							<input id="lt-course-hours-<?=$mon?>" type="number" name="lt_hours[<?=$mon?>]" class="form-control" min="0.01" step="0.01" placeholder="Mặc định <?=dt_lythuyet_denom($mon)?>" value="<?=htmlspecialchars((string)($ltHours[$mon] ?? ''), ENT_QUOTES, 'UTF-8')?>">
-							<div class="input-group-append"><span class="input-group-text">giờ</span></div>
-						</div>
-					</div>
-					<?php endforeach; ?>
-					<div class="form-group col-sm-3 mb-2"><button class="btn btn-sm btn-primary" type="submit"><i class="fas fa-save mr-1"></i>Lưu giờ LT</button></div>
+				<h6 class="font-weight-bold d-flex align-items-center"><svg class="mr-1" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Giờ LT của khóa đang chọn (theo hệ thống LT online)</h6>
+				<p class="small text-muted mb-2">Tiến độ = (Xem × bài hoàn thành/tổng bài + Ôn luyện × % + Kiểm tra × %) / tổng giờ. Đạt khi ≥ 70%. Để trống = mặc định.</p>
+				<div class="table-responsive">
+					<table class="table table-sm table-bordered mb-2" style="max-width:760px">
+						<thead class="thead-light"><tr><th>Môn</th><th>Xem giáo trình</th><th>Ôn luyện</th><th>Kiểm tra</th><th class="text-right">Tổng</th></tr></thead>
+						<tbody>
+						<?php foreach(dt_lythuyet_parts_default() as $mon => $def): $cur = dt_lythuyet_parts($mon, (int)$id_khoa_sel); $saved = $ltParts[$mon] ?? null; ?>
+						<tr>
+							<td class="align-middle"><?=htmlspecialchars(dt_mon_lythuyet()[$mon])?></td>
+							<?php foreach(array('xem' => 'Xem giáo trình', 'on' => 'Ôn luyện', 'kt' => 'Kiểm tra') as $key => $keyLabel): $i = array_search($key, array('xem', 'on', 'kt'), true); ?>
+							<td><input type="number" name="lt_parts[<?=$mon?>][<?=$key?>]" class="form-control form-control-sm" min="0" step="0.01" aria-label="<?=htmlspecialchars(dt_mon_lythuyet()[$mon].' – '.$keyLabel)?>" placeholder="<?=(float)$def[$i]?>" value="<?=is_array($saved) ? htmlspecialchars((string)(float)$saved[$i]) : ''?>"></td>
+							<?php endforeach; ?>
+							<td class="align-middle text-right"><?=(float)array_sum($cur)?> giờ</td>
+						</tr>
+						<?php endforeach; ?>
+						</tbody>
+					</table>
 				</div>
+				<button class="btn btn-sm btn-primary" type="submit"><i class="fas fa-save mr-1"></i>Lưu giờ LT</button>
 			</form>
 			<?php endif; ?>
 			<div class="dt-stats mb-2">

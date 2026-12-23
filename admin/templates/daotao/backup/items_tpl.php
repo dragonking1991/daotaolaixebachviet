@@ -18,7 +18,7 @@ function dt_backup_size_fmt($b){ $b=(int)$b; if($b<1024) return $b.' B'; if($b<1
 			<h3 class="card-title"><strong>File sao lưu</strong> <span class="dt-count"><?=number_format(count($rows))?></span></h3>
 		</div>
 		<div class="card-body p-2">
-			<p class="text-muted mb-2"><i class="fas fa-info-circle mr-1"></i>Hệ thống tự sao lưu trước mỗi lần xóa toàn bộ hoặc import. Giữ tối đa 15 file gần nhất. Khôi phục sẽ <b>ghi đè</b> dữ liệu hiện tại (đã tự sao lưu hiện trạng trước khi khôi phục).</p>
+			<p class="text-muted mb-2"><i class="fas fa-info-circle mr-1"></i>Hệ thống tự sao lưu trước mỗi lần xóa toàn bộ hoặc import. Giữ 30 bản gần nhất và riêng 10 bản chụp trước khôi phục (để luôn còn điểm Hoàn tác). Khôi phục sẽ <b>ghi đè</b> dữ liệu hiện tại (đã tự sao lưu hiện trạng trước khi khôi phục).</p>
 		</div>
 		<div class="card-body p-0">
 			<table class="table dt-list table-hover mb-0">

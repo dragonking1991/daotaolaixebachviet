@@ -4,7 +4,7 @@
  * đọc hết file, kỳ hóa đơn khi đồng bộ lại; bộ import dùng chung (file mẫu, giữ file, lịch sử, tải lỗi, hoàn tác,
  * đồng bộ chạy thử, giao diện). Mọi ghi dữ liệu dùng bảng TEMPORARY; file sao lưu/tạm tạo ra được dọn sạch.
  */
-if(PHP_SAPI !== 'cli' || ($argv[1] ?? '') !== '--local-db') exit("Usage: php scripts/regression_import_kit.php --local-db\n");
+if(PHP_SAPI !== 'cli' || ($argv[1] ?? '') !== '--local-db') exit("Usage: php scripts/regression_import_kit.php --local-db [--restore-undo]\n");
 define('ROOT', dirname(__DIR__));
 define('LIBRARIES', ROOT.'/libraries/');
 define('SOURCES', ROOT.'/admin/sources/');
@@ -20,7 +20,7 @@ require LIBRARIES.'PHPExcel.php';
 require LIBRARIES.'admin_csrf.php';
 require LIBRARIES.'import_kit.php';
 require_once LIBRARIES.'course_options.php';
-foreach(array('schema','config_daotao','helpers','ops','excel_open','khoa','hocvien','xe','giaovien','htkh','taichinh','dat','lythuyet','cabin_kq','thuchanh_hinh') as $module) require_once SOURCES.'daotao/'.$module.'.php';
+foreach(array('schema','config_daotao','helpers','ops','excel_open','khoa','hocvien','xe','giaovien','htkh','taichinh','dat','lythuyet','mophong','cabin_kq','thuchanh_hinh') as $module) require_once SOURCES.'daotao/'.$module.'.php';
 foreach(array('classes','permissions','schema','daotao_sync','helpers','excel_cell','config','excel_convert','excel_stream','excel_open','hoadon_import','hocvien_crud','khoa','hocvien_import','hocvien_financial_import','import_kit','loc','algorithm') as $module) require_once SOURCES.'xangdau/'.$module.'.php';
 function dt_p($section, $action = 'view') { return array('daotao_man'); }
 function dt_can($section, $action = 'view') { return true; }
@@ -90,6 +90,22 @@ function ik_cleanup()
 	foreach(array_diff(glob($backupDir.'/*') ?: array(), $backupsBefore) as $file) if(is_file($file)) @unlink($file);
 	foreach(array_diff(glob($backupDir.'/import_stage/*') ?: array(), $stageBefore) as $file) @unlink($file);
 	foreach($GLOBALS['ik_temp_files'] as $file) @unlink($file);
+}
+
+if(($argv[2] ?? '') === '--lythuyet-online')
+{
+	ik_ensure_table();
+	foreach(array('dt_khoa','dt_hocvien','dt_lythuyet','dt_mophong','dt_setting','dt_audit','dt_import_log','import_history') as $table) ik_temp_table($table);
+	ik_test_lythuyet_online();
+	ik_cleanup();
+	exit;
+}
+if(($argv[2] ?? '') === '--restore-undo')
+{
+	foreach(array('dt_xe', 'dt_audit') as $table) ik_temp_table($table);
+	ik_test_restore_undo();
+	ik_cleanup();
+	exit;
 }
 
 dt_ensure_tables();
@@ -199,6 +215,120 @@ $student = $d->rawQueryOne('select * from #_dt_hocvien where cccd = ? and id_kho
 ik_check($student['ma_hv'] === 'OLD' && $student['hoten'] === 'Cũ', 'Undo restores pre-import data');
 ik_check($d->rawQueryOne('select status from table_import_history where id = ?', array((int)$last['id']))['status'] === 'undone', 'History marked undone');
 echo "PASS training undo restores the latest import only\n";
+
+/* Online LT export: hàng 1 tên bài/“Ôn luyện”/“Kiểm tra”, hàng 2 “Tiến độ hoàn thành” (%) — không có cột giờ. */
+function ik_lt_online_xlsx($lessonTitles, $students)
+{
+	$top = array('Mã', 'Mã đăng nhập', 'Họ và tên', 'Thư điện tử', 'Số điện thoại', 'Tổ chức');
+	$sub = array_fill(0, 6, '');
+	foreach($lessonTitles as $title) { array_push($top, $title, '', ''); array_push($sub, 'Tiến độ hoàn thành', 'Điểm', 'Thời gian học (phút)'); }
+	$rows = array($top, $sub);
+	foreach($students as $i => $student)
+	{
+		$row = array(1000 + $i, $student[0], 'HV '.$i, '', '', 'bachviet');
+		foreach($student[1] as $pct) array_push($row, $pct, '', 0);
+		$rows[] = $row;
+	}
+	return ik_xlsx($rows, 'Sheet1', array(1));
+}
+function ik_lt_import($mon, $path, $post = array())
+{
+	ik_reset_request(array('mon' => $mon, 'id_khoa' => 901) + $post);
+	ik_attach($path, $mon.'.xlsx');
+	$_GET['act'] = 'uploadLythuyetExcel';
+	return ik_run('dt_lythuyet_upload_excel');
+}
+function ik_lt_row($cccd, $mon)
+{
+	global $d;
+	return $d->rawQueryOne('select tien_do, dat from #_dt_lythuyet where id_khoa = 901 and cccd = ? and mon = ?', array($cccd, $mon));
+}
+function ik_test_lythuyet_online()
+{
+	global $d;
+	$d->rawQuery("insert into #_dt_khoa (id, ma_khoa, ten_khoa, hang, hienthi) values (901, 'LT-ONLINE', 'K205-B(SS)', 'B', 1)");
+	foreach(array('075207010275', '075207010276') as $i => $cccd)
+		$d->rawQuery('insert into #_dt_hocvien (id, id_khoa, ma_hv, cccd, hoten, hang) values (?, 901, ?, ?, ?, ?)', array(9001 + $i, 'LT-'.$i, $cccd, 'HV '.$i, 'B'));
+
+	$lessons = array('Phần 1', 'Phần 2', 'Cấu tạo oto C8', 'Ôn luyện', 'Kiểm tra');
+	ik_lt_import('cau_tao', ik_lt_online_xlsx($lessons, array(array('075207010275', array(100, 100, 100, 0, '')), array('075207010276', array(100, 100, '', 0, '')))));
+	$row = ik_lt_row('075207010275', 'cau_tao');
+	ik_check($row && (float)$row['tien_do'] === 83.33 && (int)$row['dat'] === 1, 'Cấu tạo 15/18 giờ = 83.33% Đạt, got '.json_encode($row));
+	$row = ik_lt_row('075207010276', 'cau_tao');
+	ik_check($row && (float)$row['tien_do'] === 55.56 && (int)$row['dat'] === 0, 'Cấu tạo 10/18 giờ = 55.56% Chưa đạt, got '.json_encode($row));
+
+	ik_lt_import('ky_thuat', ik_lt_online_xlsx(array('Bài 1', 'Bài 2', 'Ôn luyện', 'Kiểm tra'), array(array('075207010275', array(100, 100, 18.854314814815, '')))));
+	$row = ik_lt_row('075207010275', 'ky_thuat');
+	ik_check($row && (float)$row['tien_do'] === 70.65 && (int)$row['dat'] === 1, 'Kỹ thuật lái 14.13/20 giờ = 70.65% Đạt, got '.json_encode($row));
+
+	$mpFile = ik_lt_online_xlsx(array('Video TNGT Ô tô 1_FINAL2', 'Ôn luyện 120 tình huống mô phỏng'), array(array('075207010275', array('', 30.544381944444))));
+	ik_lt_import('mophong', $mpFile);
+	$row = ik_lt_row('075207010275', 'mophong');
+	$mp = $d->rawQueryOne("select tien_do, dat from #_dt_mophong where id_khoa = 901 and cccd = '075207010275'");
+	ik_check($row && (float)$row['tien_do'] === 30.5 && (int)$row['dat'] === 0, 'Mô phỏng 1.22/4 giờ = 30.5% Chưa đạt, got '.json_encode($row));
+	ik_check($mp && (float)$mp['tien_do'] === 30.5 && (int)$mp['dat'] === 0, 'Bảng mô phỏng cùng 30.5% Chưa đạt, got '.json_encode($mp));
+	$d->rawQuery("delete from #_dt_mophong");
+	ik_reset_request(array('id_khoa' => 901)); ik_attach($mpFile, 'mp.xlsx'); $_GET['act'] = 'uploadMophongExcel';
+	ik_run('dt_mophong_upload_excel');
+	$mp = $d->rawQueryOne("select tien_do, dat from #_dt_mophong where id_khoa = 901 and cccd = '075207010275'");
+	ik_check($mp && (float)$mp['tien_do'] === 30.5 && (int)$mp['dat'] === 0, 'Import ở trang Mô phỏng đọc cột Ôn luyện, got '.json_encode($mp));
+
+	ik_reset_request(array('id_khoa' => 901, 'lt_parts' => array('cau_tao' => array('xem' => '8', 'on' => '8', 'kt' => '2'))));
+	ik_run('dt_lythuyet_save_hours');
+	ik_lt_import('cau_tao', ik_lt_online_xlsx($lessons, array(array('075207010275', array(100, 100, 100, 0, '')))));
+	$row = ik_lt_row('075207010275', 'cau_tao');
+	ik_check($row && (float)$row['tien_do'] === 44.44 && (int)$row['dat'] === 0, 'Giờ Xem/Ôn/KT riêng của khóa (8/8/2) được dùng: 8/18 = 44.44%, got '.json_encode($row));
+	ik_reset_request(array('id_khoa' => 901, 'lt_parts' => array('cau_tao' => array('xem' => '-1', 'on' => '', 'kt' => ''))));
+	$res = ik_run('dt_lythuyet_save_hours');
+	ik_check($res && !$res['success'], 'Giờ âm bị từ chối');
+	echo "PASS online LT export: progress = weighted hours (Xem/Ôn/KT), pass ≥ 70%, simulation reads Ôn luyện %\n";
+}
+
+/* Manual restore undo must use the exact pre-restore snapshot, once only. */
+function ik_test_restore_undo()
+{
+	global $d, $dt_audit_rows, $dt_audit_actions, $dt_audit_entities, $dt_audit_undo_id;
+	ik_reset_request();
+	$d->rawQuery("insert into #_dt_xe (id,bien_so) values (701,'BACKUP')");
+	$restoreFixture = basename(dt_backup_tables(array('dt_xe'), 'test_restore_'.bin2hex(random_bytes(5))));
+	$d->rawQuery("update #_dt_xe set bien_so='BEFORE-FIRST' where id=701");
+	ik_check(dt_backup_restore($restoreFixture)[0], 'Run the first manual restore');
+	$firstRestoreId = (int)$d->rawQueryOne("select id from #_dt_audit where action='restore' order by id desc limit 1")['id'];
+	$d->rawQuery("update #_dt_xe set bien_so='BEFORE-SECOND' where id=701");
+	ik_check(dt_backup_restore($restoreFixture)[0], 'Run the second manual restore');
+	$secondRestoreId = (int)$d->rawQueryOne("select id from #_dt_audit where action='restore' order by id desc limit 1")['id'];
+	dt_audit_page();
+	ob_start(); require TEMPLATE.'daotao/audit/items_tpl.php'; $auditHtml = ob_get_clean();
+	ik_check(substr_count($auditHtml, 'act=auditUndoRestore') === 1 && strpos($auditHtml, 'name="audit_id" value="'.$secondRestoreId.'"') !== false, 'Only the latest manual restore shows the undo form');
+	ik_check(strpos($auditHtml, 'name="_csrf" value="'.admin_csrf_token().'"') !== false && admin_csrf_required('daotao', 'auditUndoRestore', 'POST'), 'The undo form sends a required CSRF token');
+	ik_check(!dt_audit_undo_restore($firstRestoreId)[0], 'Reject stale restore ID');
+	ik_check($d->rawQueryOne('select bien_so from #_dt_xe where id=701')['bien_so'] === 'BACKUP', 'Rejected undo leaves restored data alone');
+	ik_reset_request(array('audit_id' => $secondRestoreId, '_csrf' => admin_csrf_token()));
+	$_SERVER['REQUEST_METHOD'] = 'GET';
+	ik_run('dt_audit_undo_restore_action');
+	ik_check(empty($_SESSION['dt_import_notice']['success']) && $d->rawQueryOne('select bien_so from #_dt_xe where id=701')['bien_so'] === 'BACKUP', 'GET cannot undo a restore');
+	$_SERVER['REQUEST_METHOD'] = 'POST';
+	ik_reset_request(array('audit_id' => $secondRestoreId, '_csrf' => admin_csrf_token()));
+	$d->rawQuery("update #_dt_xe set bien_so='EDITED-LATER' where id=701");
+	ik_run('dt_audit_undo_restore_action');
+	ik_check(!empty($_SESSION['dt_import_notice']['success']), 'POST undoes the latest restore and reports success');
+	ik_check($d->rawQueryOne('select bien_so from #_dt_xe where id=701')['bien_so'] === 'BEFORE-SECOND', 'Undo restores the second operation’s own snapshot');
+	$undoLog = $d->rawQueryOne("select detail from #_dt_audit where action='restore_undo' order by id desc limit 1");
+	ik_check(preg_match('/(dt_pre_undo_restore_[a-f0-9]{16}_\d{8}_\d{6}\.sql)$/D', $undoLog['detail'] ?? '', $savedUndo) && dt_backup_safe_path($savedUndo[1]) !== '', 'Undo leaves an audit entry and a recovery snapshot');
+	ik_check(!dt_audit_undo_restore($secondRestoreId)[0] && !dt_audit_undo_restore($firstRestoreId)[0], 'Undo cannot be replayed or expose an older restore');
+	dt_audit('restore', 'backup', 0, 'Khôi phục từ legacy.sql (1 bảng, 0 dòng)');
+	$legacyRestoreId = (int)$d->rawQueryOne("select id from #_dt_audit where action='restore' order by id desc limit 1")['id'];
+	ik_check(!dt_audit_undo_restore($legacyRestoreId)[0], 'Legacy log without a snapshot link is not undoable');
+	ik_check(dt_backup_restore($restoreFixture)[0], 'Run a restore whose snapshot will expire');
+	$latest = dt_audit_latest_restore();
+	$expired = dt_backup_safe_path(dt_audit_restore_snapshot($latest));
+	ik_check($expired !== '' && unlink($expired), 'Remove the test snapshot to simulate retention expiry');
+	dt_audit_page();
+	ik_check($dt_audit_undo_id === 0 && !dt_audit_undo_restore((int)$latest['id'])[0], 'A missing snapshot hides the action and rejects an old form submission');
+	ik_reset_request();
+	echo "PASS training audit undoes only the latest linked manual restore once\n";
+}
+ik_test_restore_undo();
 
 /* 7. Import mẫu cũ XD giữ liên kết DAT; ngày sinh sai báo theo dòng; lọc theo lượt import; hoàn tác + chặn khi đã thanh toán. */
 $d->rawQuery("insert into #_xd_hocvien (lan_import, thu_tu_file, ho_ten, cccd, ngaysinh, khoa, nhom, gv_hoten, gv_key, ngaytao, user_tao) values (5, 777, 'HV DAT', '079300000001', '2000-01-01', '79044K261019', 'DAT', 'Thầy Gốc', 'thay goc', 1, 'Đồng bộ DAT')");

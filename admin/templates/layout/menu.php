@@ -418,6 +418,7 @@
                             </a>
                             <?php } ?>
                         </li>
+                    <?php $ops_menu_com = 'kysathach'; include __DIR__.'/ops_menu.php'; ?>
                     </ul>
                 </li>
                 <!-- Bài viết (Có cấp) -->
@@ -571,6 +572,7 @@
                                 <i class="nav-icon text-sm far fa-caret-square-right"></i><p>Import học viên</p>
                             </a>
                         </li>
+                    <?php $ops_menu_com = 'cabin'; include __DIR__.'/ops_menu.php'; ?>
                     </ul>
                 </li>
 
@@ -625,6 +627,7 @@
                                 <i class="nav-icon text-sm far fa-caret-square-right"></i><p>Import hóa đơn</p>
                             </a>
                         </li>
+                    <?php $ops_menu_com = 'hoadon'; include __DIR__.'/ops_menu.php'; ?>
                     </ul>
                 </li>
 
@@ -686,6 +689,7 @@
                                 <i class="nav-icon text-sm far fa-caret-square-right"></i><p>Lọc thanh toán</p>
                             </a>
                         </li>
+                    <?php $ops_menu_com = 'xangdau'; include __DIR__.'/ops_menu.php'; ?>
                     </ul>
                 </li>
 

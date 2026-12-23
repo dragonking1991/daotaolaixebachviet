@@ -2,6 +2,13 @@
 	$linkMan = "index.php?com=cabin&act=man&p=".$curPage;
 	$linkDelete = "index.php?com=cabin&act=delete&p=".$curPage;
 	$linkSave = "index.php?com=cabin&act=save&p=".$curPage;
+	$dtKhoaOptions = isset($dtKhoaOptions) ? (array)$dtKhoaOptions : array();
+	$dtKhoaMap = array();
+	foreach($dtKhoaOptions as $opt)
+	{
+		$label = trim($opt['ma_khoa'].(($opt['ten_khoa'] ?? '') !== '' && $opt['ten_khoa'] !== $opt['ma_khoa'] ? ' – '.$opt['ten_khoa'] : ''));
+		$dtKhoaMap[(int)$opt['id']] = $label.(!empty($opt['hang']) ? ' ('.$opt['hang'].')' : '');
+	}
 ?>
 <section class="content-header text-sm">
 	<div class="container-fluid">
@@ -70,7 +77,15 @@
 									</div>
 								</td>
 								<td class="align-middle text-center"><?=$i + 1?></td>
-								<td class="align-middle font-weight-bold"><?=htmlspecialchars($items[$i]['ten'])?></td>
+								<?php $linkedDt = cabin_dt_decode_ids($items[$i]['dt_khoa_ids'] ?? ''); ?>
+								<td class="align-middle">
+									<span class="font-weight-bold"><?=htmlspecialchars($items[$i]['ten'])?></span>
+									<?php if($linkedDt) { ?>
+										<div class="mt-1 small text-muted" title="Danh sách học viên lấy từ khóa đào tạo">
+											<i class="fas fa-link mr-1"></i><?php foreach($linkedDt as $dtId) { ?><span class="badge badge-light border mr-1"><?=htmlspecialchars($dtKhoaMap[$dtId] ?? ('#'.$dtId))?></span><?php } ?>
+										</div>
+									<?php } ?>
+								</td>
 								<td class="align-middle text-center"><?=date('d/m/Y', strtotime($items[$i]['ngay_batdau']))?></td>
 								<td class="align-middle text-center"><?=date('d/m/Y', strtotime($items[$i]['ngay_ketthuc']))?></td>
 								<td class="align-middle text-center"><?=(!empty($items[$i]['han_dangky']) && strpos($items[$i]['han_dangky'], '0000-00-00') !== 0) ? date('H:i d/m/Y', strtotime($items[$i]['han_dangky'])) : '<span class="text-muted">—</span>'?></td>
@@ -101,9 +116,13 @@
 										data-han-dangky="<?=(!empty($items[$i]['han_dangky']) && strpos($items[$i]['han_dangky'], '0000-00-00') !== 0) ? date('Y-m-d\TH:i', strtotime($items[$i]['han_dangky'])) : ''?>"
 										data-suc-chua="<?=(int)$items[$i]['suc_chua_ca']?>"
 										data-ngay-nghi="<?=htmlspecialchars($items[$i]['ngay_nghi'] ?? '[]', ENT_QUOTES, 'UTF-8')?>"
+										data-dt-khoa="<?=htmlspecialchars(json_encode($linkedDt), ENT_QUOTES, 'UTF-8')?>"
 										title="Chỉnh sửa"><i class="fas fa-edit"></i></a>
 									<a class="text-info mr-2" href="index.php?com=cabin&act=full_dangky&id=<?=$items[$i]['id']?>" title="Full lịch đăng ký"><i class="far fa-calendar-alt"></i></a>
 									<a class="text-success mr-2" href="index.php?com=cabin&act=upload&id=<?=$items[$i]['id']?>" title="Import học viên"><i class="fas fa-file-upload"></i></a>
+									<?php if($linkedDt) { ?>
+										<a class="text-primary mr-2" href="index.php?com=cabin&act=syncDaotao&id=<?=$items[$i]['id']?>" title="Lấy lại danh sách từ khóa đào tạo" aria-label="Lấy lại danh sách từ khóa đào tạo" onclick="return confirm('Lấy lại danh sách học viên từ khóa đào tạo đã liên kết? Học viên trùng CCCD sẽ được cập nhật, học viên nhập tay vẫn giữ.');"><i class="fas fa-sync-alt"></i></a>
+									<?php } ?>
 									<a class="text-danger" id="delete-item" data-url="<?=$linkDelete?>&id=<?=$items[$i]['id']?>" title="Xóa"><i class="fas fa-trash-alt"></i></a>
 								</td>
 							</tr>
@@ -162,6 +181,15 @@
 						</div>
 					</div>
 					<div class="form-group">
+						<label for="dt_khoa_ids"><i class="fas fa-link mr-1"></i>Lấy danh sách học viên từ khóa đào tạo</label>
+						<select class="form-control" name="dt_khoa_ids[]" id="dt_khoa_ids" multiple data-placeholder="Chọn khóa trong Hồ sơ &amp; nguồn lực">
+							<?php foreach($dtKhoaOptions as $opt) { ?>
+								<option value="<?=(int)$opt['id']?>"><?=htmlspecialchars($dtKhoaMap[(int)$opt['id']].' · '.(int)$opt['so_hv'].' HV')?></option>
+							<?php } ?>
+						</select>
+						<small class="form-text text-muted">Khi lưu, học viên của các khóa được chọn sẽ được thêm vào khóa cabin (trùng CCCD thì cập nhật). Có thể chọn nhiều khóa.</small>
+					</div>
+					<div class="form-group">
 						<label for="cabin-holiday-date">Ngày nghỉ / ngày lễ</label>
 						<div class="input-group">
 							<input type="date" class="form-control" id="cabin-holiday-date">
@@ -181,6 +209,8 @@
 
 <script type="text/javascript">
 $(document).ready(function(){
+	var dtSelect = $('#dt_khoa_ids');
+	if($.fn.select2) dtSelect.select2({ width: '100%', dropdownParent: $('#modal-add'), placeholder: dtSelect.data('placeholder'), language: { noResults: function(){ return 'Không tìm thấy khóa'; } } });
 	function renderHolidays(dates) {
 		var list = $('#cabin-holiday-list').empty();
 		dates.sort().forEach(function(date) {
@@ -208,6 +238,7 @@ $(document).ready(function(){
 		$('#suc_chua_ca').val(3);
 		renderHolidays([]);
 		$('#cabin-holiday-date').val('');
+		dtSelect.val([]).trigger('change');
 	});
 
 	$('.btn-edit-khoa').click(function(e){
@@ -223,6 +254,9 @@ $(document).ready(function(){
 		try { holidays = JSON.parse($(this).attr('data-ngay-nghi') || '[]'); } catch(error) { holidays = []; }
 		renderHolidays(Array.isArray(holidays) ? holidays : []);
 		$('#cabin-holiday-date').val('');
+		var linked;
+		try { linked = JSON.parse($(this).attr('data-dt-khoa') || '[]'); } catch(error) { linked = []; }
+		dtSelect.val((Array.isArray(linked) ? linked : []).map(String)).trigger('change');
 		$('#modal-add').modal('show');
 	});
 });

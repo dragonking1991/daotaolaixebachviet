@@ -17,6 +17,39 @@ function dt_mon_lythuyet()
 	);
 }
 
+/* Giờ thành phần [Xem giáo trình, Ôn luyện, Kiểm tra] mỗi môn theo hệ thống LT online (khóa B, đối chiếu 12/2026). */
+function dt_lythuyet_parts_default()
+{
+	return array(
+		'cau_tao'  => array(15, 2, 1),
+		'ky_thuat' => array(13, 6, 1),
+		'phan_1'   => array(10, 14, 1),
+		'phan_2'   => array(12, 27, 1),
+		'phan_3'   => array(2, 22, 1),
+		'dao_duc'  => array(10, 9, 1),
+		'mophong'  => array(0, 4, 0),
+	);
+}
+
+/* Giờ thành phần của môn trong khóa: cấu hình riêng (setting lt_parts_<id_khoa>) hoặc mặc định. */
+function dt_lythuyet_parts($mon, $idKhoa = 0)
+{
+	$defaults = dt_lythuyet_parts_default();
+	if($idKhoa > 0)
+	{
+		$cache = &$GLOBALS['dt_lythuyet_parts_cache'];
+		if(!isset($cache[$idKhoa])) $cache[$idKhoa] = json_decode(dt_setting_get('lt_parts_'.(int)$idKhoa, '{}'), true) ?: array();
+		$parts = $cache[$idKhoa][$mon] ?? null;
+		if(is_array($parts) && count($parts) === 3) return array_map('floatval', array_values($parts));
+	}
+	return $defaults[$mon] ?? array(0, 0, 0);
+}
+
+function dt_lythuyet_parts_reset_cache($idKhoa)
+{
+	unset($GLOBALS['dt_lythuyet_parts_cache'][$idKhoa]);
+}
+
 /* Mẫu số tính tiến độ từng môn: tiến độ = (Xem giáo trình + Ôn luyện + Kiểm tra) / mẫu số * 100 (Note LT). */
 function dt_lythuyet_denom($mon, $idKhoa = 0)
 {

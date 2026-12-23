@@ -92,6 +92,7 @@ Each group has an "Import" link (`com=import&act=man&type=<type>`). On that scre
 2. "Import học viên": upload the student Excel file.
 3. Students open `/dang-ky-hoc-cabin`, identify themselves with their CCCD, pick a free shift and press "Xác nhận đăng ký" (confirm booking).
 4. Staff can view, edit, auto-fill or delete bookings from the course's registration list (`act=dangky`).
+5. Instead of importing Excel, pick one or more Training courses in "Lấy danh sách học viên từ khóa đào tạo" on the cabin course form. Saving copies those courses' students into the cabin roster; save again after new students are added in Training.
 
 ### 4.4 Payroll
 
@@ -101,6 +102,12 @@ Each group has an "Import" link (`com=import&act=man&type=<type>`). On that scre
    - Rows without a CCCD can be matched later through the reference code "Mã tra cứu".
 2. Unit rates are set at `admin/index.php?com=payroll_config&act=capnhat`. There is **no menu link**; use the URL directly. The success message is "Cập nhật đơn giá thành công" (rates updated).
 3. Employees look themselves up on `/tra-cuu-nhan-vien`.
+
+### 4.5 Audit log and backups for Cabin, Invoices, Exam periods, Fuel
+
+Admins see two extra entries at the bottom of the "QL Học Cabin", "QL Hóa đơn", "QL Kỳ Sát Hạch" and "Chi phí xăng dầu" menus. They work like the training ones in 5.4, but each covers only its own module:
+- **"Nhật ký thao tác"**: saves, deletes, imports, approvals and payments in that module, with the user, time and the backup taken first. "Hoàn tác" (undo) appears on the latest restore only.
+- **"Sao lưu & khôi phục"**: "Tạo bản sao lưu" (back up now), download, or "Khôi phục" (restore). Restoring a Cabin or Exam-period backup only touches that module's students and leaves other lookup records alone. Exam-period QR images deleted from disk are not brought back.
 
 ---
 
@@ -155,6 +162,13 @@ The maximum file size is the smaller of the server's `upload_max_filesize` and `
    - "Giáo viên": includes a password reset for the teacher portal, retirement ("thanh lý") and salary ("lương").
    - "Xe tập lái": includes the repair log ("sửa chữa", with photos and status "Đang sửa"/"Hoàn tất") and vehicle retirement.
 3. **Theory**: progress and scores per subject.
+   - Import the online LT export as is: row 1 holds lesson titles plus "Ôn luyện" and "Kiểm tra", and row 2 holds "Tiến độ hoàn thành" (%). This is the same rule the online system uses:
+     - hours = Xem giáo trình hours × (lessons at 100 % ÷ all lessons) + Ôn luyện hours × Ôn luyện % + Kiểm tra hours × Kiểm tra %, with each part rounded to 2 decimals;
+     - progress = hours ÷ total hours;
+     - **Đạt** at 70 % or more. Simulation must be above 70 %.
+   - The hours split per subject (Xem / Ôn luyện / Kiểm tra) defaults to the online B values: Cấu tạo 15/2/1, Kỹ thuật lái 13/6/1, Phần 1 10/14/1, Phần 2 12/27/1, Phần 3 2/22/1, Đạo đức 10/9/1, Mô phỏng 0/4/0.
+   - To change the split for one course, use the table "Giờ LT của khóa đang chọn" on the Theory page. Blank fields keep the default. The split is saved in `dt_setting` key `lt_parts_<id_khoa>`. Re-import the files after changing it.
+   - The simulation page ("Mô phỏng") reads the same export from the "Ôn luyện 120 tình huống" column.
    - "Đủ điều kiện học DAT" lists students allowed to start on-road DAT: all four theory subjects at 70 % progress or more **and** a score of 5 or more.
 4. **Practice-yard hours** ("Thực hành hình"): enter hours and km, or auto-fill. Required minimums ([config_daotao.php](../../admin/sources/daotao/config_daotao.php)):
    - B11/B1: 34 h / 120 km (max 36 h / 130 km);
@@ -185,14 +199,17 @@ The maximum file size is the smaller of the server's `upload_max_filesize` and `
     - Add entries, approve them, mark approved entries paid.
     - Preview the payment slip ("Xem trước phiếu thanh toán (chưa lưu)").
     - Export.
+    - The "Chi cho giáo viên trong khóa" panel lists, for the selected course, each teacher's approved advance, payment, total and amount still to transfer. Check it before making the bank transfer. The fuel module's "Lọc thanh toán" page has the same per-course totals ("Tổng chi theo khóa").
+    - Fuel price: the accountant enters daily prices in **"Giá xăng dầu theo ngày"** (`act=giaXd`; one date or a from/to range). Payments use the average of the entered days from course start (KG) to course end (MK); advances use KG to the advance date. X1/D1 and X2/D2 are no longer needed. A course with no daily price in its range falls back to X1/D1, X2/D2.
 
 ### 5.4 Archive, audit, backups
 
 - **"Lưu trữ giáo vụ"**: store scanned documents per course with "Lưu các file scan" (save scans). Open or print a scan with "Mở / in".
 - **"Nhật ký thao tác"**: audit log of who did what and when.
+  - Use **"Hoàn tác"** on the latest restore while its linked backup still exists. Undo reverts only the tables covered by that restore, including later edits to those tables. It first backs up their current data and adds a new audit entry. Older, already-undone, or unlinked restores cannot be undone here.
 - **"Sao lưu & khôi phục"**:
   - Lists backup files with "Tên file", "Dung lượng" and "Thời gian" (name, size, time).
-  - The system creates a backup automatically before imports and destructive deletes.
+  - The system creates a backup automatically before imports and destructive deletes. It keeps the newest 30 backups plus, separately, the newest 10 snapshots taken before a restore, so "Hoàn tác" stays available after later imports.
   - Use the download icon to save a copy, or "Khôi phục" (restore) to overwrite current data ("ghi đè") with that backup.
   - Restore with care.
 - **"Cấu hình cổng GV"**: teacher-portal settings.
@@ -202,11 +219,12 @@ The maximum file size is the smaller of the server's `upload_max_filesize` and `
 - **Login**: "Số CCCD" (ID number) and password. The default password is the teacher's CCCD, and you must change it on first login ("Đổi mật khẩu").
 - **Forgotten password**: "Quên mật khẩu?" lets you reset ("Đặt lại mật khẩu") after confirming your date of birth and "Số điện thoại" (phone), which must match the records.
 - **Tabs**:
-  - "Đào tạo": your students; enter practice hours.
+  - "Đào tạo": your students with phone, training vehicle, course start (KG) and end (MK) dates; enter practice hours.
   - "Kết quả sát hạch": exam results by date ("Ngày sát hạch").
   - "Thanh toán XD": fuel-payment rounds ("Đợt thanh toán").
   - "Lương": salary by "Tháng" (month).
   - "Xe phụ trách": assigned vehicles, with "Thêm nhật ký" / "Lưu nhật ký" to add repair logs and "Cập nhật trạng thái" to update status.
+  - "Thuê xe": book a training vehicle (licence plate · class · type) for a date and from/to time, with an optional note. Bookings that overlap another booking on the same vehicle are refused. Shows the day's booked vehicles and your own bookings; you can cancel your future bookings. Vehicle managers see every booking and per-vehicle totals in admin **"Lịch thuê xe GV"** (`act=thueXe`), where they can also cancel. The vehicle list comes from "Xe tập lái" (vehicles marked liquidated are hidden).
   - Review-hour registration.
 - You cannot register review hours until the default password has been changed ("Vui lòng đổi mật khẩu mặc định trước khi đăng ký giờ ôn.").
 

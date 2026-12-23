@@ -406,6 +406,42 @@ function xd_loc_apply_filters($d, $selected, $summary, $ky, $fromDate, $toDate, 
 	return array($filteredSelected, $filteredSummary);
 }
 
+function xd_loc_course_options($selected)
+{
+	$options = array();
+	foreach((array)$selected as $student)
+	{
+		$code = trim((string)($student['khoa'] ?? ''));
+		if($code === '') continue;
+		if(!isset($options[$code])) $options[$code] = array('khoa' => $code, 'ten_khoa' => (string)($student['khoa_ten'] ?? $code), 'so' => 0);
+		$options[$code]['so']++;
+	}
+	uksort($options, 'strnatcasecmp');
+	return $options;
+}
+
+/* Tổng chi theo giáo viên trong 1 khóa để kế toán đối chiếu trước khi chuyển khoản. */
+function xd_loc_course_teacher_totals($selected, $khoa)
+{
+	$khoa = trim((string)$khoa);
+	$result = array('rows' => array(), 'so_hv' => 0, 'tong' => 0.0);
+	if($khoa === '') return $result;
+	$rows = array();
+	foreach((array)$selected as $student)
+	{
+		if(trim((string)($student['khoa'] ?? '')) !== $khoa) continue;
+		$key = (string)$student['gv_key'];
+		if(!isset($rows[$key])) $rows[$key] = array('gv_key' => $key, 'gv_hoten' => (string)$student['gv_hoten'], 'so_hv' => 0, 'tong' => 0.0);
+		$rows[$key]['so_hv']++;
+		$rows[$key]['tong'] += (float)$student['so_tien_thanh_toan'];
+		$result['so_hv']++;
+		$result['tong'] += (float)$student['so_tien_thanh_toan'];
+	}
+	usort($rows, function($a, $b) { return xd_gv_name_compare($a['gv_hoten'], $a['gv_key'], $b['gv_hoten'], $b['gv_key']); });
+	$result['rows'] = $rows;
+	return $result;
+}
+
 function xd_loc_apply_request_filters($d, $selected, $summary, $ky, $fromDate, $toDate)
 {
 	return xd_loc_apply_filters($d, $selected, $summary, $ky, $fromDate, $toDate, $_REQUEST['gv_keyword'] ?? '', $_REQUEST['ma_hoa_don'] ?? '');
@@ -413,7 +449,7 @@ function xd_loc_apply_request_filters($d, $selected, $summary, $ky, $fromDate, $
 
 function xd_loc_preview()
 {
-	global $d, $xd_loc_selected, $xd_loc_summary, $xd_loc_config, $xd_loc_ky, $xd_loc_from, $xd_loc_to, $xd_loc_ky_options, $xd_loc_gv_keyword, $xd_loc_ma_hoa_don, $xd_loc_sort;
+	global $d, $xd_loc_selected, $xd_loc_summary, $xd_loc_config, $xd_loc_ky, $xd_loc_from, $xd_loc_to, $xd_loc_ky_options, $xd_loc_gv_keyword, $xd_loc_ma_hoa_don, $xd_loc_sort, $xd_loc_khoa, $xd_loc_khoa_options, $xd_loc_khoa_totals;
 
 	$xd_loc_ky = isset($_REQUEST['ky']) ? trim((string)$_REQUEST['ky']) : '';
 	$xd_loc_from = (isset($_REQUEST['from_date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_REQUEST['from_date'])) ? $_REQUEST['from_date'] : '';
@@ -435,6 +471,10 @@ function xd_loc_preview()
 	$courseNames = xd_course_name_map($courseCodes);
 	foreach($xd_loc_selected as &$student) $student['khoa_ten'] = xd_course_display_name($student['khoa'] ?? '', $courseNames);
 	unset($student);
+	$xd_loc_khoa_options = xd_loc_course_options($xd_loc_selected);
+	$xd_loc_khoa = trim((string)($_REQUEST['khoa'] ?? ''));
+	if(!isset($xd_loc_khoa_options[$xd_loc_khoa])) $xd_loc_khoa = '';
+	$xd_loc_khoa_totals = xd_loc_course_teacher_totals($xd_loc_selected, $xd_loc_khoa);
 	usort($xd_loc_summary, function($a, $b) use ($xd_loc_sort) {
 		if($xd_loc_sort === 'teacher_asc')
 			return xd_gv_name_compare($a['gv_hoten'], $a['gv_key'], $b['gv_hoten'], $b['gv_key']);

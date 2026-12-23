@@ -271,7 +271,20 @@
         <?php endif; ?>
 
         <?php if($finance_course && $tcCanEdit): ?>
-        <form id="dt-finance-form" method="post" action="index.php?com=daotao&amp;act=saveTaichinh" class="tc-action mb-3">
+        <?php $tcDaily = $finance_daily ?? array('xang' => 0, 'dau' => 0, 'n_xang' => 0, 'n_dau' => 0, 'from' => '', 'to' => ''); $tcDailyTu = $finance_daily_tu ?? $tcDaily; ?>
+        <div class="tc-daily-price small mb-2" role="note">
+            <i class="fas fa-gas-pump mr-1" aria-hidden="true"></i>
+            <?php if($tcDaily['xang'] > 0 || $tcDaily['dau'] > 0): ?>
+            Giá XD bình quân theo ngày <?=$tcDaily['from'] ? date('d/m/Y', strtotime($tcDaily['from'])) : ''?> → <?=$tcDaily['to'] ? date('d/m/Y', strtotime($tcDaily['to'])) : ''?>:
+            <strong>xăng <?=$tcMoney($tcDaily['xang'])?> đ</strong> (<?=$tcDaily['n_xang']?> ngày) · <strong>dầu <?=$tcMoney($tcDaily['dau'])?> đ</strong> (<?=$tcDaily['n_dau']?> ngày) — tự áp khi thanh toán, không cần nhập X1/D1, X2/D2.
+            <?php elseif($tcDaily['from'] === ''): ?>
+            Khóa chưa có ngày khai giảng nên chưa tính được giá XD theo ngày — nhập X1/D1, X2/D2 như cũ.
+            <?php else: ?>
+            Chưa có giá XD theo ngày trong khoảng KG → MK — nhập X1/D1, X2/D2 như cũ hoặc bổ sung giá ngày.
+            <?php endif; ?>
+            <a class="ml-1" href="index.php?com=daotao&amp;act=giaXd"><i class="fas fa-calendar-day mr-1" aria-hidden="true"></i>Giá XD theo ngày</a>
+        </div>
+        <form id="dt-finance-form" method="post" action="index.php?com=daotao&amp;act=saveTaichinh" class="tc-action mb-3" data-xbq="<?=(int)$tcDaily['xang']?>" data-dbq="<?=(int)$tcDaily['dau']?>" data-xtu="<?=(int)$tcDailyTu['xang']?>" data-dtu="<?=(int)$tcDailyTu['dau']?>">
             <input type="hidden" name="id_khoa" value="<?=$finance_course?>"><input type="hidden" name="nhom" value="<?=htmlspecialchars($finance_group)?>"><input type="hidden" name="csrf" value="<?=htmlspecialchars($_SESSION['dt_finance_csrf'])?>"><input type="hidden" name="request_key" value="<?=bin2hex(random_bytes(16))?>">
             <div class="tc-mode mb-2" role="radiogroup" aria-label="Loại giao dịch">
                 <div class="custom-control custom-radio custom-control-inline"><input type="radio" id="tc-mode-advance" name="loai" value="tam_ung" class="custom-control-input" <?=$tcMode==='tam_ung'?'checked':''?><?=$tcCanAdvance?'':' disabled'?>><label class="custom-control-label" for="tc-mode-advance"><i class="fas fa-hand-holding-usd mr-1 text-primary" aria-hidden="true"></i>Tạm ứng</label></div>
@@ -357,6 +370,18 @@
             <?php if($ca['tu_n'] > 0): ?><span class="tc-approved-item"><span class="small d-block">Tạm ứng</span><?=$tcApprovedLink($ca, 'tam_ung', true)?></span><?php endif; ?>
             <?php if($ca['tt_n'] > 0): ?><span class="tc-approved-item"><span class="small d-block">Thanh toán</span><?=$tcApprovedLink($ca, 'thanh_toan', true)?></span><?php endif; ?>
         </div>
+        <?php if(!empty($finance_course_teachers)): $tcTeacherTotal = array('so_hv' => 0, 'tu_sum' => 0, 'tt_sum' => 0, 'tong' => 0, 'cho_chi' => 0); ?>
+        <details class="tc-teacher-totals mb-2" open>
+            <summary><i class="fas fa-user-tie mr-1" aria-hidden="true"></i>Chi cho giáo viên trong khóa <span class="small text-muted">· kiểm tra trước khi chuyển khoản</span></summary>
+            <div class="table-responsive"><table class="table table-sm table-bordered mb-0 mt-2">
+                <thead><tr><th>Giáo viên</th><th class="text-right">Số HV</th><th class="text-right">Tạm ứng</th><th class="text-right">Thanh toán</th><th class="text-right">Tổng chi</th><th class="text-right">Còn phải chuyển</th></tr></thead>
+                <tbody><?php foreach($finance_course_teachers as $tcTeacher): foreach($tcTeacherTotal as $k => $v) $tcTeacherTotal[$k] += $tcTeacher[$k]; ?>
+                <tr><td><?=$tcTeacher['gv_hoten'] !== '' ? htmlspecialchars($tcTeacher['gv_hoten']) : '<span class="text-muted">Chưa gán giáo viên</span>'?></td><td class="text-right"><?=$tcTeacher['so_hv']?></td><td class="text-right"><?=$tcMoney($tcTeacher['tu_sum'])?></td><td class="text-right"><?=$tcMoney($tcTeacher['tt_sum'])?></td><td class="text-right font-weight-bold"><?=$tcMoney($tcTeacher['tong'])?></td><td class="text-right<?=$tcTeacher['cho_chi'] > 0 ? ' text-danger' : ' text-muted'?>"><?=$tcMoney($tcTeacher['cho_chi'])?></td></tr>
+                <?php endforeach; ?></tbody>
+                <tfoot><tr class="font-weight-bold"><td>Tổng khóa</td><td class="text-right"><?=$tcTeacherTotal['so_hv']?></td><td class="text-right"><?=$tcMoney($tcTeacherTotal['tu_sum'])?></td><td class="text-right"><?=$tcMoney($tcTeacherTotal['tt_sum'])?></td><td class="text-right"><?=$tcMoney($tcTeacherTotal['tong'])?></td><td class="text-right text-danger"><?=$tcMoney($tcTeacherTotal['cho_chi'])?></td></tr></tfoot>
+            </table></div>
+        </details>
+        <?php endif; ?>
         <?php endif; ?>
         <?php if($finance_history): ?>
         <h6 class="mt-3"><i class="fas fa-history mr-1" aria-hidden="true"></i>Lịch sử giao dịch trong khóa</h6>
@@ -401,6 +426,8 @@
 #tc-approved-note{gap:.5rem 1.25rem;padding:.6rem .9rem;border:1px solid #b7e1c7;border-left:4px solid #1e9e5a;border-radius:.5rem;background:#f1faf4;color:#14532d}
 #tc-approved-note a{color:#0b5d33}
 #tc-approved-note .tc-approved-item{text-align:right}
+.tc-teacher-totals summary{cursor:pointer;font-weight:600}
+.tc-daily-price{padding:.45rem .75rem;border-radius:.4rem;background:#f4f8fd;border:1px solid #d6e4f5;color:#1f3a5f}
 .tc-manual{-moz-appearance:textfield;appearance:textfield}
 .tc-manual::-webkit-outer-spin-button,.tc-manual::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .tc-steps{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;font-size:.85rem}
@@ -504,7 +531,8 @@ var hit=document.getElementById('tc-hit');if(hit)hit.scrollIntoView({block:'cent
     function avg(a,b){return a>0?(a+b)/2:b;}
     function fmt(n){return Math.round(n).toLocaleString('vi-VN');}
     function recalc(){
-        var x1=num('gia_xang_tu'),d1=num('gia_dau_tu'),x2=num('gia_xang'),d2=num('gia_dau');
+        var xbq=Number(form.dataset.xbq)||0,dbq=Number(form.dataset.dbq)||0;
+        var x1=num('gia_xang_tu')||Number(form.dataset.xtu)||0,d1=num('gia_dau_tu')||Number(form.dataset.dtu)||0,x2=xbq||num('gia_xang'),d2=dbq||num('gia_dau');
         var isAdvance=mode()==='tam_ung',common=num('so_tien_tu_chung'),commonPay=num('so_tien_tt_chung');
         var lh=num('luong_hinh');
         var xe={};form.querySelectorAll('select[data-gv]').forEach(function(sel){xe[sel.getAttribute('data-gv')]=sel.value;});
@@ -524,7 +552,7 @@ var hit=document.getElementById('tc-hit');if(hit)hit.scrollIntoView({block:'cent
                 if((lx>0&&!x2)||(ld>0&&!d2)){v=0;}
                 else{
                     var luong=Number(i.dataset.luong)||0;
-                    v=luong+extra+lx*avg(Number(i.dataset.x1)||0,x2)+ld*avg(Number(i.dataset.d1)||0,d2)-(Number(i.dataset.tru)||0);
+                    v=luong+extra+lx*(xbq||avg(Number(i.dataset.x1)||0,x2))+ld*(dbq||avg(Number(i.dataset.d1)||0,d2))-(Number(i.dataset.tru)||0);
                 }
             }
             i.placeholder=v>0?fmt(v):(i.dataset.kind==='tu'?(i.dataset.nhom==='BT'?'Nhập số tiền':'Nhập số tiền'):'nhập X2 / D2');

@@ -75,7 +75,9 @@ function dt_mophong_upload_excel()
 		'tien_do' => array('tiendohoanthanh','tiendomophong','diemmophong','diemthi'),
 	);
 	list($headerRow, $map, $score) = dt_find_header_row($sheet, $highestRow, $highestCol, $aliases, $contains, 15);
-	if(!isset($map['cccd']) || !isset($map['tien_do']))
+	$online = dt_lt_online_columns($sheet, $highestCol);
+	if($online) $headerRow = 2;
+	if(!isset($map['cccd']) || (!$online && !isset($map['tien_do'])))
 		dt_import_notice("Không nhận diện được cột CCCD/Mã đăng nhập và Tiến độ hoàn thành trong file mô phỏng.", $back, false);
 
 	dt_backup_tables(array('dt_mophong', 'dt_lythuyet'), 'imp_mophong');
@@ -85,11 +87,11 @@ function dt_mophong_upload_excel()
 	{
 		$row = dt_read_row($sheet, $r, $highestCol);
 		$cccdRaw = dt_val($row, $map, 'cccd');
-		$progressRaw = dt_val($row, $map, 'tien_do');
+		$progressRaw = $online ? (string)($row[$online['on']] ?? '') : dt_val($row, $map, 'tien_do');
 		if($cccdRaw === '' && $progressRaw === '') { continue; }
 		$emptyStreak = 0;
 		$cccd = dt_normalize_cccd($cccdRaw);
-		if(strlen($cccd) < 9 || $progressRaw === '')
+		if(strlen($cccd) < 9 || (!$online && $progressRaw === ''))
 		{
 			$err++;
 			if(count($errMsgs) < 12) $errMsgs[] = "Dòng $r: thiếu CCCD hoặc tiến độ hoàn thành";
@@ -103,7 +105,7 @@ function dt_mophong_upload_excel()
 			if(count($errMsgs) < 12) $errMsgs[] = "Dòng $r: CCCD $cccd chưa có trong danh sách học viên";
 			continue;
 		}
-		$progress = dt_mophong_read_progress($sheet, $map['tien_do'], $r, $progressRaw);
+		$progress = $online ? dt_lt_online_progress($row, $online, dt_lythuyet_parts('mophong', (int)$hv['id_khoa'])) : dt_mophong_read_progress($sheet, $map['tien_do'], $r, $progressRaw);
 		$data = array('id_khoa' => (int)$hv['id_khoa'], 'cccd' => $hv['cccd'], 'tien_do' => $progress, 'dat' => dt_mophong_dat($progress));
 		$exist = $d->rawQueryOne('select id from #_dt_mophong where id_khoa = ? and cccd = ? limit 0,1', array($data['id_khoa'], $data['cccd']));
 		if($exist && $exist['id']) { $d->where('id', (int)$exist['id']); $d->update('dt_mophong', $data); }

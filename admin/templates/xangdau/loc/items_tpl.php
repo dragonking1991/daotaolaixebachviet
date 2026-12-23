@@ -6,6 +6,7 @@
 	if($xd_loc_gv_keyword !== '') $q .= '&gv_keyword='.urlencode($xd_loc_gv_keyword);
 	if($xd_loc_ma_hoa_don !== '') $q .= '&ma_hoa_don='.urlencode($xd_loc_ma_hoa_don);
 	if($xd_loc_sort !== '') $q .= '&sort='.urlencode($xd_loc_sort);
+	if(($xd_loc_khoa ?? '') !== '') $q .= '&khoa='.urlencode($xd_loc_khoa);
 	$nhomBadge = array('BT' => 'badge-primary', 'CK' => 'badge-info', 'DAT' => 'badge-warning');
 	$tongChon = 0;
 	$tongTien = 0.0;
@@ -62,6 +63,17 @@
 					<option value="date_asc" <?=$xd_loc_sort==='date_asc'?'selected':''?>>Ngày HĐ cũ nhất</option>
 				</select>
 			</div>
+			<?php if(!empty($xd_loc_khoa_options)) { ?>
+			<div class="form-group mb-0 mr-2">
+				<label class="mr-1" for="xd-loc-khoa"><i class="fas fa-calculator mr-1" aria-hidden="true"></i>Tổng chi theo khóa</label>
+				<select class="form-control form-control-sm text-sm" id="xd-loc-khoa" name="khoa" onchange="this.form.submit()">
+					<option value="">— Chọn khóa để xem —</option>
+					<?php foreach($xd_loc_khoa_options as $khoaCode => $khoaOption) { ?>
+						<option value="<?=htmlspecialchars($khoaCode)?>" <?=$xd_loc_khoa === (string)$khoaCode ? 'selected' : ''?>><?=htmlspecialchars(xd_hocvien_course_label($khoaOption))?></option>
+					<?php } ?>
+				</select>
+			</div>
+			<?php } ?>
 			<button type="submit" class="btn btn-sm bg-gradient-primary text-white"><i class="fas fa-filter mr-1"></i>Chạy lọc</button>
 		</form>
 		<div class="d-flex flex-wrap align-items-center" style="gap:.5rem;">
@@ -89,6 +101,26 @@
 			<?php } ?>
 		</div>
 	</div>
+
+	<?php if(!empty($xd_loc_khoa_totals['rows'])) { ?>
+	<div id="xd-loc-khoa-totals" class="card card-success card-outline text-sm mb-3">
+		<div class="card-header d-flex align-items-center">
+			<h3 class="card-title"><i class="fas fa-user-tie mr-1" aria-hidden="true"></i>Chi cho giáo viên trong khóa <?=htmlspecialchars($xd_loc_khoa_options[$xd_loc_khoa]['ten_khoa'] ?? $xd_loc_khoa)?></h3>
+			<a class="ml-auto small" href="<?=htmlspecialchars('index.php?com=xangdau&act=loc'.preg_replace('/&khoa=[^&]*/', '', $q))?>" aria-label="Đóng tổng chi theo khóa"><i class="fas fa-times" aria-hidden="true"></i></a>
+		</div>
+		<div class="card-body table-responsive p-0">
+			<table class="table table-sm table-hover mb-0">
+				<thead><tr><th>Giáo viên</th><th class="text-right">Số HV được duyệt</th><th class="text-right">Tổng chi</th></tr></thead>
+				<tbody>
+				<?php foreach($xd_loc_khoa_totals['rows'] as $khoaRow) { ?>
+					<tr><td><?=$khoaRow['gv_hoten'] !== '' ? htmlspecialchars($khoaRow['gv_hoten']) : '<span class="text-muted">Chưa rõ giáo viên</span>'?></td><td class="text-right"><?=$khoaRow['so_hv']?></td><td class="text-right"><?=number_format($khoaRow['tong'], 0, ',', '.')?></td></tr>
+				<?php } ?>
+				</tbody>
+				<tfoot><tr class="font-weight-bold"><td>Tổng khóa (kiểm tra trước khi chuyển khoản)</td><td class="text-right"><?=$xd_loc_khoa_totals['so_hv']?></td><td class="text-right text-success"><?=number_format($xd_loc_khoa_totals['tong'], 0, ',', '.')?></td></tr></tfoot>
+			</table>
+		</div>
+	</div>
+	<?php } ?>
 
 	<div class="card card-info card-outline text-sm mb-3">
 		<div class="card-header"><h3 class="card-title">Tổng hợp theo giáo viên</h3></div>

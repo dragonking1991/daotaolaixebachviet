@@ -7,7 +7,7 @@ if(!defined('SOURCES')) die("Error");
 function dt_audit($action, $entity, $affected = 0, $detail = '')
 {
 	global $d;
-	$d->insert('dt_audit', array(
+	return $d->insert('dt_audit', array(
 		'action' => (string)$action,
 		'entity' => (string)$entity,
 		'affected' => (int)$affected,
@@ -129,7 +129,7 @@ function dt_backup_sql_value($table, $column, $value)
  * Sao lưu (PHP-dump) một số bảng dt_* ra thư mục backups/ trước thao tác phá hủy.
  * Chỉ nhận bảng nằm trong whitelist. Trả về đường dẫn file hoặc '' nếu bỏ qua.
  */
-function dt_backup_tables($tables, $tag = 'daotao')
+function dt_backup_tables($tables, $tag = 'daotao', $lockRows = false)
 {
 	global $d;
 	$allow = dt_backup_tables_list();
@@ -141,16 +141,18 @@ function dt_backup_tables($tables, $tag = 'daotao')
 	if(!is_writable($dir)) return '';
 
 	$file = $dir.'/dt_'.preg_replace('/[^a-z0-9_]/i', '', $tag).'_'.date('Ymd_His').'.sql';
-	$fh = @fopen($file, 'w');
+	$fh = @fopen($file, $lockRows ? 'x' : 'w');
 	if(!$fh) return '';
 
-	fwrite($fh, "-- Đào tạo auto-backup ".date('Y-m-d H:i:s')." (tag: $tag)\nSET NAMES utf8mb4;\n");
+	$header = "-- Đào tạo auto-backup ".date('Y-m-d H:i:s')." (tag: $tag)\nSET NAMES utf8mb4;\n";
+	if(fwrite($fh, $header) !== strlen($header)) { fclose($fh); @unlink($file); return ''; }
 	foreach($tables as $t)
 	{
 		$real = 'table_'.$t;
-		$rows = $d->rawQuery("select * from `$real`");
+		$rows = $d->rawQuery("select * from `$real`".($lockRows ? ' FOR UPDATE' : ''));
 		if(!is_array($rows) || $d->getLastErrorCode() !== '00000') { fclose($fh); @unlink($file); return ''; }
-		if(fwrite($fh, "\n-- $real (".count($rows)." dòng)\n") === false) { fclose($fh); @unlink($file); return ''; }
+		$header = "\n-- $real (".count($rows)." dòng)\n";
+		if(fwrite($fh, $header) !== strlen($header)) { fclose($fh); @unlink($file); return ''; }
 		if(!$rows) continue;
 		$cols = array_keys($rows[0]);
 		$colList = '`'.implode('`,`', $cols).'`';
@@ -162,7 +164,8 @@ function dt_backup_tables($tables, $tag = 'daotao')
 				$v = $row[$c];
 				$vals[] = dt_backup_sql_value($t, $c, $v);
 			}
-			if(fwrite($fh, "INSERT INTO `$real` ($colList) VALUES (".implode(',', $vals).");\n") === false) { fclose($fh); @unlink($file); return ''; }
+			$line = "INSERT INTO `$real` ($colList) VALUES (".implode(',', $vals).");\n";
+			if(fwrite($fh, $line) !== strlen($line)) { fclose($fh); @unlink($file); return ''; }
 		}
 	}
 	if(!fclose($fh)) { @unlink($file); return ''; }
@@ -172,14 +175,21 @@ function dt_backup_tables($tables, $tag = 'daotao')
 }
 
 /* Giữ tối đa 15 file backup gần nhất, xóa file cũ hơn. */
-function dt_backup_prune($dir, $keep = 15)
+/* Giữ 30 bản thường và riêng 10 bản trước khôi phục/hoàn tác để import không đẩy mất điểm hoàn tác. */
+function dt_backup_prune($dir, $keep = 30, $keepRestore = 10)
 {
 	if(isset($GLOBALS['dt_backup_keep'])) $keep = (int)$GLOBALS['dt_backup_keep'];
 	if($keep <= 0) return;
 	$files = glob($dir.'/dt_*.sql');
-	if(!$files || count($files) <= $keep) return;
+	if(!$files) return;
 	usort($files, function($a, $b){ return filemtime($b) - filemtime($a); });
-	foreach(array_slice($files, $keep) as $old) @unlink($old);
+	$regular = $restore = array();
+	foreach($files as $f)
+	{
+		if(preg_match('/^dt_pre_(undo_)?restore_/', basename($f))) $restore[] = $f;
+		else $regular[] = $f;
+	}
+	foreach(array_merge(array_slice($regular, $keep), array_slice($restore, max(1, $keepRestore))) as $old) @unlink($old);
 }
 
 /* ===== Migration versioning: chạy 1 lần mỗi key ===== */
@@ -263,11 +273,54 @@ function dt_backup_safe_path($name)
 	return is_file($path) ? $path : '';
 }
 
-/**
- * Khôi phục dữ liệu từ 1 file backup: sao lưu hiện trạng trước, TRUNCATE các bảng
- * xuất hiện trong file rồi nạp lại INSERT. Trả về [ok(bool), message].
- */
-function dt_backup_restore($name)
+function dt_audit_latest_restore()
+{
+	global $d;
+	return $d->rawQueryOne("SELECT id, action, detail FROM #_dt_audit
+		WHERE entity = 'backup' AND action IN ('restore', 'restore_undo') ORDER BY id DESC LIMIT 1");
+}
+
+function dt_audit_restore_snapshot($row)
+{
+	if(($row['action'] ?? '') !== 'restore') return '';
+	// Legacy audit entries did not record the pre-restore snapshot.
+	if(!preg_match('/ · Sao lưu trước khôi phục: (dt_pre_restore_[a-f0-9]{16}_\d{8}_\d{6}\.sql)$/uD', $row['detail'], $match)) return '';
+	return dt_backup_safe_path($match[1]) !== '' ? $match[1] : '';
+}
+
+function dt_audit_undo_restore($id)
+{
+	if($id <= 0) return array(false, 'Nhật ký khôi phục không hợp lệ.');
+	return dt_backup_restore('', $id);
+}
+
+function dt_backup_restore($name, $undoId = null, $linkUndo = true)
+{
+	global $d;
+	$lock = "CONCAT(LEFT(DATABASE(), 40), ':dt_backup_restore')";
+	$status = $d->rawQueryOne("SELECT GET_LOCK($lock, 0) AS acquired");
+	if((int)($status['acquired'] ?? 0) !== 1)
+		return array(false, 'Không thể bắt đầu khôi phục. Có thể đang có thao tác khôi phục khác; vui lòng thử lại.');
+	try
+	{
+		if($undoId !== null)
+		{
+			$latest = dt_audit_latest_restore();
+			if(($latest['action'] ?? '') !== 'restore' || (int)$latest['id'] !== $undoId)
+				return array(false, 'Chỉ có thể hoàn tác lần khôi phục gần nhất chưa được hoàn tác.');
+			$name = dt_audit_restore_snapshot($latest);
+			if($name === '') return array(false, 'Không còn bản sao lưu xác định để hoàn tác lần khôi phục này.');
+		}
+		return dt_backup_apply($name, $undoId, $linkUndo);
+	}
+	finally
+	{
+		$d->rawQuery("SELECT RELEASE_LOCK($lock)");
+	}
+}
+
+/* Sao lưu và thay thế dữ liệu trong các bảng có trong file. */
+function dt_backup_apply($name, $undoId, $linkUndo)
 {
 	global $d;
 	$path = dt_backup_safe_path($name);
@@ -300,12 +353,14 @@ function dt_backup_restore($name)
 
 	$snapshotTables = array();
 	foreach(array_keys($tables) as $tbl) $snapshotTables[] = substr($tbl, 6);
-	if(dt_backup_tables($snapshotTables, 'pre_restore') === '')
-		return array(false, 'Không sao lưu được dữ liệu hiện tại; đã hủy khôi phục.');
-
+	$n = count($inserts);
 	try
 	{
 		$d->startTransaction();
+		$tag = ($undoId === null ? 'pre_restore_' : 'pre_undo_restore_').bin2hex(random_bytes(8));
+		$snapshot = dt_backup_tables($snapshotTables, $tag, true);
+		if($snapshot === '') throw new RuntimeException('Không sao lưu được dữ liệu hiện tại; đã hủy khôi phục.');
+
 		foreach(array_keys($tables) as $tbl)
 		{
 			$d->rawQuery("DELETE FROM `$tbl`");
@@ -316,16 +371,36 @@ function dt_backup_restore($name)
 			$d->rawQuery($sql);
 			if($d->getLastErrorCode() !== '00000') throw new RuntimeException('Lỗi nạp bản sao lưu.');
 		}
+		$detail = 'Khôi phục từ '.basename($path).' ('.count($tables).' bảng, '.$n.' dòng)';
+		if($undoId !== null)
+			$detail = 'Hoàn tác lần khôi phục #'.$undoId.' từ '.basename($path).' · Sao lưu trước hoàn tác: '.basename($snapshot);
+		elseif($linkUndo)
+			$detail .= ' · Sao lưu trước khôi phục: '.basename($snapshot);
+		if(!dt_audit($undoId === null ? 'restore' : 'restore_undo', 'backup', $n, $detail))
+			throw new RuntimeException('Không thể ghi nhật ký khôi phục.');
 		if(!$d->commit()) throw new RuntimeException('Không thể lưu giao dịch khôi phục.');
 	}
-	catch(Throwable $e)
+	catch(RuntimeException $e)
 	{
-		try { $d->rollback(); } catch(Throwable $ignored) {}
+		try
+		{
+			if($d->pdo()->inTransaction() && !$d->rollback()) throw new RuntimeException('Rollback returned false');
+		}
+		catch(RuntimeException $rollbackError)
+		{
+			error_log('Training restore rollback failed (code '.$rollbackError->getCode().').');
+			return array(false, 'Khôi phục thất bại và không xác nhận được trạng thái dữ liệu. Vui lòng kiểm tra bản sao lưu.');
+		}
+		if($e instanceof PDOException)
+		{
+			error_log('Training restore database error (code '.$e->getCode().').');
+			return array(false, 'Lỗi cơ sở dữ liệu khi khôi phục. Dữ liệu hiện tại được giữ nguyên.');
+		}
 		return array(false, $e->getMessage().' Dữ liệu hiện tại được giữ nguyên.');
 	}
 
-	$n = count($inserts);
-	dt_audit('restore', 'backup', $n, 'Khôi phục từ '.basename($path).' ('.count($tables).' bảng, '.$n.' dòng)');
+	if($undoId !== null)
+		return array(true, 'Đã hoàn tác lần khôi phục #'.$undoId.'. Đã tự sao lưu hiện trạng trước khi hoàn tác.');
 	return array(true, 'Đã khôi phục '.$n.' dòng từ '.count($tables).' bảng. (Đã tự sao lưu hiện trạng trước khi khôi phục.)');
 }
 
@@ -365,10 +440,24 @@ function dt_dashboard_page()
 
 function dt_audit_page()
 {
-	global $dt_audit_rows, $dt_audit_actions, $dt_audit_entities;
+	global $dt_audit_rows, $dt_audit_actions, $dt_audit_entities, $dt_audit_undo_id;
 	$dt_audit_rows = dt_audit_list(300);
 	$dt_audit_actions = dt_audit_distinct('action');
 	$dt_audit_entities = dt_audit_distinct('entity');
+	$latest = dt_audit_latest_restore();
+	$dt_audit_undo_id = dt_audit_restore_snapshot($latest) !== '' ? (int)$latest['id'] : 0;
+}
+
+function dt_audit_undo_restore_action()
+{
+	$id = filter_var($_POST['audit_id'] ?? null, FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+	if(($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || $id === false)
+		dt_import_notice('Nhật ký khôi phục không hợp lệ.', 'index.php?com=daotao&act=audit', false);
+	else
+	{
+		list($ok, $msg) = dt_audit_undo_restore($id);
+		dt_import_notice($msg, 'index.php?com=daotao&act=audit', $ok);
+	}
 }
 
 function dt_backup_page()
@@ -463,7 +552,7 @@ function dt_import_undo()
 	if(!$row) $func->transfer('Không tìm thấy lượt import.', $back, false);
 	$blocker = dt_import_undo_blocker($row);
 	if($blocker !== '') { ik_notice('daotao', 'Không thể hoàn tác: '.$blocker, false, array('title' => 'Hoàn tác import', 'steps' => false)); $func->redirect($back); }
-	list($ok, $message) = dt_backup_restore($row['backup']);
+	list($ok, $message) = dt_backup_restore($row['backup'], null, false);
 	if($ok)
 	{
 		ik_history_update((int)$row['id'], array('status' => 'undone', 'undone_at' => time(), 'undone_by' => dt_username()));

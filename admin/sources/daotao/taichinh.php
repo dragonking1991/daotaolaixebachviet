@@ -7,6 +7,7 @@ require_once SOURCES.'xangdau/hocvien_financial_import.php';
 require_once LIBRARIES.'course_options.php';
 require_once __DIR__.'/taichinh_calc.php';
 require_once __DIR__.'/taichinh_export.php';
+require_once __DIR__.'/gia_xd_ngay.php';
 
 function dt_finance_source_data($course, $page = null)
 {
@@ -148,16 +149,20 @@ function dt_finance_calc_student($student, $ledger, $config, $input)
 {
 	$hang = dt_norm_hang($student['hang']);
 	$group = dt_tc_group($student);
+	$daily = dt_gia_xd_course_avg($student['id_khoa'] ?? 0);
+	$input = dt_gia_xd_apply($input, $ledger, $daily);
 	if($group !== 'BT')
 	{
-		if(in_array($hang, array('B1', 'B11', 'C1'), true) && $input['gia_xang'] <= 0) throw new InvalidArgumentException('Nhập giá xăng lúc thanh toán (X2) cho hạng '.$student['hang'].'.');
-		if(in_array($hang, array('C1', 'C'), true) && $input['gia_dau'] <= 0) throw new InvalidArgumentException('Nhập giá dầu lúc thanh toán (D2) cho hạng '.$student['hang'].'.');
+		if(in_array($hang, array('B1', 'B11', 'C1'), true) && $input['gia_xang'] <= 0) throw new InvalidArgumentException('Chưa có giá xăng theo ngày trong khoảng KG→MK — nhập giá xăng theo ngày hoặc X2 cho hạng '.$student['hang'].'.');
+		if(in_array($hang, array('C1', 'C'), true) && $input['gia_dau'] <= 0) throw new InvalidArgumentException('Chưa có giá dầu theo ngày trong khoảng KG→MK — nhập giá dầu theo ngày hoặc D2 cho hạng '.$student['hang'].'.');
 	}
 	list(, $aggregate) = dt_tc_dat_status($student);
 	$input['xe'] = $input['xe_gv'][trim((string)($student['gv_hoten'] ?? ''))] ?? 0;
-	$input['gia_xang_tu'] = $ledger['gia_xang_tu'];
-	$input['gia_dau_tu'] = $ledger['gia_dau_tu'];
-	return dt_tc_calc($student, $aggregate, $config, $input, $ledger['tam_ung']);
+	$calc = dt_tc_calc($student, $aggregate, $config, $input, $ledger['tam_ung']);
+	$calc['gia_xang_tt'] = (int)round($input['gia_xang']);
+	$calc['gia_dau_tt'] = (int)round($input['gia_dau']);
+	if($daily['xang'] > 0 || $daily['dau'] > 0) $calc['gia_ngay'] = $daily;
+	return $calc;
 }
 
 function dt_finance_lookup($input)
@@ -263,6 +268,35 @@ function dt_finance_approved_courses($course = 0)
 	return $rows;
 }
 
+/* Tổng đã duyệt của 1 khóa tách theo giáo viên, để đối chiếu trước khi chuyển khoản. */
+function dt_finance_approved_by_teacher($course)
+{
+	global $d;
+	$course = (int)$course;
+	if($course <= 0) return array();
+	$rows = (array)$d->rawQuery("select t.gv_hoten,count(distinct t.id_hocvien) as so_hv,
+		sum(case when t.loai='tam_ung' then t.so_tien else 0 end) as tu_sum,
+		sum(case when t.loai='thanh_toan' then t.so_tien else 0 end) as tt_sum,
+		sum(case when t.chi_luc=0 then t.so_tien else 0 end) as cho_chi
+		from (select f.id_hocvien,f.loai,f.so_tien,f.chi_luc,coalesce(nullif(h.gv_hoten,''),(select x.gv_hoten from #_xd_hocvien x where x.cccd=h.cccd and x.gv_hoten<>'' limit 1),'') as gv_hoten
+			from #_dt_taichinh f inner join #_dt_hocvien h on h.id=f.id_hocvien
+			where h.id_khoa=? and f.duyet_luc>0 and f.loai in ('tam_ung','thanh_toan')) t
+		group by t.gv_hoten", array($course));
+	if($d->getLastErrorCode() !== '00000') throw new RuntimeException('Không đọc được tổng đã duyệt theo giáo viên.');
+	foreach($rows as $i => $row)
+	{
+		$rows[$i]['gv_hoten'] = (string)$row['gv_hoten'];
+		$rows[$i]['so_hv'] = (int)$row['so_hv'];
+		foreach(array('tu_sum','tt_sum','cho_chi') as $k) $rows[$i][$k] = (float)$row[$k];
+		$rows[$i]['tong'] = $rows[$i]['tu_sum'] + $rows[$i]['tt_sum'];
+	}
+	usort($rows, function($a, $b) {
+		if(($a['gv_hoten'] === '') !== ($b['gv_hoten'] === '')) return $a['gv_hoten'] === '' ? 1 : -1;
+		return dt_vn_name_cmp($a['gv_hoten'], $b['gv_hoten']);
+	});
+	return $rows;
+}
+
 /* Kế toán bấm vào tổng đã duyệt của khóa = đã chi (thanh toán) đúng các lệnh đó. Chỉ khóa đúng tổng đang hiển thị. */
 function dt_finance_mark_paid()
 {
@@ -305,7 +339,7 @@ function dt_finance_list()
 {
 	global $d, $func, $tcPaidIds, $finance_students, $finance_courses, $finance_history, $finance_course, $finance_group,
 		$finance_source, $finance_source_courses, $finance_source_course, $finance_source_paging, $finance_config, $finance_due, $finance_waiting, $finance_search, $finance_search_rows, $finance_teachers,
-		$finance_lookup, $finance_lookup_error, $finance_approved, $finance_course_approved;
+		$finance_lookup, $finance_lookup_error, $finance_approved, $finance_course_approved, $finance_course_teachers, $finance_daily, $finance_daily_tu;
 	dt_finance_ensure_schema();
 	$finance_lookup = null;
 	$finance_lookup_error = '';
@@ -327,6 +361,9 @@ function dt_finance_list()
 	$finance_approved = dt_finance_approved_courses();
 	$finance_course_approved = null;
 	foreach($finance_approved as $approved) if($approved['id_khoa'] === $finance_course) $finance_course_approved = $approved;
+	$finance_course_teachers = $finance_course_approved ? dt_finance_approved_by_teacher($finance_course) : array();
+	$finance_daily = dt_gia_xd_course_avg($finance_course);
+	$finance_daily_tu = dt_gia_xd_avg($finance_daily['from'], date('Y-m-d'));
 	$finance_source_course = trim((string)dt_req('source_khoa'));
 	$finance_source_courses = $d->rawQuery("select x.khoa,count(distinct x.id) as total,max(k.ten_khoa) as ten_khoa,
 		sum(x.hoc_phi>0 or x.hoc_phi_da_dong>0 or x.hoc_phi_con_thieu>0 or x.tam_ung_nguon>0 or x.thanh_toan_luong_nguon>0 or x.mien_giam>0) as co_so_lieu
@@ -522,6 +559,8 @@ function dt_finance_save()
 			if(trim((string)($_POST['so_tien_tu_chung'] ?? '')) !== '' && $commonAdvance <= 0)
 				throw new InvalidArgumentException('Mức tạm ứng chung cho mỗi học viên phải lớn hơn 0 đồng.');
 			$advanceFuel = array(dt_finance_optional_amount($_POST['gia_xang_tu'] ?? ''), dt_finance_optional_amount($_POST['gia_dau_tu'] ?? ''));
+			$courseDates = $d->rawQueryOne('select ngay_khaigiang from #_dt_khoa where id=?', array($course));
+			$dailyAdvance = dt_gia_xd_avg($courseDates['ngay_khaigiang'] ?? '', $date);
 		}
 		else $input = dt_finance_payment_input($_POST);
 	}
@@ -543,11 +582,14 @@ function dt_finance_save()
 			if($ledger['da_tt'] > 0) throw new RuntimeException($student['hoten'].' đã thanh toán, không thể ghi nhận thêm.');
 			if($kind === 'tam_ung')
 			{
-				$amount = $manual > 0 ? $manual : (dt_finance_is_khoan($student) ? 0 : dt_tc_advance_formula($student, $config, $advanceFuel[0], $advanceFuel[1]));
+				$studentFuel = $advanceFuel;
+				if($studentFuel[0] <= 0) $studentFuel[0] = $dailyAdvance['xang'];
+				if($studentFuel[1] <= 0) $studentFuel[1] = $dailyAdvance['dau'];
+				$amount = $manual > 0 ? $manual : (dt_finance_is_khoan($student) ? 0 : dt_tc_advance_formula($student, $config, $studentFuel[0], $studentFuel[1]));
 				if($amount <= 0) throw new RuntimeException($student['hoten'].(dt_finance_is_khoan($student)
 					? ': '.dt_finance_khoan_label($student).' khoán cho GV — nhập mức tạm ứng chung hoặc số tiền của dòng.'
-					: ': chưa tính được tạm ứng — nhập giá xăng X1 / dầu D1 (BT: cấu hình mức theo hạng) hoặc nhập tay số tiền.'));
-				$values = array($id,$kind,$date,0,0,$amount,$advanceFuel[0],$advanceFuel[1],null,$key,dt_username(),time());
+					: ': chưa tính được tạm ứng — nhập giá xăng dầu theo ngày (hoặc X1 / D1; BT: cấu hình mức theo hạng) hoặc nhập tay số tiền.'));
+				$values = array($id,$kind,$date,0,0,$amount,$studentFuel[0],$studentFuel[1],null,$key,dt_username(),time());
 			}
 			else
 			{
@@ -558,7 +600,7 @@ function dt_finance_save()
 					catch(InvalidArgumentException $error) { if($manual <= 0) throw $error; $calc = array('tong_luong' => 0, 'tong_nhien_lieu' => 0, 'thuc_chi' => $manual); }
 					if($manual > 0) { $calc['tinh_theo_cong_thuc'] = $calc['thuc_chi']; $calc['thuc_chi'] = $manual; $calc['nhap_tay'] = 1; }
 				}
-				$values = array($id,$kind,$date,$calc['tong_luong'],$calc['tong_nhien_lieu'],$calc['thuc_chi'],$input['gia_xang'],$input['gia_dau'],
+				$values = array($id,$kind,$date,$calc['tong_luong'],$calc['tong_nhien_lieu'],$calc['thuc_chi'],$calc['gia_xang_tt'] ?? $input['gia_xang'],$calc['gia_dau_tt'] ?? $input['gia_dau'],
 					json_encode($calc, JSON_UNESCAPED_UNICODE),$key,dt_username(),time());
 			}
 			$d->rawQuery('insert into #_dt_taichinh (id_hocvien,loai,ngay,tien_luong,tien_nhien_lieu,so_tien,gia_xang,gia_dau,chi_tiet,request_key,nguoi_nhap,ngaytao) values (?,?,?,?,?,?,?,?,?,?,?,?)', $values);

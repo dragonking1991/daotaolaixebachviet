@@ -385,7 +385,23 @@ function dt_ensure_tables()
 		dt_ensure_kythi_ttsh_cols();
 		dt_migration_mark('kythi_ttsh_v1');
 	}
+	if(function_exists('dt_migration_applied') && !dt_migration_applied('hocvien_contact_v1'))
+	{
+		dt_ensure_hocvien_contact_cols();
+		dt_migration_mark('hocvien_contact_v1');
+	}
 	$done = true;
+}
+
+/* SĐT và biển số xe tập của học viên (cột "Số điện thoại", "Xe" trong file BC1). */
+function dt_ensure_hocvien_contact_cols()
+{
+	global $d;
+	foreach(array('sdt' => "VARCHAR(50) NOT NULL DEFAULT ''", 'bien_so' => "VARCHAR(50) NOT NULL DEFAULT ''") as $column => $definition)
+	{
+		$exists = $d->rawQueryOne("select column_name from information_schema.columns where table_schema = database() and table_name = 'table_dt_hocvien' and column_name = ? limit 0,1", array($column));
+		if(!$exists) $d->rawQuery("ALTER TABLE table_dt_hocvien ADD COLUMN `$column` $definition");
+	}
 }
 
 /* Cột theo mẫu TTSH (ngày đạt từng nội dung, thời gian, ghi chú, dữ liệu đào tạo trong file) cho kỳ kiểm tra. */

@@ -29,8 +29,17 @@ require_once SOURCES.'xangdau/export_excel.php';
 require_once SOURCES.'xangdau/so_thanh_chu.php';
 require_once SOURCES.'xangdau/export_tonghop.php';
 require_once SOURCES.'xangdau/import_kit.php';
+require_once SOURCES.'ops/common.php';
 
 admin_csrf_guard('xangdau', $act);
+
+/* Nhật ký + sao lưu trước thao tác ghi; file học viên có bước xem trước nên chỉ lần xác nhận mới là import. */
+if(isset(ops_track_map('xangdau')[$act]) && !xd_permission_denied($act))
+{
+	xd_ensure_tables();
+	if($act === 'uploadHocvienExcel' && !isset($_POST['confirm_roster'])) ops_track('xangdau', 'uploadHocvienFile');
+	else ops_track('xangdau', $act, $act === 'uploadHocvienExcel' ? 'file='.(string)($_SESSION['xd_roster_pending']['filename'] ?? '') : '');
+}
 
 /* Kết quả import hiển thị bằng thẻ cố định thay cho trang tự chuyển 1 giây. */
 $xdImportModules = array('uploadHocvienExcel' => 'hocvien', 'uploadHoadonExcel' => 'hoadon', 'ceInvoiceUpload' => 'ce');
@@ -353,6 +362,14 @@ switch($act)
 		if(xd_permission_denied($act)) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
 		xd_ensure_tables();
 		xd_xuat_bangke();
+		break;
+	case "audit":
+	case "auditUndoRestore":
+	case "backup":
+	case "backupRestore":
+	case "backupCreate":
+	case "backupDownload":
+		$template = ops_route('xangdau', $act);
 		break;
 
 	default:

@@ -16,6 +16,7 @@ $dt_menu = array(
     'khoa' => 'Khóa đào tạo',
     'hocvien' => 'Học viên',
     'xe' => 'Xe tập lái',
+    'thueXe' => 'Lịch thuê xe GV',
     'luutru' => 'Lưu trữ giáo vụ',
     'importHistory' => 'Lưu trữ import',
     'giaovien' => 'Giáo viên',
@@ -32,23 +33,24 @@ $dt_menu = array(
     'sathach' => 'Kết quả sát hạch',
     'thongke' => 'Thống kê hồ sơ',
     'taichinh' => 'Học phí, tạm ứng, thanh toán',
+    'giaXd' => 'Giá xăng dầu theo ngày',
     'audit' => 'Nhật ký thao tác',
     'backup' => 'Sao lưu & khôi phục',
     'congGvConfig' => 'Cấu hình cổng GV',
 );
 $dt_menu_sec = array(
-    'dashboard' => '_man', 'khoa' => 'khoa', 'hocvien' => 'hocvien', 'xe' => 'xe', 'luutru' => 'luutru', 'importHistory' => 'hocvien',
+    'dashboard' => '_man', 'khoa' => 'khoa', 'hocvien' => 'hocvien', 'xe' => 'xe', 'thueXe' => 'xe', 'luutru' => 'luutru', 'importHistory' => 'hocvien',
     'giaovien' => 'giaovien', 'lythuyet' => 'lythuyet', 'dieukienDat' => 'lythuyet', 'cabinkq' => 'cabinkq', 'hinh' => 'hinh',
     'dat' => 'dat', 'tonghop' => 'tonghop', 'kythi' => 'kythi', 'lichon' => 'lichon', 'ketquadaotao' => 'ketqua',
     'htkh' => 'htkh', 'sathach' => 'sathach', 'thongke' => 'thongke', 'audit' => '_man', 'backup' => '_man',
-    'congGvConfig' => '_man', 'taichinh' => 'taichinh',
+    'congGvConfig' => '_man', 'taichinh' => 'taichinh', 'giaXd' => 'taichinh',
 );
 $dt_groups = array(
-    'records' => array('label'=>'Hồ sơ & nguồn lực', 'icon'=>'users', 'items'=>array('khoa','hocvien','giaovien','xe','luutru','importHistory')),
+    'records' => array('label'=>'Hồ sơ & nguồn lực', 'icon'=>'users', 'items'=>array('khoa','hocvien','giaovien','xe','thueXe','luutru','importHistory')),
     'study' => array('label'=>'Quá trình học', 'icon'=>'book', 'items'=>array('lythuyet','dieukienDat','cabinkq','hinh','dat')),
     'schedule' => array('label'=>'Lịch ôn & sát hạch', 'icon'=>'calendar-alt', 'items'=>array('lichon')),
     'completion' => array('label'=>'Kiểm tra & hoàn tất', 'icon'=>'clipboard-check', 'items'=>array('tonghop','kythi','ketquadaotao','htkh','sathach','thongke')),
-    'finance' => array('label'=>'Tài chính', 'icon'=>'hand-holding-usd', 'items'=>array('taichinh')),
+    'finance' => array('label'=>'Tài chính', 'icon'=>'hand-holding-usd', 'items'=>array('taichinh','giaXd')),
     'management' => array('label'=>'Quản trị', 'icon'=>'cogs', 'items'=>array('audit','backup','congGvConfig')),
 );
 $dt_current = '';
@@ -62,6 +64,8 @@ if($com === 'daotao')
         $dt_page = $dt_template[1] ?? '';
         $dt_current = $dt_template_alias[$dt_page] ?? $dt_page;
     }
+    if($act === 'giaXd') $dt_current = 'giaXd';
+    if($act === 'thueXe') $dt_current = 'thueXe';
     if(strpos($act, 'crud') === 0 || strpos($act, 'module') === 0)
     {
         $dt_entity = preg_replace('/[^a-z]/', '', (string)($_REQUEST['entity'] ?? ''));

@@ -11,9 +11,9 @@ function admin_csrf_modules()
 {
 	return array(
 		'daotao' => array(
-			'', 'dashboard', 'dieukienDat', 'exportDieukienDat', 'taichinh', 'exportTaichinh', 'exportTaichinhMau', 'sathachPending',
+			'', 'dashboard', 'dieukienDat', 'exportDieukienDat', 'taichinh', 'giaXd', 'exportTaichinh', 'exportTaichinhMau', 'sathachPending',
 			'khoa', 'exportKhoa', 'khoaAdd', 'khoaEdit', 'uploadKhoa', 'crudEdit',
-			'hocvien', 'exportHocvien', 'uploadHocvien', 'xe', 'xeSuachua', 'exportXe', 'uploadXe',
+			'hocvien', 'exportHocvien', 'uploadHocvien', 'xe', 'xeSuachua', 'thueXe', 'exportXe', 'uploadXe',
 			'giaovien', 'gvLuong', 'exportGiaovien', 'uploadGiaovien', 'lythuyet', 'exportLythuyet', 'uploadLythuyet',
 			'cabinkq', 'exportCabin', 'uploadCabin', 'hinh', 'exportHinh', 'dat', 'exportDat', 'uploadDat',
 			'tonghop', 'exportTonghop', 'kythi', 'kythiDetail', 'exportKythi', 'exportKythiKetqua', 'exportKythiMau3', 'kythiUpload', 'kythiRoster', 'kythiTracuu',
@@ -26,6 +26,7 @@ function admin_csrf_modules()
 			'loc', 'xemGiaoVien', 'locKiemTra', 'locDuyet', 'locDaThanhToan',
 			'xuatToanBoDanhSachHocVien', 'xuatTongHopDaDuyet', 'xuatHoadonExcel', 'xuatHocvienExcel', 'xuatTatCaBangKe',
 			'xuatTongHopGiaoVien', 'xuatDaKiemTraGiaoVien', 'xuatBangKeGiaoVien', 'xuatBangKeDaDuyetGiaoVien', 'xuatBangKe',
+			'audit', 'backup', 'backupDownload',
 		),
 	);
 }

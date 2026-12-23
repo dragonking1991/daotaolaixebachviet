@@ -506,4 +506,25 @@ if(!function_exists('dt_mb_lower'))
 	}
 }
 
+/* Học viên của giáo viên ở cổng GV (kèm ngày khai giảng / mãn khóa của khóa). */
+if(!function_exists('dt_portal_student_rows'))
+{
+	function dt_portal_student_rows($gvKey, $idKhoa = 0, $kw = '')
+	{
+		global $d;
+		$where = "h.gv_key = ?"; $params = array($gvKey);
+		if($idKhoa) { $where .= " and h.id_khoa = ?"; $params[] = (int)$idKhoa; }
+		$kw = trim((string)$kw);
+		if($kw !== '')
+		{
+			$hasPhone = $d->rawQueryOne("select column_name from information_schema.columns where table_schema = database() and table_name = 'table_dt_hocvien' and column_name = 'sdt' limit 0,1");
+			$like = '%'.$kw.'%';
+			$where .= " and (h.hoten like ? or h.cccd like ? or h.ma_hv like ?".($hasPhone ? " or h.sdt like ?" : "").")";
+			$params = array_merge($params, array_fill(0, $hasPhone ? 4 : 3, $like));
+		}
+		$rows = $d->rawQuery("select h.*, k.ma_khoa, k.ten_khoa, k.ngay_khaigiang, k.ngay_manhoa from #_dt_hocvien h left join #_dt_khoa k on k.id = h.id_khoa where $where order by k.ma_khoa asc, substring_index(h.hoten, ' ', -1) asc, h.hoten asc", $params);
+		return is_array($rows) ? $rows : array();
+	}
+}
+
 require_once __DIR__.'/xe_suachua_lib.php';
