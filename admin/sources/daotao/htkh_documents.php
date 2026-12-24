@@ -329,3 +329,94 @@ function dt_htkh_documents_docx_download($documents, $filename)
 		unlink($path);
 	}
 }
+
+/* ---------------- Sổ xét hoàn thành khóa học (mẫu 7 cột, A4 dọc) ---------------- */
+function dt_htkh_so_columns()
+{
+	return array(
+		array('Số TT', 4.7, 'center'),
+		array('Tên học viên', 30.3, 'left'),
+		array("Ngày tháng\nnăm sinh", 11.4, 'center'),
+		array('Số Giấy xác nhận hoàn thành khóa đào tạo', 25.9, 'center'),
+		array("Ngày xác nhận\nhoàn thành\nkhóa đào tạo", 16.7, 'center'),
+		array("Chữ ký của\nngười nhận", 12.9, 'center'),
+		array('Ghi chú', 8.7, 'center'),
+	);
+}
+
+function dt_htkh_so_xlsx($rows)
+{
+	require_once LIBRARIES.'PHPExcel.php';
+	$book = new PHPExcel();
+	$sheet = $book->getActiveSheet();
+	$sheet->setTitle('So HTKH');
+	$book->getDefaultStyle()->getFont()->setName('Times New Roman')->setSize(11);
+	$columns = dt_htkh_so_columns();
+	foreach($columns as $i => $col)
+	{
+		$letter = PHPExcel_Cell::stringFromColumnIndex($i);
+		$sheet->getColumnDimension($letter)->setWidth($col[1]);
+		$sheet->setCellValue($letter.'1', $col[0]);
+		$sheet->getStyle($letter.'2:'.$letter.max(2, count($rows) + 1))->getAlignment()->setHorizontal($col[2]);
+	}
+	$sheet->getRowDimension(1)->setRowHeight(45);
+	$sheet->getStyle('A1:G1')->getFont()->setBold(true);
+	$sheet->getStyle('A1:G1')->getAlignment()->setHorizontal('center');
+	$sheet->getStyle('A1:G1')->getAlignment()->setWrapText(true);
+	foreach(array_values($rows) as $r => $row)
+	{
+		$n = $r + 2;
+		$sheet->getRowDimension($n)->setRowHeight(24.95);
+		$sheet->setCellValueExplicit('A'.$n, (int)$row[0], PHPExcel_Cell_DataType::TYPE_NUMERIC);
+		for($c = 1; $c < 7; $c++)
+			$sheet->setCellValueExplicit(PHPExcel_Cell::stringFromColumnIndex($c).$n, (string)$row[$c], PHPExcel_Cell_DataType::TYPE_STRING);
+	}
+	$last = max(1, count($rows) + 1);
+	$range = $sheet->getStyle('A1:G'.$last);
+	$range->getAlignment()->setVertical('center');
+	$range->applyFromArray(array('borders' => array('allborders' => array('style' => PHPExcel_Style_Border::BORDER_THIN))));
+	$setup = $sheet->getPageSetup();
+	$setup->setPaperSize(PHPExcel_Worksheet_PageSetup::PAPERSIZE_A4);
+	$setup->setOrientation(PHPExcel_Worksheet_PageSetup::ORIENTATION_PORTRAIT);
+	$setup->setFitToWidth(1)->setFitToHeight(0);
+	$setup->setRowsToRepeatAtTopByStartAndEnd(1, 1);
+	$setup->setPrintArea('A1:G'.$last);
+	return $book;
+}
+
+function dt_htkh_so_html($rows, $ky, $back)
+{
+	$e = function($text) { return htmlspecialchars((string)$text, ENT_QUOTES, 'UTF-8'); };
+	$columns = dt_htkh_so_columns();
+	$total = array_sum(array_column($columns, 1));
+	$kyText = trim((string)($ky['ten'] ?? ''));
+	$ngayKt = dt_htkh_parse_date($ky['ngay_kt'] ?? '');
+	if($ngayKt !== null) $kyText .= ($kyText !== '' ? ' — ' : '').'ngày kiểm tra '.date('d/m/Y', $ngayKt);
+	$html = '<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Sổ xét hoàn thành khóa học</title>
+	<style>@page{size:A4 portrait;margin:12mm 10mm}*{box-sizing:border-box}
+	body{font-family:"Times New Roman",serif;color:#111;margin:0;background:#e9edf3}
+	.toolbar{text-align:center;padding:12px;font-size:14px}
+	.toolbar button,.toolbar a{margin:0 6px;font-size:14px;padding:6px 14px;border:1px solid #2563eb;border-radius:4px;background:#2563eb;color:#fff;text-decoration:none;cursor:pointer}
+	.toolbar a{background:#fff;color:#2563eb}
+	.page{width:190mm;margin:10px auto;padding:8mm;background:#fff}
+	table{width:100%;border-collapse:collapse;table-layout:fixed}
+	th,td{border:1px solid #000;padding:2px 4px;vertical-align:middle;font-size:11pt}
+	th{font-weight:bold;text-align:center;white-space:pre-line;height:45pt}
+	td{height:25pt;font-size:10pt}td.c{text-align:center}td.sg{white-space:nowrap;font-size:9.5pt;padding:2px 1px}
+	thead{display:table-header-group}tr{page-break-inside:avoid}
+	@media print{body{background:#fff}.toolbar{display:none}.page{margin:0;padding:0;width:auto}}</style></head><body>
+	<div class="toolbar"><div style="margin-bottom:8px">Sổ xét hoàn thành khóa học'.($kyText !== '' ? ' · '.$e($kyText) : '').' · STT '.$e($rows ? $rows[0][0] : '').'–'.$e($rows ? $rows[count($rows) - 1][0] : '').'</div><button onclick="window.print()">In / Lưu PDF</button><a href="'.$e($back).'">Quay lại</a></div>
+	<div class="page"><table><colgroup>';
+	foreach($columns as $col) $html .= '<col style="width:'.round($col[1] * 100 / $total, 2).'%">';
+	$html .= '</colgroup><thead><tr>';
+	foreach($columns as $col) $html .= '<th>'.$e($col[0]).'</th>';
+	$html .= '</tr></thead><tbody>';
+	foreach($rows as $row)
+	{
+		$html .= '<tr>';
+		foreach($columns as $c => $col)
+			$html .= '<td'.($c === 3 ? ' class="c sg"' : ($col[2] === 'center' ? ' class="c"' : '')).'>'.$e($row[$c]).'</td>';
+		$html .= '</tr>';
+	}
+	return $html.'</tbody></table></div></body></html>';
+}

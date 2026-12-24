@@ -119,6 +119,7 @@ function dt_finance_payment_input($source)
 	$input['luong_bt'] = trim((string)($source['luong_bt'] ?? '')) === '' ? '' : dt_finance_amount($source['luong_bt']);
 	$input['xe_gv'] = array();
 	foreach((array)($source['xe_gv'] ?? array()) as $teacher => $seats) $input['xe_gv'][trim((string)$teacher)] = (int)$seats === 4 ? 4 : 7;
+	$input['nhien_lieu'] = dt_tc_fuel_choice($source['nhien_lieu'] ?? '');
 	$input['so_tien_tt_chung'] = dt_finance_optional_amount($source['so_tien_tt_chung'] ?? '');
 	if(trim((string)($source['so_tien_tt_chung'] ?? '')) !== '' && $input['so_tien_tt_chung'] <= 0)
 		throw new InvalidArgumentException('Mức thanh toán chung cho mỗi học viên phải lớn hơn 0 đồng.');
@@ -151,13 +152,14 @@ function dt_finance_calc_student($student, $ledger, $config, $input)
 	$group = dt_tc_group($student);
 	$daily = dt_gia_xd_course_avg($student['id_khoa'] ?? 0);
 	$input = dt_gia_xd_apply($input, $ledger, $daily);
+	$input['xe'] = $input['xe_gv'][trim((string)($student['gv_hoten'] ?? ''))] ?? 0;
 	if($group !== 'BT')
 	{
-		if(in_array($hang, array('B1', 'B11', 'C1'), true) && $input['gia_xang'] <= 0) throw new InvalidArgumentException('Chưa có giá xăng theo ngày trong khoảng KG→MK — nhập giá xăng theo ngày hoặc X2 cho hạng '.$student['hang'].'.');
-		if(in_array($hang, array('C1', 'C'), true) && $input['gia_dau'] <= 0) throw new InvalidArgumentException('Chưa có giá dầu theo ngày trong khoảng KG→MK — nhập giá dầu theo ngày hoặc D2 cho hạng '.$student['hang'].'.');
+		$need = dt_tc_fuel_liters($student, $config, $input['xe'], $input['nhien_lieu'] ?? '');
+		if($need['xang'] > 0 && $input['gia_xang'] <= 0) throw new InvalidArgumentException('Chưa có giá xăng theo ngày trong khoảng KG→MK — nhập giá xăng theo ngày hoặc X2 cho hạng '.$student['hang'].'.');
+		if($need['dau'] > 0 && $input['gia_dau'] <= 0) throw new InvalidArgumentException('Chưa có giá dầu theo ngày trong khoảng KG→MK — nhập giá dầu theo ngày hoặc D2 cho hạng '.$student['hang'].'.');
 	}
 	list(, $aggregate) = dt_tc_dat_status($student);
-	$input['xe'] = $input['xe_gv'][trim((string)($student['gv_hoten'] ?? ''))] ?? 0;
 	$calc = dt_tc_calc($student, $aggregate, $config, $input, $ledger['tam_ung']);
 	$calc['gia_xang_tt'] = (int)round($input['gia_xang']);
 	$calc['gia_dau_tt'] = (int)round($input['gia_dau']);
@@ -395,6 +397,12 @@ function dt_finance_list()
 		$row['lit'] = dt_tc_fuel_liters($row, $finance_config);
 		$row['lit4'] = dt_tc_fuel_liters($row, $finance_config, 4);
 		$row['lit7'] = dt_tc_fuel_liters($row, $finance_config, 7);
+		$row['lit_tt'] = array();
+		foreach(array('', 'X', 'D') as $fuelChoice) foreach(array(4, 7) as $fuelSeats)
+		{
+			$fuelLit = dt_tc_fuel_liters($row, $finance_config, $fuelSeats, $fuelChoice);
+			$row['lit_tt'][$fuelChoice === '' ? 'auto' : $fuelChoice][$fuelSeats] = array(round($fuelLit['xang'], 3), round($fuelLit['dau'], 3));
+		}
 		$row['bt_tam_ung'] = $row['nhom'] === 'BT' ? dt_tc_bt_advance($row, $finance_config) : 0;
 		$row['du_kien'] = null;
 		if($row['dat_dat'] && $row['co_cong_thuc'] && !(int)$row['da_tt'])

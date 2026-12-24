@@ -64,6 +64,15 @@
 				<?php endif; ?>
 				<a href="<?=dt_export_link('htkhPrintKy', array('id_ky','ky_khoa'))?>" target="_blank" rel="noopener" class="btn btn-sm bg-gradient-secondary"><i class="fas fa-print mr-1"></i>In giấy / Lưu PDF</a>
 			</div>
+			<form method="get" action="index.php" class="form-inline mb-3 pt-2 border-top">
+				<input type="hidden" name="com" value="daotao"><input type="hidden" name="id_ky" value="<?=$__ky_sel?>"><?php if(dt_req('ky_khoa')!==''): ?><input type="hidden" name="ky_khoa" value="<?=htmlspecialchars(dt_req('ky_khoa'),ENT_QUOTES,'UTF-8')?>"><?php endif; ?>
+				<span class="font-weight-bold mr-2"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="mr-1" style="vertical-align:-3px"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>Sổ xét hoàn thành khóa học</span>
+				<label class="mr-2" for="htkh-stt-tu">STT bắt đầu</label>
+				<input id="htkh-stt-tu" type="number" name="stt_tu" min="1" max="999999" step="1" value="1" required class="form-control form-control-sm mr-2" style="width:110px" title="Nối tiếp số cuối của kỳ trước">
+				<button name="act" value="htkhSoPrintKy" formtarget="_blank" class="btn btn-sm bg-gradient-secondary mr-2"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="mr-1" style="vertical-align:-2px"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>In sổ</button>
+				<?php if(dt_can('htkh','export')): ?><button name="act" value="htkhSoExcelKy" class="btn btn-sm bg-gradient-success"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="mr-1" style="vertical-align:-2px"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/></svg>Xuất sổ Excel</button><?php endif; ?>
+				<small class="text-muted ml-2">Chỉ gồm học viên đã tạo giấy; STT đếm lên từ số bắt đầu.</small>
+			</form>
 			<div class="table-responsive">
 				<table class="table table-sm table-bordered">
 					<thead><tr><th>STT</th><th>Họ và tên</th><th>Mã HV</th><th>Khóa</th><th>Hạng</th><th>Kết quả</th></tr></thead>

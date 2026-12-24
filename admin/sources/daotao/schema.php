@@ -396,6 +396,12 @@ function dt_ensure_tables()
 		dt_tc_migrate_hao_xang7();
 		dt_migration_mark('taichinh_hao_xang7_13_v1');
 	}
+	if(function_exists('dt_migration_applied') && !dt_migration_applied('taichinh_hao_dau_13_v1'))
+	{
+		if(!function_exists('dt_tc_migrate_hao_dau13')) require_once __DIR__.'/taichinh_calc.php';
+		dt_tc_migrate_hao_dau13();
+		dt_migration_mark('taichinh_hao_dau_13_v1');
+	}
 	if(function_exists('dt_migration_applied') && !dt_migration_applied('lythuyet_xet_diem_v1'))
 	{
 		dt_ensure_lythuyet_xet_diem_col();

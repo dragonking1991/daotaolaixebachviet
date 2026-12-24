@@ -14,9 +14,18 @@ function dt_hocvien_sql($sql,$params=array())
 	return $rows;
 }
 
+/* Số học viên có SĐT / biển số trong cả khóa (không theo trang hay từ khóa tìm). */
+function dt_hocvien_contact_stats($idKhoa)
+{
+	global $d;
+	if((int)$idKhoa <= 0 || !dt_hocvien_has_contact()) return null;
+	$row = $d->rawQueryOne("select count(*) as tong, sum(trim(sdt) not in ('','0')) as co_sdt, sum(trim(bien_so) not in ('','0')) as co_bien_so from #_dt_hocvien where id_khoa = ?", array((int)$idKhoa));
+	return array('tong' => (int)($row['tong'] ?? 0), 'co_sdt' => (int)($row['co_sdt'] ?? 0), 'co_bien_so' => (int)($row['co_bien_so'] ?? 0));
+}
+
 function dt_hocvien_list()
 {
-	global $d, $func, $curPage, $items, $paging, $ds_khoa, $id_khoa_sel, $total_items;
+	global $d, $func, $curPage, $items, $paging, $ds_khoa, $id_khoa_sel, $total_items, $hv_contact_stats;
 
 	$ds_khoa = dt_khoa_options();
 	$id_khoa_sel = dt_hocvien_current_khoa();
@@ -32,6 +41,7 @@ function dt_hocvien_list()
 	unset($__it);
 	$count = $d->rawQueryOne("select count(*) as num from #_dt_hocvien h where 1 $where", $params);
 	$total_items = (int)$count['num'];
+	$hv_contact_stats = dt_hocvien_contact_stats($id_khoa_sel);
 	$query=array('com'=>'daotao','act'=>'hocvien');
 	foreach(array('id_khoa','keyword','hang','gv','he') as $key)if(isset($_REQUEST[$key])&&trim((string)$_REQUEST[$key])!=='')$query[$key]=trim((string)$_REQUEST[$key]);
 	$url = 'index.php?'.http_build_query($query);

@@ -178,6 +178,19 @@ function dt_khoa_where()
 	return array($where, $params);
 }
 
+/* Prod có thể chưa chạy migration hocvien_contact_v1 (cột sdt, bien_so). */
+function dt_hocvien_has_contact()
+{
+	global $d;
+	static $has = null;
+	if($has === null)
+	{
+		$row = $d->rawQueryOne("select count(*) as num from information_schema.columns where table_schema = database() and table_name = 'table_dt_hocvien' and column_name in ('sdt','bien_so')");
+		$has = (int)($row['num'] ?? 0) === 2;
+	}
+	return $has;
+}
+
 function dt_hocvien_where()
 {
 	global $d;
@@ -188,9 +201,16 @@ function dt_hocvien_where()
 	$kw = dt_req('keyword');
 	if($kw !== '')
 	{
-		$where .= " and (h.hoten like ? or h.cccd like ? or h.ma_hv like ?)";
 		$like = '%'.$kw.'%';
+		$cond = "h.hoten like ? or h.cccd like ? or h.ma_hv like ?";
 		$params[] = $like; $params[] = $like; $params[] = $like;
+		if(dt_hocvien_has_contact())
+		{
+			$cond .= " or h.sdt like ?"; $params[] = $like;
+			$plate = preg_replace('/[\s.\-]+/', '', $kw);
+			if($plate !== '') { $cond .= " or replace(replace(replace(h.bien_so,'-',''),'.',''),' ','') like ?"; $params[] = '%'.$plate.'%'; }
+		}
+		$where .= " and ($cond)";
 	}
 	if(dt_req('hang') !== '') { $where .= " and h.hang = ?"; $params[] = dt_norm_hang(dt_req('hang')); }
 	if(dt_req('gv') !== '') { $where .= " and h.gv_key = ?"; $params[] = dt_gv_key(dt_req('gv')); }

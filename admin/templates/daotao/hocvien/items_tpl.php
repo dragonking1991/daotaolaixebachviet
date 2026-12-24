@@ -33,7 +33,7 @@
 					<option value="<?=$k['id']?>" <?=$id_khoa_sel==$k['id']?'selected':''?>><?=htmlspecialchars(course_option_label($k))?></option>
 					<?php endforeach; ?>
 				</select>
-				<input type="text" name="keyword" class="form-control form-control-sm mr-2" placeholder="Tên / CCCD / Mã HV" value="<?=isset($_REQUEST['keyword'])?htmlspecialchars($_REQUEST['keyword']):''?>">
+				<input type="text" name="keyword" class="form-control form-control-sm mr-2" placeholder="Tên / CCCD / Mã HV / SĐT / Biển số" value="<?=isset($_REQUEST['keyword'])?htmlspecialchars($_REQUEST['keyword']):''?>">
 				<select name="hang" class="form-control form-control-sm mr-2">
 					<option value="">— Hạng —</option>
 					<?php foreach(array('B11','B1','C1','C','CE') as $h): ?><option value="<?=$h?>" <?=(isset($_REQUEST['hang'])&&$_REQUEST['hang']==$h)?'selected':''?>><?=$h?></option><?php endforeach; ?>
@@ -42,6 +42,13 @@
 				<input type="text" name="he" class="form-control form-control-sm mr-2" placeholder="Hệ đào tạo" value="<?=isset($_REQUEST['he'])?htmlspecialchars($_REQUEST['he']):''?>">
 				<button class="btn btn-sm bg-gradient-primary">Tìm</button>
 			</form>
+			<?php if(!empty($hv_contact_stats)): $__hs = $hv_contact_stats; $__hl = ''; foreach($ds_khoa as $k) if((int)$k['id'] === $id_khoa_sel) $__hl = trim(($k['ma_khoa'] ?? '').' — '.($k['ten_khoa'] ?? ''), ' —'); ?>
+			<div class="dt-sub mb-2" title="Đếm trên toàn bộ học viên của khóa đang chọn">
+				<i class="fas fa-book-open" aria-hidden="true"></i><strong><?=htmlspecialchars($__hl)?></strong>: <?=$__hs['tong']?> học viên
+				<span class="dt-sep">•</span><i class="fas fa-phone" aria-hidden="true"></i>Có SĐT <strong class="<?=$__hs['co_sdt'] < $__hs['tong'] ? 'text-warning' : 'text-success'?>"><?=$__hs['co_sdt']?>/<?=$__hs['tong']?></strong>
+				<span class="dt-sep">•</span><i class="fas fa-car" aria-hidden="true"></i>Có biển số <strong class="<?=$__hs['co_bien_so'] < $__hs['tong'] ? 'text-warning' : 'text-success'?>"><?=$__hs['co_bien_so']?>/<?=$__hs['tong']?></strong>
+			</div>
+			<?php endif; ?>
 			<?php if($id_khoa_sel===-1 && $total_items>0 && dt_is_admin()): ?><form method="post" action="index.php?com=daotao&act=deleteUnassignedHocvien" class="mb-3" onsubmit="return confirm('Xóa toàn bộ <?=$total_items?> hồ sơ chưa gán khóa? Kết quả sát hạch và dữ liệu nguồn sẽ được giữ lại. Hệ thống sẽ sao lưu trước khi xóa.');"><input type="hidden" name="csrf" value="<?=htmlspecialchars($_SESSION['dt_hocvien_unassigned_csrf'])?>"><button class="btn btn-sm btn-danger"><i class="fas fa-trash mr-1"></i>Xóa tất cả học viên chưa gán khóa</button></form><?php endif; ?>
 			<table class="table dt-list table-hover mb-0">
 				<thead><tr><th class="text-center" style="width:34px"><?php if(dt_can('hocvien','delete')): ?><input type="checkbox" class="dt-bulk-all" data-form="dt-bulk-hocvien" title="Chọn tất cả"><?php endif; ?></th><th>Học viên</th><th>Thông tin đào tạo</th><th>Tiến độ</th><th class="text-center">Điều kiện dự thi</th><th class="dt-actions">Hành động</th></tr></thead>
@@ -58,6 +65,12 @@
 								<span class="dt-sep">•</span><i class="fas fa-id-card"></i><?=htmlspecialchars($it['cccd'] ?: '—')?>
 								<?php if(!empty($it['ngaysinh'])): ?><span class="dt-sep">•</span><i class="fas fa-birthday-cake"></i><?=htmlspecialchars($it['ngaysinh'])?><?php endif; ?>
 							</div>
+							<?php if(array_key_exists('sdt', $it) || array_key_exists('bien_so', $it)): $__sdt = trim((string)($it['sdt'] ?? '')); $__bs = trim((string)($it['bien_so'] ?? '')); ?>
+							<div class="dt-sub">
+								<span title="Số điện thoại"><i class="fas fa-phone" aria-hidden="true"></i><span class="sr-only">Số điện thoại: </span><?=htmlspecialchars($__sdt !== '' && $__sdt !== '0' ? $__sdt : '—')?></span>
+								<span class="dt-sep">•</span><span title="Biển số xe tập"><i class="fas fa-car" aria-hidden="true"></i><span class="sr-only">Biển số xe tập: </span><?=htmlspecialchars($__bs !== '' && $__bs !== '0' ? $__bs : '—')?></span>
+							</div>
+							<?php endif; ?>
 						</td>
 						<td>
 							<div class="d-flex flex-wrap align-items-center">

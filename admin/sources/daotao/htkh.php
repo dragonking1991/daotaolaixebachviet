@@ -436,7 +436,9 @@ function dt_htkh_build_document($so_giay, $hoten, $ngaysinh, $hang, $hang_ce, $k
 	$denNgay = dt_htkh_ngay_text($ngay_manhoa);
 	$tuDen = ($tuNgay !== '' && $denNgay !== '') ? 'Từ '.$tuNgay.' đến '.$denNgay : '';
 	$ngayKyText = dt_htkh_ngay_text($ngay_ky);
+	$ngayKyTs = dt_htkh_parse_date($ngay_ky);
 	return array(
+		'ngay_xac_nhan' => $ngayKyTs === null ? '' : date('d/m/Y', $ngayKyTs),
 		'so_giay' => (string)$so_giay,
 		'so_quyet_dinh' => html_entity_decode((string)$so_quyet_dinh,ENT_QUOTES,'UTF-8'),
 		'hoten' => (string)$hoten,
@@ -501,6 +503,48 @@ function dt_htkh_export_ky($format)
 	else
 	{
 		dt_htkh_documents_docx_download($documents, $filename);
+	}
+	exit();
+}
+
+/* STT bắt đầu của sổ (in theo từng kỳ, nối tiếp số kỳ trước); rỗng = 1, sai = null. */
+function dt_htkh_so_stt_start($raw)
+{
+	$raw = trim((string)$raw);
+	if($raw === '') return 1;
+	return preg_match('/^[1-9][0-9]{0,5}$/', $raw) ? (int)$raw : null;
+}
+
+/* Dòng sổ theo mẫu: STT, tên, ngày sinh, số giấy, ngày xác nhận, chữ ký, ghi chú. */
+function dt_htkh_so_rows($documents, $sttStart)
+{
+	$rows = array();
+	foreach(array_values($documents) as $i => $doc)
+		$rows[] = array($sttStart + $i, $doc['hoten'], $doc['ngaysinh'], dt_htkh_norm_so_giay(html_entity_decode($doc['so_giay'], ENT_QUOTES, 'UTF-8')), $doc['ngay_xac_nhan'], '', '');
+	return $rows;
+}
+
+/* In / xuất Excel sổ xét hoàn thành khóa học cho HV đã cấp giấy trong kỳ. */
+function dt_htkh_so_ky($format)
+{
+	global $func;
+	$sttStart = dt_htkh_so_stt_start(dt_req('stt_tu'));
+	if($sttStart === null) $func->transfer('STT bắt đầu phải là số nguyên dương.', dt_htkh_ky_back(), false);
+	list($ky, $documents) = dt_htkh_ky_documents();
+	$rows = dt_htkh_so_rows($documents, $sttStart);
+	$book = $format === 'xlsx' ? dt_htkh_so_xlsx($rows) : null;
+	if(ob_get_length()) ob_end_clean();
+	if($book)
+	{
+		$filename = 'so-xet-hoan-thanh-khoa-hoc-ky-'.(int)$ky['id'].'-stt-'.$sttStart.'.xlsx';
+		header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+		header('Content-Disposition: attachment; filename="'.$filename.'"');
+		PHPExcel_IOFactory::createWriter($book, 'Excel2007')->save('php://output');
+	}
+	else
+	{
+		header('Content-Type: text/html; charset=utf-8');
+		echo dt_htkh_so_html($rows, $ky, dt_htkh_ky_back());
 	}
 	exit();
 }

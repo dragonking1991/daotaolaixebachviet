@@ -284,6 +284,8 @@ switch($act)
 	case "htkhPrintKy":     dt_guard(dt_p('htkh','view'));  dt_htkh_print_ky(); break;
 	case "htkhExcelKy":     dt_guard(dt_p('htkh','export')); dt_htkh_export_ky('xlsx'); break;
 	case "htkhWordKy":      dt_guard(dt_p('htkh','export')); dt_htkh_export_ky('docx'); break;
+	case "htkhSoPrintKy":   dt_guard(dt_p('htkh','view'));  dt_htkh_so_ky('html'); break;
+	case "htkhSoExcelKy":   dt_guard(dt_p('htkh','export')); dt_htkh_so_ky('xlsx'); break;
 	case "uploadHtkh":      dt_guard(dt_p('htkh','import'));   dt_htkh_upload_form(); $template = "daotao/htkh/upload"; break;
 	case "uploadHtkhExcel": dt_guard(dt_p('htkh','import'));   dt_htkh_upload_excel(); break;
 	case "exportHtkh":      dt_guard(dt_p('htkh','export')); dt_htkh_export(); break;
