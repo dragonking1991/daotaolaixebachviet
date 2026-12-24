@@ -96,6 +96,15 @@ menu_check($xpath->query('//a[contains(@href,"com=daotao")]')->length === 1 &&
 menu_check(trim(training_menu_render(array('daotao_khoa_view'), 'luutru')) !== '' &&
     strpos(training_menu_render(array('daotao_khoa_view'), 'luutru'), 'act=luutru') === false,
     'Unrelated course permissions must not expose the archive page');
+foreach(array('view','edit','delete','') as $permission)
+{
+    $xpath = menu_dom(training_menu_render(array('daotao_thuexe'.($permission!==''?'_'.$permission:'')), 'thueXe'));
+    menu_check($xpath->query('//a[contains(@href,"com=daotao")]')->length === 1 &&
+        $xpath->query('//a[contains(@href,"act=thueXe")]')->length === 1,
+        'Vehicle booking permission must expose only the booking page');
+}
+menu_check(strpos(training_menu_render(array('daotao_xe_view'), 'xe'), 'act=thueXe') === false,
+    'Training-vehicle permission must not expose teacher vehicle bookings');
 menu_check(trim(training_menu_render(array())) === '', 'No permissions must not render an empty training menu');
 menu_check(trim(training_menu_render(array('daotao_unknown_view'))) === '', 'Unrelated permission must not expose empty groups');
 $xpath = menu_dom(training_menu_render(array(), 'dashboard', '', array(), false));

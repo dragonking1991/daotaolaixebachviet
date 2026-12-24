@@ -315,23 +315,42 @@ if(!function_exists('dt_mb_lower'))
 		return $value === 'd' || strpos($value, 'dat') !== false;
 	}
 
-	function dt_portal_sathach_lookup($gvKey, $date)
+	/* Tra theo ngày, theo họ tên/CCCD ($keyword), hoặc cả hai; luôn giới hạn trong học viên GV phụ trách. */
+	function dt_portal_sathach_lookup($gvKey, $date, $keyword = '')
 	{
 		global $d;
 		$gvKey = trim((string)$gvKey);
+		$keyword = trim(preg_replace('/\s+/u', ' ', (string)$keyword));
 		if($gvKey === '') throw new InvalidArgumentException('Chưa có thông tin phân công giáo viên. Vui lòng liên hệ trung tâm.');
-		if($date === '' || dt_portal_sathach_date_key($date) !== $date)
+		if($date === '' && $keyword === '') throw new InvalidArgumentException('Chọn ngày sát hạch hoặc nhập họ tên / CCCD để tra cứu.');
+		if($keyword !== '' && mb_strlen($keyword) < 2) throw new InvalidArgumentException('Nhập ít nhất 2 ký tự họ tên hoặc CCCD.');
+		if($date !== '' && dt_portal_sathach_date_key($date) !== $date)
 			throw new InvalidArgumentException('Ngày sát hạch không hợp lệ. Vui lòng chọn lại ngày.');
-		$serial = (string)(int)floor((strtotime($date.' 00:00:00 UTC') - strtotime('1899-12-30 00:00:00 UTC')) / 86400);
+		$where = array(); $params = array($gvKey);
+		if($date !== '')
+		{
+			$serial = (string)(int)floor((strtotime($date.' 00:00:00 UTC') - strtotime('1899-12-30 00:00:00 UTC')) / 86400);
+			$where[] = 's.ngay_sh in (?, ?, ?)';
+			array_push($params, $date, date('d/m/Y', strtotime($date)), $serial);
+		}
+		if($keyword !== '')
+		{
+			$like = '%'.addcslashes($keyword, '%_\\').'%';
+			$cond = 's.hoten like ? or s.cccd like ?';
+			array_push($params, $like, $like);
+			$digits = ltrim(preg_replace('/\D/', '', $keyword), '0');
+			if($digits !== '' && strlen($digits) >= 6) { $cond .= ' or trim(leading \'0\' from s.cccd) = ?'; $params[] = $digits; }
+			$where[] = '('.$cond.')';
+		}
 		// Ưu tiên hồ sơ cùng khóa, rồi hồ sơ mới nhất; không lấy quyền xem từ tên GV trong file kết quả.
 		$sql = "select s.* from #_dt_sat_hach s
 			where (select h.gv_key from #_dt_hocvien h where h.cccd = s.cccd
 					or (length(s.cccd) = 11 and h.cccd = concat('0', s.cccd))
 					or (length(s.cccd) = 12 and left(s.cccd, 1) = '0' and h.cccd = substring(s.cccd, 2))
 				order by (h.id_khoa = s.id_khoa) desc, h.id desc limit 0,1
-			) = ? and s.ngay_sh in (?, ?, ?)
-			order by substring_index(s.hoten, ' ', -1) asc, s.hoten asc, s.id asc";
-		$rows = $d->rawQuery($sql, array($gvKey, $date, date('d/m/Y', strtotime($date)), $serial));
+			) = ? and ".implode(' and ', $where)."
+			order by substring_index(s.hoten, ' ', -1) asc, s.hoten asc, s.id asc limit 500";
+		$rows = $d->rawQuery($sql, $params);
 		if(!is_array($rows) || $d->getLastErrorCode() !== '00000')
 			throw new RuntimeException('Không thể tải kết quả sát hạch (SQLSTATE '.$d->getLastErrorCode().').');
 		return $rows;

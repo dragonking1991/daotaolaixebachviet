@@ -406,8 +406,8 @@ elseif(in_array($dtAct, array('dkThueXe', 'huyThueXe'), true) && isset($_SESSION
 	$_REQUEST['tab'] = 'thuexe';
 	$dtThueXeForm = array();
 	$gvSession = $_SESSION['dt_gv'];
-	if(!empty($gvSession['must_change'])) $dtGvErr = 'Vui lòng đổi mật khẩu mặc định trước khi đăng ký thuê xe.';
-	elseif(trim((string)($gvSession['gv_key'] ?? '')) === '') $dtGvErr = 'Tài khoản chưa gắn mã giáo viên, chưa thể đăng ký thuê xe.';
+	if(!empty($gvSession['must_change'])) $dtGvErr = 'Vui lòng đổi mật khẩu mặc định trước khi đăng ký xe.';
+	elseif(trim((string)($gvSession['gv_key'] ?? '')) === '') $dtGvErr = 'Tài khoản chưa gắn mã giáo viên, chưa thể đăng ký xe.';
 	elseif($dtAct === 'dkThueXe')
 	{
 		list($dtThueXeForm, $dtGvErr) = dt_xe_thue_validate($_POST);
@@ -416,12 +416,12 @@ elseif(in_array($dtAct, array('dkThueXe', 'huyThueXe'), true) && isset($_SESSION
 			try
 			{
 				dt_xe_thue_create($gvSession, $dtThueXeForm);
-				$dtGvMsg = 'Đã đăng ký thuê xe ngày '.date('d/m/Y', strtotime($dtThueXeForm['ngay'])).' '.dt_xe_thue_hm($dtThueXeForm['gio_tu']).'–'.dt_xe_thue_hm($dtThueXeForm['gio_den']).'.';
-				dt_portal_gv_log((string)$gvSession['gv_key'], (string)($gvSession['cccd'] ?? ''), '', 'Thuê xe', 'Đăng ký thuê xe #'.$dtThueXeForm['id_xe'].' '.$dtThueXeForm['ngay'].' '.dt_xe_thue_hm($dtThueXeForm['gio_tu']).'–'.dt_xe_thue_hm($dtThueXeForm['gio_den']));
+				$dtGvMsg = 'Đã đăng ký xe ngày '.date('d/m/Y', strtotime($dtThueXeForm['ngay'])).' '.dt_xe_thue_hm($dtThueXeForm['gio_tu']).'–'.dt_xe_thue_hm($dtThueXeForm['gio_den']).'.';
+				dt_portal_gv_log((string)$gvSession['gv_key'], (string)($gvSession['cccd'] ?? ''), '', 'Đăng ký xe', 'Đăng ký xe #'.$dtThueXeForm['id_xe'].' HV '.$dtThueXeForm['hv_cccd'].' '.$dtThueXeForm['ngay'].' '.dt_xe_thue_hm($dtThueXeForm['gio_tu']).'–'.dt_xe_thue_hm($dtThueXeForm['gio_den']));
 				$dtThueXeForm = array();
 			}
 			catch(InvalidArgumentException $e) { $dtGvErr = $e->getMessage(); }
-			catch(Exception $e) { $dtGvErr = 'Chưa thể lưu đăng ký thuê xe. Vui lòng thử lại.'; }
+			catch(Exception $e) { $dtGvErr = 'Chưa thể lưu đăng ký xe. Vui lòng thử lại.'; }
 		}
 	}
 	else
@@ -429,11 +429,11 @@ elseif(in_array($dtAct, array('dkThueXe', 'huyThueXe'), true) && isset($_SESSION
 		try
 		{
 			dt_xe_thue_cancel((int)($_POST['id'] ?? 0), (string)$gvSession['gv_key']);
-			$dtGvMsg = 'Đã hủy lịch thuê xe.';
-			dt_portal_gv_log((string)$gvSession['gv_key'], (string)($gvSession['cccd'] ?? ''), '', 'Thuê xe', 'Hủy lịch thuê xe #'.(int)($_POST['id'] ?? 0));
+			$dtGvMsg = 'Đã hủy lịch đăng ký xe.';
+			dt_portal_gv_log((string)$gvSession['gv_key'], (string)($gvSession['cccd'] ?? ''), '', 'Đăng ký xe', 'Hủy lịch đăng ký xe #'.(int)($_POST['id'] ?? 0));
 		}
 		catch(InvalidArgumentException $e) { $dtGvErr = $e->getMessage(); }
-		catch(Exception $e) { $dtGvErr = 'Chưa thể hủy lịch thuê xe. Vui lòng thử lại.'; }
+		catch(Exception $e) { $dtGvErr = 'Chưa thể hủy lịch đăng ký xe. Vui lòng thử lại.'; }
 	}
 }
 
@@ -445,6 +445,7 @@ $dtExamResults = array();
 $dtShResults = array();
 $dtShDateInput = $_GET['ngay_sh'] ?? '';
 $dtShDate = is_string($dtShDateInput) ? trim($dtShDateInput) : '';
+$dtShKw = is_string($_GET['tu_khoa'] ?? null) ? mb_substr(trim($_GET['tu_khoa']), 0, 100) : '';
 $dtXdBatches = array();
 $dtXdStudents = array();
 $dtXdDateInput = $_GET['dot_tt'] ?? '';
@@ -456,7 +457,9 @@ $dtRequestedTab = $_REQUEST['tab'] ?? '';
 $dtTab = in_array($dtRequestedTab, array('luong', 'xe', 'thuexe', 'lichon', 'sathach', 'xd', 'taichinh'), true) ? $dtRequestedTab : 'daotao';
 $dtThueXeVehicles = array();
 $dtThueXeMine = array();
-$dtThueXeDay = array();
+$dtThueXeWeek = array('dates' => array(), 'grid' => array());
+$dtThueXeCourses = array();
+$dtThueXeStudents = array();
 $dtThueXeForm = isset($dtThueXeForm) && is_array($dtThueXeForm) ? $dtThueXeForm : array();
 $dtThueXeNgay = is_scalar($_GET['ngay_xe'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$_GET['ngay_xe']) ? (string)$_GET['ngay_xe'] : (string)($dtThueXeForm['ngay'] ?? date('Y-m-d'));
 $dtLoDots = array();
@@ -507,9 +510,9 @@ elseif($dtGv && $dtTab === 'sathach')
 	{
 		if(!is_string($dtShDateInput))
 			$dtGvErr = 'Ngày sát hạch không hợp lệ. Vui lòng chọn lại ngày.';
-		elseif($dtShDate !== '')
+		elseif($dtShDate !== '' || $dtShKw !== '')
 		{
-			try { $dtShResults = dt_portal_sathach_lookup($dtGv['gv_key'] ?? '', $dtShDate); }
+			try { $dtShResults = dt_portal_sathach_lookup($dtGv['gv_key'] ?? '', $dtShDate, $dtShKw); }
 			catch(InvalidArgumentException $error) { $dtGvErr = $error->getMessage(); }
 			catch(RuntimeException $error)
 			{
@@ -572,12 +575,18 @@ elseif($dtGv && $dtTab === 'thuexe')
 	try
 	{
 		dt_xe_thue_ensure_table();
-		$dtThueXeVehicles = dt_xe_thue_vehicles();
 		$gvKey = trim((string)($dtGv['gv_key'] ?? ''));
-		if($gvKey !== '') $dtThueXeMine = dt_xe_thue_list(array('gv_key' => $gvKey, 'from' => date('Y-m-d', strtotime('-30 days')), 'trang_thai' => 'all'));
-		$dtThueXeDay = dt_xe_thue_list(array('from' => $dtThueXeNgay, 'to' => $dtThueXeNgay));
+		$dtThueXeVehicles = $gvKey !== '' ? dt_xe_thue_vehicles($gvKey) : array();
+		if($gvKey !== '')
+		{
+			$dtThueXeCourses = dt_xe_thue_gv_courses($gvKey);
+			$dtThueXeStudents = dt_xe_thue_gv_students($gvKey);
+			$dtThueXeMine = dt_xe_thue_dat_check(dt_xe_thue_list(array('gv_key' => $gvKey, 'from' => date('Y-m-d', strtotime('-30 days')), 'trang_thai' => 'all')));
+		}
+		// Lịch 7 ngày của các xe được giao cho GV này (gồm lượt của GV khác dùng chung xe) để xem giờ trống.
+		$dtThueXeWeek = dt_xe_thue_week($dtThueXeVehicles, $dtThueXeNgay, 7, $gvKey);
 	}
-	catch(Exception $e) { $dtGvErr = 'Chưa thể tải lịch thuê xe. Vui lòng thử lại sau.'; }
+	catch(Exception $e) { $dtGvErr = 'Chưa thể tải lịch đăng ký xe. Vui lòng thử lại sau.'; }
 }
 elseif($dtGv && $dtTab === 'xe')
 {

@@ -38,7 +38,7 @@ class GvShPageDependency
 function lo_ensure_tables() {}
 
 $mode = $argv[1] ?? 'lookup';
-if(!in_array($mode, array('lookup', 'empty', 'initial', 'invalid-date', 'array-date', 'default-pass', 'logged-out', 'query-error', 'render'), true))
+if(!in_array($mode, array('lookup', 'empty', 'initial', 'invalid-date', 'array-date', 'default-pass', 'logged-out', 'query-error', 'render', 'keyword'), true))
 	throw new InvalidArgumentException('Unknown regression mode.');
 $tables = array('dt_hocvien', 'dt_sat_hach', 'dt_setting', 'dt_lo_dot');
 try
@@ -76,9 +76,15 @@ try
 	gv_sh_check(gv_sh_ids(dt_portal_sathach_lookup('teacher-a', '2026-12-10')) === array(6), 'Changing dates must return only results from the selected day.');
 	gv_sh_check(dt_portal_sathach_lookup('teacher-a', '2026-12-11') === array(), 'A day without results must be empty.');
 	gv_sh_check(dt_portal_sathach_lookup("teacher-a' OR 1=1 --", '2026-12-09') === array(), 'Teacher scope must be parameterized.');
-	foreach(array(array('', '2026-12-09'), array('teacher-a', '2026-02-30'), array('teacher-a', '')) as $invalid)
+	gv_sh_check(gv_sh_ids(dt_portal_sathach_lookup('teacher-a', '', 'bình')) === array(2), 'Name search works without a date and ignores case.');
+	gv_sh_check(gv_sh_ids(dt_portal_sathach_lookup('teacher-a', '', 'fixture')) === array(1, 2, 3, 9), 'Name search stays inside the teacher scope.');
+	gv_sh_check(gv_sh_ids(dt_portal_sathach_lookup('teacher-a', '', '012345678905')) === array(9), 'CCCD search finds the exam.');
+	gv_sh_check(gv_sh_ids(dt_portal_sathach_lookup('teacher-a', '', '12345678902')) === array(2), 'CCCD search matches without the leading zero.');
+	gv_sh_check(gv_sh_ids(dt_portal_sathach_lookup('teacher-a', '2026-12-10', 'later')) === array(6) && dt_portal_sathach_lookup('teacher-a', '2026-12-09', 'later') === array(), 'Date and keyword combine.');
+	gv_sh_check(dt_portal_sathach_lookup('teacher-a', '', '%%') === array(), 'LIKE wildcards are literal.');
+	foreach(array(array('', '2026-12-09'), array('teacher-a', '2026-02-30'), array('teacher-a', ''), array('teacher-a', '', 'a')) as $invalid)
 	{
-		try { dt_portal_sathach_lookup($invalid[0], $invalid[1]); throw new RuntimeException('Invalid lookup was accepted.'); }
+		try { dt_portal_sathach_lookup($invalid[0], $invalid[1], $invalid[2] ?? ''); throw new RuntimeException('Invalid lookup was accepted.'); }
 		catch(InvalidArgumentException $error) { gv_sh_check($error->getMessage() !== '', 'Invalid input must provide an explanation.'); }
 	}
 	gv_sh_check(dt_portal_sathach_display_date($serial) === '09/12/2026', 'Excel dates must display the actual exam day.');
@@ -93,6 +99,7 @@ try
 	$_GET = array('tab' => 'sathach', 'ngay_sh' => '2026-12-09');
 	if($mode === 'empty') $_GET['ngay_sh'] = '2026-12-11';
 	if($mode === 'initial') unset($_GET['ngay_sh']);
+	if($mode === 'keyword') $_GET = array('tab' => 'sathach', 'tu_khoa' => 'Bình');
 	if($mode === 'invalid-date') $_GET['ngay_sh'] = '2026-02-30';
 	if($mode === 'array-date') $_GET['ngay_sh'] = array('2026-12-09');
 	if($mode === 'query-error') gv_sh_query('alter table #_dt_sat_hach rename column ngay_sh to missing_date');
@@ -115,6 +122,8 @@ try
 		gv_sh_check(count($rows[1]) === 4, 'Rendered table must contain exactly four permitted exam rows.');
 		foreach($rows[1] as $row) gv_sh_check(substr_count($row, '<td') === 12, 'Each result row must match the 12-column header.');
 	}
+	elseif($mode === 'keyword')
+		gv_sh_check($dtGvErr === '' && gv_sh_ids($dtShResults) === array(2) && strpos($html, 'value="Bình"') !== false && strpos($html, 'Fixture Bình') !== false, 'Portal name search renders matching results and keeps the keyword.');
 	elseif(in_array($mode, array('invalid-date', 'array-date', 'query-error'), true))
 	{
 		gv_sh_check($dtGvErr !== '' && !$dtShResults, 'Failed lookup must show an error instead of results.');
@@ -123,7 +132,7 @@ try
 	elseif($mode === 'empty' || $mode === 'initial')
 		gv_sh_check(!$dtShResults && strpos($html, $mode === 'empty' ? 'Không có kết quả sát hạch' : 'Chọn ngày sát hạch') !== false, 'Initial and empty-result states must have distinct guidance.');
 	else
-		gv_sh_check(!$dtShResults && strpos($html, 'Kết quả sát hạch theo ngày') === false, 'Logged-out and default-password sessions must not load or render exam results.');
+		gv_sh_check(!$dtShResults && strpos($html, 'id="dt-gv-sh-kw"') === false, 'Logged-out and default-password sessions must not load or render exam results.');
 	echo $mode === 'render' ? $html : 'PASS: teacher exam lookup '.$mode."\n";
 }
 finally

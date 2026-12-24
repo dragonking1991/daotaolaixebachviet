@@ -3,6 +3,8 @@
 				'khoa'     => array('label' => 'Khóa đào tạo', 'actions' => array('view','edit','delete','import','export')),
                 'hocvien'  => array('label' => 'Học viên', 'actions' => array('view','edit','delete','import','export')),
                 'xe'       => array('label' => 'Xe tập lái', 'actions' => array('view','edit','delete','import','export')),
+                'thuexe'   => array('label' => 'Đăng ký xe GV', 'actions' => array('view','edit','delete'),
+                    'labels' => array('view' => 'Xem lịch & đối chiếu DAT', 'edit' => 'Hủy lượt đăng ký, phân xe', 'delete' => 'Xóa phân xe')),
                 'giaovien' => array('label' => 'Giáo viên', 'actions' => array('view','edit','delete','import','export')),
                 'lythuyet' => array('label' => 'Lý thuyết & Mô phỏng', 'actions' => array('view','edit','delete','import','export')),
                 'cabinkq'  => array('label' => 'Cabin (kết quả)', 'actions' => array('view','edit','delete','import','export')),
@@ -80,7 +82,7 @@
                         ?>
                         <div class="custom-control custom-checkbox d-inline-block align-middle mb-2 mr-4 text-md">
                             <input type="checkbox" class="custom-control-input dt-perm-cb dt-perm-<?=$act?>" name="dataQuyen[]" id="quyen-daotao-<?=$secKey?>-<?=$act?>" value="<?=$permKey?>" <?=$checked?'checked':''?>>
-                            <label for="quyen-daotao-<?=$secKey?>-<?=$act?>" class="custom-control-label font-weight-normal"><?=$dt_action_labels[$act]?></label>
+                            <label for="quyen-daotao-<?=$secKey?>-<?=$act?>" class="custom-control-label font-weight-normal"><?=$secInfo['labels'][$act] ?? $dt_action_labels[$act]?></label>
                         </div>
                         <?php endforeach; ?>
                     </div>

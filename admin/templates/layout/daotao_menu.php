@@ -16,7 +16,7 @@ $dt_menu = array(
     'khoa' => 'Khóa đào tạo',
     'hocvien' => 'Học viên',
     'xe' => 'Xe tập lái',
-    'thueXe' => 'Lịch thuê xe GV',
+    'thueXe' => 'Đăng ký xe GV',
     'luutru' => 'Lưu trữ giáo vụ',
     'importHistory' => 'Lưu trữ import',
     'giaovien' => 'Giáo viên',
@@ -39,7 +39,7 @@ $dt_menu = array(
     'congGvConfig' => 'Cấu hình cổng GV',
 );
 $dt_menu_sec = array(
-    'dashboard' => '_man', 'khoa' => 'khoa', 'hocvien' => 'hocvien', 'xe' => 'xe', 'thueXe' => 'xe', 'luutru' => 'luutru', 'importHistory' => 'hocvien',
+    'dashboard' => '_man', 'khoa' => 'khoa', 'hocvien' => 'hocvien', 'xe' => 'xe', 'thueXe' => 'thuexe', 'luutru' => 'luutru', 'importHistory' => 'hocvien',
     'giaovien' => 'giaovien', 'lythuyet' => 'lythuyet', 'dieukienDat' => 'lythuyet', 'cabinkq' => 'cabinkq', 'hinh' => 'hinh',
     'dat' => 'dat', 'tonghop' => 'tonghop', 'kythi' => 'kythi', 'lichon' => 'lichon', 'ketquadaotao' => 'ketqua',
     'htkh' => 'htkh', 'sathach' => 'sathach', 'thongke' => 'thongke', 'audit' => '_man', 'backup' => '_man',

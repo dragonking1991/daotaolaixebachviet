@@ -175,8 +175,10 @@ switch($act)
 
 	/* ---------- Xe ---------- */
 	case "xe":            dt_guard(dt_p('xe','view'));   dt_xe_list();         $template = "daotao/xe/items"; break;
-	case "thueXe":       dt_guard(dt_p('xe','view')); dt_xe_thue_admin_page(); $template = "daotao/xe/thuexe"; break;
-	case "thueXeHuy":    dt_guard(dt_p('xe','edit')); dt_xe_thue_admin_cancel(); break;
+	case "thueXe":       dt_guard(dt_p('thuexe','view')); dt_xe_thue_admin_page(); $template = "daotao/xe/thuexe"; break;
+	case "thueXeHuy":    dt_guard(dt_p('thuexe','edit')); dt_xe_thue_admin_cancel(); break;
+	case "thueXeGan":    dt_guard(dt_p('thuexe','edit')); dt_xe_gan_admin_save(); break;
+	case "thueXeGanXoa": dt_guard(dt_p('thuexe','delete')); dt_xe_gan_admin_remove(); break;
 	case "xeSuachua":     dt_guard(dt_p('xe','view'));   dt_xe_suachua_page(); $template = "daotao/xe/suachua"; break;
 	case "xeSuachuaImage": dt_guard(dt_p('xe','view')); dt_xe_suachua_image(); break;
 	case "xeSuachuaSave": dt_guard(dt_p('xe','edit'));   dt_xe_suachua_save(); break;
