@@ -6,6 +6,7 @@
 		$id = (isset($_POST['id'])) ? htmlspecialchars($_POST['id']) : 0;
 		$table = (isset($_POST['table'])) ? htmlspecialchars($_POST['table']) : '';
 		$copyimg = (isset($_POST['copyimg'])) ? htmlspecialchars($_POST['copyimg']) : false;
+		admin_ajax_table_allowed($table, array('product', 'news'));
 		
 		if($id)
 		{

@@ -13,12 +13,16 @@
 		<div class="card card-primary card-outline text-sm">
 			<div class="card-header"><h3 class="card-title"><strong>Import danh sách xe (sheet XE)</strong></h3></div>
 			<div class="card-body">
+				<?php $ikStep = 1; $ikHasPreview = false; include TEMPLATE.LAYOUT.'import_steps.php'; $ikKey = 'daotao.xe'; include TEMPLATE.LAYOUT.'import_guide.php'; ?>
 				<div class="alert alert-warning">Đọc cột theo tên tiêu đề: <strong>Biển số xe, Hạng xe tập lái, Giáo viên</strong>... Nạp lại sẽ cập nhật theo biển số.</div>
 				<div class="form-group">
-					<label>File Excel (.xlsx)</label>
-					<div class="custom-file">
-						<input type="file" class="custom-file-input" name="file-excel" id="file-excel" accept=".xlsx" required>
-						<label class="custom-file-label" for="file-excel">Chọn file...</label>
+					<label>File Excel (.xlsx, .xls) — có thể chọn/thả nhiều file</label>
+					<div class="dt-dropzone" data-back="index.php?com=daotao&act=xe">
+						<label class="dt-dz-area">
+							<input type="file" class="dt-dz-input" name="file-excel" accept=".xlsx,.xls" multiple>
+							<span class="dt-dz-hint"><i class="fas fa-cloud-upload-alt"></i>Kéo &amp; thả hoặc <b>bấm để chọn</b> file .xlsx/.xls (nhiều file cùng lúc)</span>
+						</label>
+						<ul class="dt-dz-list"></ul>
 					</div>
 				</div>
 			</div>
@@ -29,4 +33,3 @@
 		</div>
 	</form>
 </section>
-<script>document.getElementById('file-excel').addEventListener('change',function(){var l=this.nextElementSibling;if(l)l.textContent=this.files[0]?this.files[0].name:'Chọn file...';});</script>

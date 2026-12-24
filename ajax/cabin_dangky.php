@@ -1,6 +1,7 @@
 <?php
 include "ajax_config.php";
 require_once LIBRARIES.'cabin_config.php';
+require_once __DIR__.'/../libraries/rate_limit.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -12,6 +13,13 @@ function cabin_json($success, $message, $html)
         'html' => $html
     ));
     exit();
+}
+
+function cabin_enforce_identity_rate_limit()
+{
+    if(rate_limit_exceeded('cabin_identity', 10, 900)) {
+        cabin_json(false, 'Bạn đã tra cứu sai quá nhiều lần. Vui lòng thử lại sau 15 phút.', '<div style="padding:10px; border:1px solid #f5c6cb; background:#ffecec; color:#721c24;">Bạn đã tra cứu sai quá nhiều lần. Vui lòng thử lại sau 15 phút.</div>');
+    }
 }
 
 function cabin_normalize_cccd_pair($cccd)
@@ -178,7 +186,8 @@ function cabin_render_panel($d, $student, $course, $weekStart)
             $isPast = ($date < $today);
             $isFull = ($count >= $capacity);
             $studentLimitReached = ($studentRegCount >= $maxStudentSlots);
-            $canRegister = (!$closed && $isValidByDay && $inRange && !$isPast && !$already && !$isFull && !$studentLimitReached);
+            $isHoliday = cabin_is_holiday($course, $date);
+            $canRegister = (!$closed && !$isHoliday && $isValidByDay && $inRange && !$isPast && !$already && !$isFull && !$studentLimitReached);
 
             $html .= '<td style="border:1px solid #ddd; padding:8px; text-align:center;">';
 
@@ -190,6 +199,8 @@ function cabin_render_panel($d, $student, $course, $weekStart)
                 //     $html .= '<div style="margin-top:6px;"><button type="button" class="btn-cabin-cancel" data-hocvien="'.$student['id'].'" data-ngay="'.$date.'" data-ca="'.$ca.'" data-week-start="'.$weekStart.'" style="padding:4px 10px; border:1px solid #dc3545; border-radius:4px; background:#fff; color:#dc3545; font-size:12px;">Hủy ca này</button></div>';
                 // }
                 $html .= '<div style="font-size:11px; color:#666; margin-top:4px;">'.$count.'/'.$capacity.'</div>';
+            } elseif($isHoliday) {
+                $html .= '<span class="text-muted">Ngày nghỉ</span>';
             } elseif($closed) {
                 $html .= '<span style="display:inline-block; padding:4px 8px; border-radius:4px; background:#f8d7da; color:#721c24; font-size:12px;">Đã khóa</span>';
             } elseif(!$inRange) {
@@ -236,6 +247,7 @@ if(empty($course) || empty($course['id'])) {
 }
 
 list($cccd, $cccd2) = cabin_normalize_cccd_pair($cccdInput);
+$cccdIsValid = preg_match('/^\d{11,12}$/', $cccd) === 1;
 
 if($action === 'lookup')
 {
@@ -243,12 +255,15 @@ if($action === 'lookup')
         cabin_json(false, 'CCCD không hợp lệ.', '<div style="padding:10px; border:1px solid #f5c6cb; background:#ffecec; color:#721c24;">CCCD không hợp lệ (11 hoặc 12 ký tự).</div>');
     }
 
+    if($cccdIsValid) cabin_enforce_identity_rate_limit();
+
     $student = $d->rawQueryOne(
         "select * from #_product where type = 'cabin' and id_cabin_khoahoc = ? and hienthi = 1 and (cccd = ? or cccd = ?) limit 1",
         array($id_khoahoc, $cccd, $cccd2)
     );
 
     if(empty($student) || empty($student['id'])) {
+        if($cccdIsValid) rate_limit_hit('cabin_identity', 900);
         cabin_json(false, 'Không tìm thấy học viên.', '<div style="padding:10px; border:1px solid #ffeeba; background:#fff8e1; color:#856404;">Không tìm thấy học viên cabin theo CCCD trong khóa đã chọn.</div>');
     }
 
@@ -267,12 +282,15 @@ if($action === 'register')
         cabin_json(false, 'Thiếu dữ liệu đăng ký.', '<div style="padding:10px; border:1px solid #f5c6cb; background:#ffecec; color:#721c24;">Thiếu dữ liệu đăng ký.</div>');
     }
 
+    if($cccdIsValid) cabin_enforce_identity_rate_limit();
+
     $student = $d->rawQueryOne(
         "select * from #_product where id = ? and type = 'cabin' and id_cabin_khoahoc = ? and hienthi = 1 and (cccd = ? or cccd = ?) limit 1",
         array($id_hocvien, $id_khoahoc, $cccd, $cccd2)
     );
 
     if(empty($student) || empty($student['id'])) {
+        if($cccdIsValid) rate_limit_hit('cabin_identity', 900);
         cabin_json(false, 'Không xác thực được học viên.', '<div style="padding:10px; border:1px solid #ffeeba; background:#fff8e1; color:#856404;">Không xác thực được học viên trong khóa đã chọn.</div>');
     }
 
@@ -296,6 +314,10 @@ if($action === 'register')
     if($ngay_hoc < $course['ngay_batdau'] || $ngay_hoc > $course['ngay_ketthuc'] || $ngay_hoc < $today) {
         $html = cabin_render_panel($d, $student, $course, $weekStart);
         cabin_json(false, 'Ngày học nằm ngoài phạm vi đăng ký hợp lệ.', $html);
+    }
+
+    if(cabin_is_holiday($course, $ngay_hoc)) {
+        cabin_json(false, 'Ngày này là ngày nghỉ, không nhận đăng ký cabin.', cabin_render_panel($d, $student, $course, $weekStart));
     }
 
     $slotTimes = cabin_slot_times($ca);
@@ -382,12 +404,15 @@ if($action === 'cancel')
         cabin_json(false, 'Thiếu dữ liệu hủy ca.', '<div style="padding:10px; border:1px solid #f5c6cb; background:#ffecec; color:#721c24;">Thiếu dữ liệu hủy ca.</div>');
     }
 
+    if($cccdIsValid) cabin_enforce_identity_rate_limit();
+
     $student = $d->rawQueryOne(
         "select * from #_product where id = ? and type = 'cabin' and id_cabin_khoahoc = ? and hienthi = 1 and (cccd = ? or cccd = ?) limit 1",
         array($id_hocvien, $id_khoahoc, $cccd, $cccd2)
     );
 
     if(empty($student) || empty($student['id'])) {
+        if($cccdIsValid) rate_limit_hit('cabin_identity', 900);
         cabin_json(false, 'Không xác thực được học viên.', '<div style="padding:10px; border:1px solid #ffeeba; background:#fff8e1; color:#856404;">Không xác thực được học viên trong khóa đã chọn.</div>');
     }
 

@@ -1,4 +1,4 @@
-<?php if(!defined('SOURCES')) die("Error"); $isEdit = !empty($item['id']); ?>
+<?php if(!defined('SOURCES')) die("Error"); $isEdit = !empty($item['id']); $khoaRet = function_exists('dt_crud_ret_url') ? dt_crud_ret_url() : ''; $khoaBack = $khoaRet !== '' ? $khoaRet : 'index.php?com=daotao&act=khoa'; ?>
 <section class="content-header text-sm">
 	<div class="container-fluid">
 		<ol class="breadcrumb float-sm-left">
@@ -11,6 +11,7 @@
 <section class="content">
 	<form method="post" action="index.php?com=daotao&act=khoaSave">
 		<input type="hidden" name="id" value="<?=$isEdit ? (int)$item['id'] : 0?>">
+		<?php if($khoaRet !== ''): ?><input type="hidden" name="ret" value="<?=htmlspecialchars($khoaRet, ENT_QUOTES, 'UTF-8')?>"><?php endif; ?>
 		<div class="card card-primary card-outline text-sm" style="max-width:720px">
 			<div class="card-header"><h3 class="card-title"><strong><?=$isEdit ? 'Sửa khóa đào tạo' : 'Thêm khóa đào tạo'?></strong></h3></div>
 			<div class="card-body">
@@ -41,13 +42,24 @@
 					</div>
 				</div>
 				<div class="form-group">
+					<label>Thời gian học</label>
+					<input type="text" class="form-control form-control-sm" name="data[thoi_gian_hoc]" placeholder="VD: 03 tháng (01/06/2026 - 31/08/2026)" value="<?=$isEdit ? htmlspecialchars(isset($item['thoi_gian_hoc'])?$item['thoi_gian_hoc']:'') : ''?>">
+				</div>
+				<div class="form-group">
 					<label>Hệ đào tạo</label>
 					<input type="text" class="form-control form-control-sm" name="data[he_daotao]" value="<?=$isEdit ? htmlspecialchars($item['he_daotao']) : ''?>">
+				</div>
+				<div class="border-top pt-3">
+					<h6><i class="fas fa-calculator mr-1"></i>Mẫu số tính tiến độ lý thuyết (cố định theo hạng)</h6>
+					<div class="text-muted small">
+						Cấu tạo / Đạo đức: <?php $ltParts = array(); foreach(dt_lythuyet_denom_hang() as $h => $v) $ltParts[] = '<b>'.$h.'</b> '.$v['cau_tao'].' / '.$v['dao_duc'].' giờ'; echo implode(' · ', $ltParts); ?><br>
+						Kỹ thuật lái <?=dt_lythuyet_denom('ky_thuat')?> · Pháp luật P1 <?=dt_lythuyet_denom('phan_1')?> · P2 <?=dt_lythuyet_denom('phan_2')?> · P3 <?=dt_lythuyet_denom('phan_3')?> · Mô phỏng <?=dt_lythuyet_denom('mophong')?> giờ
+					</div>
 				</div>
 			</div>
 			<div class="card-footer">
 				<button type="submit" class="btn btn-sm bg-gradient-success"><i class="fas fa-save mr-1"></i>Lưu</button>
-				<a href="index.php?com=daotao&act=khoa" class="btn btn-sm bg-gradient-secondary text-white">Quay lại</a>
+				<a href="<?=htmlspecialchars($khoaBack, ENT_QUOTES, 'UTF-8')?>" class="btn btn-sm bg-gradient-secondary text-white">Quay lại</a>
 			</div>
 		</div>
 	</form>

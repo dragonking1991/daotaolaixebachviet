@@ -3,4 +3,7 @@ logs/
 node_modules/
 thumbs/
 upload/
+dist/
+backups/
 .npm-cache
+.DS_Store

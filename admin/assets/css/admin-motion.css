@@ -1,0 +1,74 @@
+/* Lớp chuyển động & UX chung cho admin (không đổi bố cục từng trang). */
+:root{--am-ease:cubic-bezier(.22,1,.36,1);--am-accent:#007bff;}
+
+/* Vào trang: card & tiêu đề trồi nhẹ theo thứ tự */
+@media (prefers-reduced-motion:no-preference){
+	.am-enter{animation:am-rise .5s var(--am-ease) both;animation-delay:calc(var(--am-i,0) * 60ms);}
+}
+@keyframes am-rise{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:none;}}
+
+/* Card */
+.content-wrapper .card{transition:box-shadow .3s ease;}
+.content-wrapper .card:hover{box-shadow:0 0 1px rgba(0,0,0,.125),0 10px 24px -14px rgba(16,24,64,.35);}
+
+/* Nút: nhấc nhẹ khi hover, nhún khi nhấn */
+.content-wrapper .btn:not(.btn-link):not(.close),.login-box .btn{transition:transform .2s var(--am-ease),box-shadow .2s ease,background-color .15s ease,border-color .15s ease,color .15s ease;}
+.content-wrapper .btn:not(.btn-link):not(.close):not(:disabled):not(.disabled):hover,.login-box .btn:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 6px 14px -8px rgba(0,0,0,.45);}
+.content-wrapper .btn:not(.btn-link):not(.close):not(:disabled):not(.disabled):active,.login-box .btn:not(:disabled):active{transform:scale(.97);box-shadow:none;transition-duration:.06s;}
+.btn-group > .btn:hover,.input-group .btn:hover,.input-group-append .btn:hover,.input-group-prepend .btn:hover{transform:none !important;}
+
+/* Bảng: dòng hover mượt */
+.content-wrapper .table tbody tr{transition:background-color .18s ease;}
+.content-wrapper .table tbody tr:not([class*="bg-"]):not([class*="table-"]):hover{background-color:rgba(0,123,255,.05);}
+
+/* Ô nhập: focus mềm */
+.form-control,.custom-select{transition:border-color .2s ease,box-shadow .2s ease,background-color .2s ease;}
+.form-control:focus,.custom-select:focus{box-shadow:0 0 0 3px rgba(0,123,255,.18);}
+:focus-visible{outline:2px solid var(--am-accent);outline-offset:2px;}
+.form-control:focus-visible,.custom-select:focus-visible{outline:none;}
+
+/* Menu trái: icon nảy nhẹ khi hover. Không transform thẻ <p>: mũi tên .right (absolute) nằm trong <p> sẽ bị lấy <p> làm mốc và nhảy vào giữa chữ */
+.nav-sidebar .nav-link > .nav-icon{transition:transform .25s var(--am-ease);}
+.nav-sidebar .nav-link:hover > .nav-icon{transform:translateX(2px) scale(1.12);}
+
+/* Dropdown / modal: mở mượt */
+.dropdown-menu.show{animation:am-drop .18s var(--am-ease);}
+@keyframes am-drop{from{opacity:0;transform:translateY(-6px);}to{opacity:1;transform:none;}}
+.modal.fade .modal-dialog{transition:transform .35s var(--am-ease),opacity .25s ease;}
+
+/* Thanh tiến trình khi chuyển trang */
+.am-progress{position:fixed;left:0;top:0;height:3px;width:0;z-index:2000;pointer-events:none;opacity:0;
+	background:linear-gradient(90deg,#007bff,#5ec8ff,#007bff);background-size:200% 100%;box-shadow:0 0 8px rgba(0,123,255,.6);
+	transition:width 2.4s cubic-bezier(.1,.7,.2,1),opacity .3s ease;animation:am-pan 1.2s linear infinite;}
+.am-progress.is-on{opacity:1;width:82%;}
+@keyframes am-pan{to{background-position:-200% 0;}}
+
+/* Cấu hình: chọn giao diện theo mùa */
+.season-ico{width:18px;height:18px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-right:4px;}
+.season-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;}
+.season-choice{margin:0;cursor:pointer;position:relative;}
+.season-choice input{position:absolute;opacity:0;pointer-events:none;}
+.season-choice-body{display:flex;flex-direction:column;gap:4px;height:100%;padding:14px;border:2px solid #e4e7ec;border-radius:12px;background:#fff;
+	transition:border-color .2s ease,box-shadow .25s ease,transform .25s var(--am-ease);}
+.season-choice:hover .season-choice-body{transform:translateY(-2px);box-shadow:0 10px 22px -14px rgba(16,24,64,.45);}
+.season-choice input:checked + .season-choice-body{border-color:var(--sc,#007bff);box-shadow:0 0 0 3px color-mix(in srgb,var(--sc,#007bff) 22%,transparent);}
+.season-choice input:focus-visible + .season-choice-body{outline:2px solid var(--sc,#007bff);outline-offset:2px;}
+.season-choice-body strong{font-size:14px;color:#1f2937;}
+.season-choice-body small{color:#6b7280;line-height:1.4;}
+.season-choice-icon{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:#fff;background:var(--sc,#007bff);margin-bottom:4px;}
+.season-choice-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.season-choice input:checked + .season-choice-body .season-choice-icon{animation:am-pop .45s var(--am-ease);}
+@keyframes am-pop{40%{transform:scale(1.18) rotate(-8deg);}}
+.season-choice-default{--sc:#2563eb;}
+.season-choice-noel{--sc:#c62828;}
+.season-choice-noel .season-choice-icon{background:linear-gradient(135deg,#c62828,#14532d);}
+.season-choice-tet{--sc:#d0021b;}
+.season-choice-tet .season-choice-icon{background:linear-gradient(135deg,#ffb300,#d0021b);}
+.season-choice-auto{--sc:#7c3aed;}
+.season-setting-foot{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between;margin-top:12px;color:#4b5563;}
+.season-preview-links a{display:inline-block;margin:2px 0 2px 8px;font-weight:600;}
+
+@media (prefers-reduced-motion:reduce){
+	.am-enter,.dropdown-menu.show,.am-progress{animation:none !important;}
+	.content-wrapper .btn,.nav-sidebar .nav-link > .nav-icon,.season-choice-body{transition:none !important;}
+}

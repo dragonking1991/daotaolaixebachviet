@@ -1,11 +1,18 @@
 <?php
 	include "ajax_config.php";
 	require_once LIBRARIES.'daotao_lib.php';
+	require_once __DIR__.'/../libraries/rate_limit.php';
 
 	$cccd = isset($_POST['cccd']) ? dt_normalize_cccd($_POST['cccd']) : '';
-	if($cccd === '' || strlen($cccd) < 9)
+	if($cccd === '' || strlen($cccd) < 9 || strlen($cccd) > 12)
 	{
 		echo '<p style="text-align:center;color:#c00;">Vui lòng nhập đúng số CCCD.</p>';
+		exit;
+	}
+
+	if(rate_limit_exceeded('tracuu_daotao', 10, 900))
+	{
+		echo '<p style="text-align:center;color:#c00;">Bạn đã tra cứu sai quá nhiều lần. Vui lòng thử lại sau 15 phút.</p>';
 		exit;
 	}
 
@@ -18,6 +25,7 @@
 
 	if(empty($hvs))
 	{
+		rate_limit_hit('tracuu_daotao', 900);
 		echo '<p style="text-align:center;color:#c00;">Không tìm thấy học viên với CCCD này.</p>';
 		exit;
 	}
@@ -41,7 +49,7 @@
 		echo '</div>';
 		echo '<table style="width:100%;border-collapse:collapse;font-size:14px;">';
 		echo '<tr><td style="padding:10px 18px;border-bottom:1px solid #eee;">Lý thuyết ('.$s['ly_thuyet']['so_dat'].'/'.$s['ly_thuyet']['tong'].' môn)</td><td style="padding:10px 18px;border-bottom:1px solid #eee;text-align:right;">'.dt_badge($s['ly_thuyet']['dat']).'</td></tr>';
-		echo '<tr><td style="padding:10px 18px;border-bottom:1px solid #eee;">Cabin</td><td style="padding:10px 18px;border-bottom:1px solid #eee;text-align:right;">'.dt_badge($s['cabin']['dat'], 'Đạt', ($s['cabin']['co']?'Không đạt':'Chưa có')).'</td></tr>';
+		echo '<tr><td style="padding:10px 18px;border-bottom:1px solid #eee;">Cabin</td><td style="padding:10px 18px;border-bottom:1px solid #eee;text-align:right;">'.(empty($s['cabin']['yeu_cau']) && empty($s['cabin']['dat']) ? '<span style="color:#2563eb;">Không yêu cầu</span>' : dt_badge($s['cabin']['dat'], 'Đạt', ($s['cabin']['co']?'Không đạt':'Chưa có'))).'</td></tr>';
 		echo '<tr><td style="padding:10px 18px;border-bottom:1px solid #eee;">Thực hành trong hình<br><span style="font-size:12px;color:#888;">'.$s['hinh']['gio'].' giờ / '.$s['hinh']['km'].' km</span></td><td style="padding:10px 18px;border-bottom:1px solid #eee;text-align:right;">'.dt_badge($s['hinh']['dat']).'</td></tr>';
 		echo '<tr><td style="padding:10px 18px;border-bottom:1px solid #eee;">DAT (trên đường)<br><span style="font-size:12px;color:#888;">A '.$agg['a'].'h • đêm '.$agg['b'].'h • tự động '.$agg['c'].'h • số sàn '.$agg['d'].'h • '.$agg['e'].' km</span></td><td style="padding:10px 18px;border-bottom:1px solid #eee;text-align:right;">'.dt_badge($s['dat']['dat']).'</td></tr>';
 		echo '<tr><td style="padding:12px 18px;font-weight:700;">Kết luận</td><td style="padding:12px 18px;text-align:right;">'.dt_badge($s['du_dieu_kien'], 'Đủ điều kiện kiểm tra', 'Chưa đủ điều kiện').'</td></tr>';

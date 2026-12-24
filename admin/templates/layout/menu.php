@@ -24,7 +24,7 @@
                 </li>
 
                 <!-- Group -->
-                <?php $disabled = array(); if(isset($config['group'])) { foreach($config['group'] as $key => $value) { ?>
+                <?php $disabled = array('product' => array('qr' => 1)); if(isset($config['group'])) { foreach($config['group'] as $key => $value) { ?>
                     <li class="nav-item has-treeview menu-group">
                         <a class="nav-link" href="#" title="Quản lý <?=$key?>">
                             <i class="nav-icon text-sm fas fa-layer-group"></i>
@@ -36,6 +36,7 @@
                         <ul class="nav nav-treeview">
                             <?php if(isset($value['product'])) { foreach($value['product'] as $k) { ?>
                                 <?php
+                                    if($k === 'qr') continue;
                                     if($k === 'cabin') continue;
                                     $disabled['product'][$k] = 1;
                                     $v = $config['product'][$k];
@@ -417,6 +418,7 @@
                             </a>
                             <?php } ?>
                         </li>
+                    <?php $ops_menu_com = 'kysathach'; include __DIR__.'/ops_menu.php'; ?>
                     </ul>
                 </li>
                 <!-- Bài viết (Có cấp) -->
@@ -524,14 +526,14 @@
                     $active_cabin = "";
                     $menuopen_cabin = "";
                     $none_cabin = "";
-                    $can_cabin_man = true;
+                    $can_cabin_list = true;
                     $can_cabin_upload = true;
                     if(isset($kiemtra) && $kiemtra == true)
                     {
                         $list_quyen = (isset($_SESSION['list_quyen']) && is_array($_SESSION['list_quyen'])) ? $_SESSION['list_quyen'] : array();
-                        $can_cabin_man = in_array('cabin_man', $list_quyen) || in_array('product_man_cabin', $list_quyen);
+                        $can_cabin_list = in_array('cabin_man', $list_quyen) || in_array('product_man_cabin', $list_quyen) || in_array('cabin_add', $list_quyen);
                         $can_cabin_upload = in_array('cabin_upload', $list_quyen) || in_array('import_man_cabin', $list_quyen);
-                        if(!$can_cabin_man && !$can_cabin_upload) $none_cabin = "d-none";
+                        if(!$can_cabin_list && !$can_cabin_upload) $none_cabin = "d-none";
                     }
                     if($com=='cabin')
                     {
@@ -551,7 +553,7 @@
                         <?php
                             $active_cabin_man = "";
                             $none_cabin_man = "";
-                            if(isset($kiemtra) && $kiemtra == true && !$can_cabin_man) $none_cabin_man = "d-none";
+                            if(isset($kiemtra) && $kiemtra == true && !$can_cabin_list) $none_cabin_man = "d-none";
                             if($com=='cabin' && ($act=='man' || $act=='add' || $act=='edit' || $act=='dangky' || $act=='data')) $active_cabin_man = "active";
                         ?>
                         <li class="nav-item <?=$none_cabin_man?>">
@@ -570,48 +572,11 @@
                                 <i class="nav-icon text-sm far fa-caret-square-right"></i><p>Import học viên</p>
                             </a>
                         </li>
+                    <?php $ops_menu_com = 'cabin'; include __DIR__.'/ops_menu.php'; ?>
                     </ul>
                 </li>
 
-                <?php
-                    $active_daotao = "";
-                    $menuopen_daotao = "";
-                    $none_daotao = "";
-                    $can_daotao = true;
-                    if(isset($kiemtra) && $kiemtra == true)
-                    {
-                        $list_quyen = (isset($_SESSION['list_quyen']) && is_array($_SESSION['list_quyen'])) ? $_SESSION['list_quyen'] : array();
-                        $can_daotao = in_array('daotao_man', $list_quyen) || in_array('daotao_upload', $list_quyen) || in_array('product_man_cabin', $list_quyen);
-                        if(!$can_daotao) $none_daotao = "d-none";
-                    }
-                    if($com=='daotao') { $active_daotao = 'active'; $menuopen_daotao = 'menu-open'; }
-                    $dt_menu = array(
-                        'khoa' => 'Khóa đào tạo',
-                        'hocvien' => 'Học viên',
-                        'xe' => 'Xe tập lái',
-                        'giaovien' => 'Giáo viên',
-                        'lythuyet' => 'Lý thuyết',
-                        'cabinkq' => 'Cabin (kết quả)',
-                        'hinh' => 'Thực hành hình',
-                        'dat' => 'DAT (trên đường)',
-                        'tonghop' => 'Tổng hợp',
-                    );
-                ?>
-                <li class="nav-item has-treeview <?=$menuopen_daotao?> <?=$none_daotao?>">
-                    <a class="nav-link <?=$active_daotao?>" href="#" title="Quản lý quá trình đào tạo">
-                        <i class="nav-icon text-sm fas fa-user-graduate"></i>
-                        <p>QL Đào Tạo<i class="right fas fa-angle-left"></i></p>
-                    </a>
-                    <ul class="nav nav-treeview">
-                        <?php foreach($dt_menu as $dtAct => $dtLabel): ?>
-                        <li class="nav-item">
-                            <a class="nav-link <?=($com=='daotao' && $act==$dtAct)?'active':''?>" href="index.php?com=daotao&act=<?=$dtAct?>" title="<?=$dtLabel?>">
-                                <i class="nav-icon text-sm far fa-caret-square-right"></i><p><?=$dtLabel?></p>
-                            </a>
-                        </li>
-                        <?php endforeach; ?>
-                    </ul>
-                </li>
+                <?php include __DIR__.'/daotao_menu.php'; ?>
 
                 <?php
                     $active_hoadon = "";
@@ -621,7 +586,7 @@
                     if(isset($kiemtra) && $kiemtra == true)
                     {
                         $list_quyen = (isset($_SESSION['list_quyen']) && is_array($_SESSION['list_quyen'])) ? $_SESSION['list_quyen'] : array();
-                        $can_hoadon_man = in_array('hoadon_man', $list_quyen) || in_array('cabin_man', $list_quyen) || in_array('product_man_cabin', $list_quyen) || in_array('order_man', $list_quyen);
+                        $can_hoadon_man = in_array('hoadon_man', $list_quyen) || in_array('hoadon_view', $list_quyen) || in_array('hoadon_delete', $list_quyen) || in_array('xangdau_ketoan_check', $list_quyen) || in_array('cabin_man', $list_quyen) || in_array('product_man_cabin', $list_quyen) || in_array('order_man', $list_quyen);
                         $can_hoadon_upload = in_array('hoadon_upload', $list_quyen) || in_array('cabin_upload', $list_quyen) || in_array('import_man_cabin', $list_quyen);
                         if(!$can_hoadon_man && !$can_hoadon_upload) $none_hoadon = "d-none";
                     }
@@ -662,6 +627,7 @@
                                 <i class="nav-icon text-sm far fa-caret-square-right"></i><p>Import hóa đơn</p>
                             </a>
                         </li>
+                    <?php $ops_menu_com = 'hoadon'; include __DIR__.'/ops_menu.php'; ?>
                     </ul>
                 </li>
 
@@ -709,10 +675,21 @@
                             </a>
                         </li>
                         <li class="nav-item">
+                            <a class="nav-link <?=($com=='xangdau' && in_array($act,array('khoa','saveKhoa','deleteKhoa'),true))?'active':''?>" href="index.php?com=xangdau&act=khoa" title="Quản lý khóa XD">
+                                <i class="nav-icon text-sm far fa-caret-square-right"></i><p>Quản lý khóa XD</p>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link <?=($com=='xangdau' && (strpos($act, 'ceInvoice') === 0 || $act=='ce'))?'active':''?>" href="index.php?com=xangdau&act=ce" title="Học viên và hóa đơn CE">
+                                <i class="nav-icon text-sm far fa-caret-square-right"></i><p>Quản lý CE</p>
+                            </a>
+                        </li>
+                        <li class="nav-item">
                             <a class="nav-link <?=($com=='xangdau' && ($act=='loc' || $act=='xuatBangKe'))?'active':''?>" href="index.php?com=xangdau&act=loc" title="Lọc thanh toán">
                                 <i class="nav-icon text-sm far fa-caret-square-right"></i><p>Lọc thanh toán</p>
                             </a>
                         </li>
+                    <?php $ops_menu_com = 'xangdau'; include __DIR__.'/ops_menu.php'; ?>
                     </ul>
                 </li>
 
@@ -998,13 +975,6 @@
                             </p>
                         </a>
                         <ul class="nav nav-treeview">
-                            <?php if(isset($config['permission']) && $config['permission'] == true) {
-                                $none = "";
-                                $active = "";
-                                if(isset($kiemtra) && $kiemtra == true) if($func->check_access('user', 'permission_group', '', null, 'phrase-1')) $none = "d-none";
-                                if($act=='permission_group' || $act=='add_permission_group' || $act=='edit_permission_group') $active = "active"; ?>
-                                <li class="nav-item <?=$none?>"><a class="nav-link <?=$active?>" href="index.php?com=user&act=permission_group" title="Nhóm quyền"><i class="nav-icon text-sm far fa-caret-square-right"></i><p>Nhóm quyền</p></a></li>
-                            <?php } ?>
                             <?php
                                 $active = "";
                                 if($act=='admin_edit') $active = "active";

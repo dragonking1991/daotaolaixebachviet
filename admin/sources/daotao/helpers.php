@@ -1,5 +1,6 @@
 <?php
 if(!defined('SOURCES')) die("Error");
+require_once dirname(__DIR__,3).'/libraries/course_options.php';
 
 /* ============================ Helpers dùng chung (đào tạo) ============================ */
 
@@ -79,6 +80,7 @@ function dt_norm_hang($raw)
 	if($compact === 'b1') return 'B1';
 	if($compact === 'c1') return 'C1';
 	if($compact === 'ce') return 'CE';
+	if($compact === 'fc') return 'CE';
 
 	// Diễn giải bằng lời
 	if(strpos($h, 'tu dong') !== false && (strpos($h, 'b') !== false)) return 'B11';
@@ -144,6 +146,14 @@ function dt_val($row, $map, $field)
 	return isset($row[$idx]) ? trim((string)$row[$idx]) : '';
 }
 
+/* Ô tùy chọn: null khi trống hoặc là lỗi công thức Excel (#VALUE!, #N/A...) để giữ giá trị cũ. */
+function dt_import_optional_text($value)
+{
+	$value = trim((string)$value);
+	if($value === '' || preg_match('~^#(VALUE!|N/A|REF!|DIV/0!|NAME\?|NUM!|NULL!)$~i', $value)) return null;
+	return $value;
+}
+
 /* Parse số thập phân từ ô (chấp nhận dấu phẩy hoặc chấm). */
 function dt_parse_number($v)
 {
@@ -162,8 +172,9 @@ function dt_parse_date($v)
 	$v = trim((string)$v);
 	if($v === '') return null;
 	if(preg_match('/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/', $v, $m))
-		return sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]);
-	if(preg_match('/^\d{4}-\d{2}-\d{2}/', $v)) return substr($v, 0, 10);
+		return checkdate((int)$m[2], (int)$m[1], (int)$m[3]) ? sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]) : null;
+	if(preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $v, $m))
+		return checkdate((int)$m[2], (int)$m[3], (int)$m[1]) ? substr($v, 0, 10) : null;
 	if(is_numeric($v) && (float)$v > 0)
 	{
 		require_once LIBRARIES.'PHPExcel.php';
@@ -193,20 +204,86 @@ function dt_parse_datetime($v)
 
 /* ============================ Đánh giá kết quả ============================ */
 
-/* Đạt một môn lý thuyết: tiến độ > 70 VÀ điểm kiểm tra > 5. */
-function dt_lythuyet_dat($tienDo, $diemKt)
+/*
+ * Đạt khi tiến độ >= 70%. Dòng import theo luật mới ($xetDiemKt = 1) của 6 môn lý thuyết cần thêm điểm KT >= 5;
+ * mô phỏng và dữ liệu cũ chỉ xét tiến độ.
+ */
+function dt_lythuyet_dat($tienDo, $diemKt, $mon = '', $xetDiemKt = 0)
 {
-	$ng = dt_nguong_lythuyet();
-	return ((float)$tienDo > $ng['tien_do'] && (float)$diemKt > $ng['diem_kt']) ? 1 : 0;
+	return dt_lythuyet_trang_thai($tienDo, $diemKt, $mon, $xetDiemKt) === 'dat' ? 1 : 0;
 }
 
-/* Đạt thực hành trong hình theo hạng. */
-function dt_hinh_dat($hang, $gio, $km)
+/* dat | chua_dat (tiến độ < 70%) | chua_dat_kt (đủ tiến độ nhưng điểm KT < 5). */
+function dt_lythuyet_trang_thai($tienDo, $diemKt, $mon = '', $xetDiemKt = 0)
 {
+	$ng = dt_nguong_lythuyet();
+	if((float)$tienDo < $ng['tien_do']) return 'chua_dat';
+	if((int)$xetDiemKt === 1 && $mon !== 'mophong' && isset(dt_mon_lythuyet()[$mon]) && (float)$diemKt < $ng['diem_kt']) return 'chua_dat_kt';
+	return 'dat';
+}
+
+/*
+ * File xuất từ hệ thống LT online: hàng 1 = tên bài / “Ôn luyện…” / “Kiểm tra”, hàng 2 = “Tiến độ hoàn thành” (%).
+ * Trả về cột tiến độ của bài học, Ôn luyện, Kiểm tra; null nếu không phải định dạng này.
+ */
+function dt_lt_online_columns($sheet, $highestCol)
+{
+	$cols = array('lessons' => array(), 'on' => null, 'kt' => null);
+	for($c = 0; $c <= $highestCol; $c++)
+	{
+		if(dt_norm_header((string)$sheet->getCellByColumnAndRow($c, 2)->getValue()) !== 'tiendohoanthanh') continue;
+		$title = dt_norm_header((string)$sheet->getCellByColumnAndRow($c, 1)->getValue());
+		if($cols['on'] === null && strpos($title, 'onluyen') === 0) $cols['on'] = $c;
+		elseif($cols['kt'] === null && $title === 'kiemtra') $cols['kt'] = $c;
+		else $cols['lessons'][] = $c;
+	}
+	return $cols['on'] !== null ? $cols : null;
+}
+
+/*
+ * Giờ = Xem × (số bài hoàn thành 100% / tổng bài) + Ôn luyện × % + Kiểm tra × % (mỗi phần làm tròn 2 số như LT online).
+ * Tiến độ = giờ / tổng giờ × 100.
+ */
+function dt_lt_online_progress($row, $cols, $parts)
+{
+	list($xem, $on, $kt) = $parts;
+	$total = $xem + $on + $kt;
+	if($total <= 0) return 0.0;
+	$done = 0;
+	foreach($cols['lessons'] as $c) if(dt_parse_number($row[$c] ?? '') >= 100) $done++;
+	$hours = ($cols['lessons'] ? round($xem * $done / count($cols['lessons']), 2) : 0)
+		+ round($on * min(100, dt_parse_number($row[$cols['on']] ?? '')) / 100, 2)
+		+ ($cols['kt'] !== null ? round($kt * min(100, dt_parse_number($row[$cols['kt']] ?? '')) / 100, 2) : 0);
+	return round($hours / $total * 100, 2);
+}
+
+/* Chỉ override = 1 xác nhận Đạt; NULL/0 đều tự xét (PDODb lưu NULL thành 0). */
+function dt_hinh_dat($hang, $gio, $km, $override = null)
+{
+	if((int)$override === 1) return 1;
 	$hang = dt_norm_hang($hang);
 	$ng = dt_nguong_hinh();
 	if(!isset($ng[$hang])) return 0;
-	return ((float)$km >= $ng[$hang]['km'] && (float)$gio > $ng[$hang]['gio']) ? 1 : 0;
+	return ((float)$km >= $ng[$hang]['km'] && (float)$gio >= $ng[$hang]['gio']) ? 1 : 0;
+}
+
+/* Ràng buộc nhập giờ/km theo hạng: số nguyên, nằm trong [min, max]. Cả hai bằng 0 = chưa nhập. */
+function dt_hinh_cap_warn($hang, $gio, $km)
+{
+	$h = dt_norm_hang($hang);
+	$ng = dt_nguong_hinh();
+	if(!isset($ng[$h])) return array();
+	if((float)$gio == 0 && (float)$km == 0) return array();
+	$r = $ng[$h];
+	$w = array();
+	foreach(array(array('Giờ', (float)$gio, $r['gio'], $r['gio_max'], 'h'), array('Km', (float)$km, $r['km'], $r['km_max'], 'km')) as $c)
+	{
+		list($label, $v, $min, $max, $unit) = $c;
+		if($v != floor($v)) $w[] = $label.' phải là số nguyên (không nhập số lẻ)';
+		elseif($v > $max) $w[] = $label.' ('.(int)$v.') vượt trần '.$max.$unit;
+		elseif($v < $min) $w[] = $label.' ('.(int)$v.') thấp hơn mức tối thiểu '.$min.$unit;
+	}
+	return $w;
 }
 
 /**
@@ -221,12 +298,21 @@ function dt_dat_danhgia($hang, $agg)
 	if(!isset($ng[$hang])) return array(0, array('Hạng không xác định'));
 	$r = $ng[$hang];
 	$thieu = array();
-	if($agg['a'] < $r['a']) $thieu[] = 'Giờ (A) < '.$r['a'];
-	if($r['dem'] > 0 && $agg['b'] < $r['dem']) $thieu[] = 'Giờ đêm (B) < '.$r['dem'];
-	if($r['c'] > 0 && $agg['c'] < $r['c']) $thieu[] = 'Giờ tự động (C) < '.$r['c'];
-	if($r['d'] > 0 && $agg['d'] < $r['d']) $thieu[] = 'Giờ số sàn (D) < '.$r['d'];
-	if($agg['e'] < $r['km']) $thieu[] = 'Quãng đường (E) < '.$r['km'].' km';
+	$f = function($v) { return rtrim(rtrim(number_format((float)$v, 2, '.', ''), '0'), '.'); };
+	if($agg['a'] < $r['a']) $thieu[] = 'Thiếu '.$f($r['a'] - $agg['a']).' giờ tổng (A)';
+	if($r['dem'] > 0 && $agg['b'] < $r['dem']) $thieu[] = 'Thiếu '.$f($r['dem'] - $agg['b']).' giờ đêm (B)';
+	if($r['c'] > 0 && $agg['c'] < $r['c']) $thieu[] = 'Thiếu '.$f($r['c'] - $agg['c']).' giờ tự động (C)';
+	if($r['d'] > 0 && $agg['d'] < $r['d']) $thieu[] = 'Thiếu '.$f($r['d'] - $agg['d']).' giờ số sàn (D)';
+	if($agg['e'] < $r['km']) $thieu[] = 'Thiếu '.$f($r['km'] - $agg['e']).' km (E)';
 	return array(empty($thieu) ? 1 : 0, $thieu);
+}
+
+/* Lấy trạng thái override Đạt DAT thủ công: 1 = Đạt override, null = không override. */
+function dt_dat_override_get($idKhoa, $cccd)
+{
+	global $d;
+	$r = $d->rawQueryOne("select dat from #_dt_dat_override where id_khoa = ? and cccd = ? limit 0,1", array((int)$idKhoa, $cccd));
+	return ($r && (int)$r['dat'] === 1) ? 1 : null;
 }
 
 /* ============================ Tra cứu học viên (cầu nối) ============================ */
@@ -256,6 +342,66 @@ function dt_find_hocvien_by_mahv($maHv, $idKhoa = 0)
 	return $d->rawQueryOne($sql, $params);
 }
 
+/* Cabin được xem là đạt khi thực sự đạt HOẶC khóa không yêu cầu cabin (nâng hạng C/CE). */
+function dt_cabin_pass($cabin)
+{
+	return (!empty($cabin['dat']) || empty($cabin['yeu_cau'])) ? 1 : 0;
+}
+
+/**
+ * Trạng thái từng môn lý thuyết của học viên (mô phỏng gộp chung trong nội dung lý thuyết).
+ * @return array mon => ['label','trang_thai'] với trang_thai ∈ dat|chua_dat|chua_dat_kt|chua_kiem_tra|chua_du_lieu
+ */
+function dt_lythuyet_mon_status($hv)
+{
+	global $d;
+	$idKhoa = (int)$hv['id_khoa'];
+	$cccd = $hv['cccd'];
+	$monSet = dt_mon_lythuyet_for_hang($hv['hang']);
+	$rows = $d->rawQuery("select mon, tien_do, diem_kt, dat, xet_diem_kt from #_dt_lythuyet where id_khoa = ? and cccd = ?", array($idKhoa, $cccd));
+	$by = array();
+	foreach($rows as $rw) $by[$rw['mon']] = $rw;
+	$mophong = $d->rawQueryOne("select tien_do, dat from #_dt_mophong where id_khoa = ? and cccd = ? limit 0,1", array($idKhoa, $cccd));
+	if($mophong) $by['mophong'] = array('tien_do' => $mophong['tien_do'], 'diem_kt' => 0, 'dat' => $mophong['dat']);
+	$out = array();
+	foreach($monSet as $mk => $lbl)
+	{
+		if(!isset($by[$mk])) { $out[$mk] = array('label' => $lbl, 'trang_thai' => 'chua_du_lieu'); continue; }
+		$rw = $by[$mk];
+		$tt = dt_lythuyet_trang_thai($rw['tien_do'], $rw['diem_kt'], $mk, $rw['xet_diem_kt'] ?? 0);
+		if($tt !== 'chua_dat') { $out[$mk] = array('label' => $lbl, 'trang_thai' => $tt); continue; }
+		// Chưa đạt: điểm kiểm tra = 0 (và không phải mô phỏng) => chưa kiểm tra; còn lại => chưa đạt.
+		if($mk !== 'mophong' && (float)$rw['diem_kt'] <= 0) $out[$mk] = array('label' => $lbl, 'trang_thai' => 'chua_kiem_tra');
+		else $out[$mk] = array('label' => $lbl, 'trang_thai' => 'chua_dat');
+	}
+	return $out;
+}
+
+/* Nội dung ô "Lý thuyết" cho mô đun tổng hợp: "Đạt" hoặc liệt kê môn chưa kiểm tra / chưa đạt. */
+function dt_lythuyet_cell_text($hv, $lyThuyetDat)
+{
+	if($lyThuyetDat) return 'Đạt';
+	$parts = array();
+	foreach(dt_lythuyet_mon_status($hv) as $m)
+	{
+		if($m['trang_thai'] === 'dat') continue;
+		if($m['trang_thai'] === 'chua_kiem_tra') $tag = 'chưa kiểm tra';
+		elseif($m['trang_thai'] === 'chua_dat_kt') $tag = 'chưa đạt kiểm tra';
+		elseif($m['trang_thai'] === 'chua_du_lieu') $tag = 'chưa có dữ liệu';
+		else $tag = 'chưa đạt';
+		$parts[] = $m['label'].': '.$tag;
+	}
+	return $parts ? implode("\n", $parts) : 'Chưa đạt';
+}
+
+/* Nội dung ô "DAT" cho mô đun tổng hợp: "Đạt" hoặc liệt kê nội dung chưa đủ. */
+function dt_dat_cell_text($sum)
+{
+	if(!empty($sum['dat']['dat'])) return 'Đạt';
+	$thieu = isset($sum['dat']['thieu']) ? $sum['dat']['thieu'] : array();
+	return $thieu ? implode("\n", $thieu) : 'Chưa đủ';
+}
+
 /**
  * Tổng hợp trạng thái 4 module của một học viên.
  * Yêu cầu dat.php đã được nạp (dùng dt_dat_aggregate).
@@ -267,33 +413,48 @@ function dt_student_summary($hv)
 	$idKhoa = (int)$hv['id_khoa'];
 	$cccd = $hv['cccd'];
 	$maHv = $hv['ma_hv'];
+	if($idKhoa<=0)return array(
+		'ly_thuyet'=>array('dat'=>0,'so_dat'=>0,'so_co'=>0,'tong'=>0),
+		'cabin'=>array('dat'=>0,'co'=>0,'yeu_cau'=>1),
+		'hinh'=>array('dat'=>0,'gio'=>0,'km'=>0),
+		'dat'=>array('dat'=>0,'agg'=>array('a'=>0,'b'=>0,'c'=>0,'d'=>0,'e'=>0),'thieu'=>array('Chưa gán khóa')),
+		'du_dieu_kien'=>0
+	);
 
-	// Lý thuyết: cần cả 6 môn đạt
-	$tongMon = count(dt_mon_lythuyet());
-	$rDat = $d->rawQueryOne("select count(*) as c from #_dt_lythuyet where id_khoa = ? and cccd = ? and dat = 1", array($idKhoa, $cccd));
-	$soDat = (int)($rDat ? $rDat['c'] : 0);
-	$rCo = $d->rawQueryOne("select count(*) as c from #_dt_lythuyet where id_khoa = ? and cccd = ?", array($idKhoa, $cccd));
-	$soCo = (int)($rCo ? $rCo['c'] : 0);
+	// Lý thuyết: nâng hạng (C/CE) cần 4 môn check; còn lại cần 7 môn.
+	$monSet = dt_mon_lythuyet_for_hang($hv['hang']);
+	$tongMon = count($monSet);
+	$ltRows = $d->rawQuery("select mon, tien_do, diem_kt, xet_diem_kt from #_dt_lythuyet where id_khoa = ? and cccd = ?", array($idKhoa, $cccd));
+	$ltByMon = array();
+	foreach($ltRows as $rw) $ltByMon[$rw['mon']] = dt_lythuyet_dat($rw['tien_do'], $rw['diem_kt'], $rw['mon'], $rw['xet_diem_kt']);
+	$mophong = $d->rawQueryOne("select tien_do from #_dt_mophong where id_khoa = ? and cccd = ? limit 0,1", array($idKhoa, $cccd));
+	if($mophong) $ltByMon['mophong'] = dt_lythuyet_dat($mophong['tien_do'], 0, 'mophong');
+	$soDat = 0; $soCo = 0;
+	foreach($monSet as $mk => $lbl)
+	{
+		if(isset($ltByMon[$mk])) { $soCo++; if($ltByMon[$mk] === 1) $soDat++; }
+	}
 	$lyThuyetDat = ($soDat >= $tongMon) ? 1 : 0;
 
-	// Cabin
+	// Cabin — nâng hạng (C = B lên C, CE) mặc định không yêu cầu học cabin.
+	$cabinYeuCau = dt_is_nang_hang($hv['hang']) ? 0 : 1;
 	$cabin = $d->rawQueryOne("select dat from #_dt_cabin_kq where id_khoa = ? and ma_hv = ? limit 0,1", array($idKhoa, $maHv));
 	$cabinDat = ($cabin && (int)$cabin['dat'] === 1) ? 1 : 0;
 	$cabinCo = $cabin ? 1 : 0;
 
 	// Thực hành trong hình
-	$hinh = $d->rawQueryOne("select gio, km from #_dt_thuchanh_hinh where id_khoa = ? and cccd = ? limit 0,1", array($idKhoa, $cccd));
-	$hinhDat = $hinh ? dt_hinh_dat($hv['hang'], $hinh['gio'], $hinh['km']) : 0;
+	$hinh = $d->rawQueryOne("select gio, km, dat_override from #_dt_thuchanh_hinh where id_khoa = ? and cccd = ? limit 0,1", array($idKhoa, $cccd));
+	$hinhDat = $hinh ? dt_hinh_dat($hv['hang'], $hinh['gio'], $hinh['km'], $hinh['dat_override']) : 0;
 
 	// DAT
 	$agg = function_exists('dt_dat_aggregate') ? dt_dat_aggregate($cccd, $idKhoa) : array('a'=>0,'b'=>0,'c'=>0,'d'=>0,'e'=>0);
 	list($datDat, $datThieu) = dt_dat_danhgia($hv['hang'], $agg);
+	if(dt_dat_override_get($idKhoa, $cccd) === 1) { $datDat = 1; $datThieu = array(); }
 
-	$duDieuKien = ($lyThuyetDat && $cabinDat && $hinhDat && $datDat) ? 1 : 0;
-
+	$duDieuKien = ($lyThuyetDat && ($cabinDat || !$cabinYeuCau) && $hinhDat && $datDat) ? 1 : 0;
 	return array(
 		'ly_thuyet' => array('dat' => $lyThuyetDat, 'so_dat' => $soDat, 'so_co' => $soCo, 'tong' => $tongMon),
-		'cabin' => array('dat' => $cabinDat, 'co' => $cabinCo),
+		'cabin' => array('dat' => $cabinDat, 'co' => $cabinCo, 'yeu_cau' => $cabinYeuCau),
 		'hinh' => array('dat' => $hinhDat, 'gio' => $hinh ? (float)$hinh['gio'] : 0, 'km' => $hinh ? (float)$hinh['km'] : 0),
 		'dat' => array('dat' => $datDat, 'agg' => $agg, 'thieu' => $datThieu),
 		'du_dieu_kien' => $duDieuKien,
@@ -310,4 +471,62 @@ function dt_permission_denied($permissions = array())
 	foreach($permissions as $permission)
 		if(in_array($permission, $_SESSION['list_quyen'])) return false;
 	return true;
+}
+
+/* Admin/root (tài khoản 'admin' hoặc dev) — được phép bỏ qua ràng buộc cam kết khi thanh lý. */
+function dt_is_admin()
+{
+	global $func;
+	return !$func->check_permission();
+}
+
+/* Thông tin hết hạn theo ngày (dd/mm/yyyy hoặc Y-m-d). Cảnh báo khi còn dưới 30 ngày.
+ * @return array|null [status: con_han|sap_het|het_han, days: số ngày (âm nếu đã hết hạn), ts]. */
+function dt_expiry_info($dateStr, $warnDays = 30)
+{
+	$dateStr = trim((string)$dateStr);
+	if($dateStr === '') return null;
+	$ts = false;
+	if(preg_match('/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/', $dateStr, $m)) $ts = mktime(0, 0, 0, (int)$m[2], (int)$m[1], (int)$m[3]);
+	elseif(preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $dateStr, $m)) $ts = mktime(0, 0, 0, (int)$m[2], (int)$m[3], (int)$m[1]);
+	if($ts === false || $ts === -1) return null;
+	$today = mktime(0, 0, 0, (int)date('n'), (int)date('j'), (int)date('Y'));
+	$days = (int)floor(($ts - $today) / 86400);
+	$status = $days < 0 ? 'het_han' : ($days < $warnDays ? 'sap_het' : 'con_han');
+	return array('status' => $status, 'days' => $days, 'ts' => $ts);
+}
+
+/* Cam kết gắn bó của giáo viên: từ số năm + ngày bắt đầu, tính ngày kết thúc và thời hạn còn lại.
+ * @return array|null [con_hieu_luc(bool), nam(int), tu_ngay, den_ngay, con_ngay, con_text]. */
+function dt_cam_ket_info($nam, $tuNgay)
+{
+	$nam = (int)$nam;
+	$tuNgay = trim((string)$tuNgay);
+	if($nam <= 0) return null;
+	$start = false;
+	if(preg_match('/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/', $tuNgay, $m)) $start = mktime(0, 0, 0, (int)$m[2], (int)$m[1], (int)$m[3]);
+	elseif(preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $tuNgay, $m)) $start = mktime(0, 0, 0, (int)$m[2], (int)$m[3], (int)$m[1]);
+	if($start === false || $start === -1) return array('con_hieu_luc' => true, 'nam' => $nam, 'tu_ngay' => '', 'den_ngay' => '', 'con_ngay' => null, 'con_text' => $nam.' năm');
+	$end = mktime(0, 0, 0, (int)date('n', $start), (int)date('j', $start), (int)date('Y', $start) + $nam);
+	$today = mktime(0, 0, 0, (int)date('n'), (int)date('j'), (int)date('Y'));
+	$conNgay = (int)floor(($end - $today) / 86400);
+	$conHieuLuc = $conNgay > 0;
+	if($conNgay <= 0) $conText = 'Hết cam kết';
+	elseif($conNgay >= 365) $conText = round($conNgay / 365, 1).' năm';
+	else $conText = $conNgay.' ngày';
+	return array('con_hieu_luc' => $conHieuLuc, 'nam' => $nam, 'tu_ngay' => date('d/m/Y', $start), 'den_ngay' => date('d/m/Y', $end), 'con_ngay' => $conNgay, 'con_text' => $conText);
+}
+
+/* Bảng "Cột Excel → trường hệ thống" cho trang xem trước import. */
+function dt_preview_mapping($sheet, $headerRow, $highestCol, $map, $labels)
+{
+	$cells = dt_read_row($sheet, $headerRow, $highestCol);
+	$out = array();
+	foreach($labels as $field => $label)
+	{
+		$hasCol = isset($map[$field]);
+		$out[] = array('label' => $label, 'col' => $hasCol ? PHPExcel_Cell::stringFromColumnIndex((int)$map[$field]) : '',
+			'header' => $hasCol ? (string)($cells[$map[$field]] ?? '') : '');
+	}
+	return $out;
 }

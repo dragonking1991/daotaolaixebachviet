@@ -27,13 +27,7 @@
                 <h3 class="card-title"><?=($act=="edit")?"Cập nhật":"Thêm mới";?> tài khoản</h3>
             </div>
             <div class="card-body">
-            	<div class="row">
-					<div class="form-group col-md-4">
-						<?php if(isset($config['permission']) && $config['permission'] == true) { ?>
-							<label for="permission">Danh sách nhóm quyền:</label>
-							<?=$func->get_permission(@$item['id_nhomquyen'])?>
-						<?php } ?>
-					</div>
+                        	<div class="row">
 					<div class="form-group col-md-4">
 						<label for="username">Tài khoản: <span class="text-danger">*</span></label>
 						<input type="text" class="form-control" name="data[username]" id="username" placeholder="Tài khoản" value="<?=@$item['username']?>" <?=($act=="edit")?'readonly':'';?> required>
@@ -88,6 +82,33 @@
 				</div>
             </div>
         </div>
+        <?php if(isset($config['permission']) && $config['permission'] == true && !user_permission_denied('user_edit_permission_group')):
+            $permPresets = array(); $permOptions = '';
+            foreach((array)$d->rawQuery("select id,ten from #_permission_group order by ten") as $g)
+            {
+                $permPresets[(int)$g['id']] = array_column((array)$d->rawQuery("select quyen from #_permission where ma_nhom_quyen = ?", array((int)$g['id'])), 'quyen');
+                $permOptions .= '<option value="'.(int)$g['id'].'">'.htmlspecialchars($g['ten']).'</option>';
+            }
+            $ds_quyen = isset($ds_quyen) ? $ds_quyen : array();
+            $permCount = count(array_filter((array)$ds_quyen));
+        ?>
+        <div class="card card-primary card-outline text-sm">
+            <div class="card-header d-flex align-items-center flex-wrap" style="gap:.5rem;">
+                <h3 class="card-title mb-0"><i class="fas fa-user-shield mr-2" aria-hidden="true"></i>Phân quyền cho tài khoản này</h3>
+                <span class="badge badge-info ml-2"><?=$permCount?> quyền đang bật</span>
+                <div class="ml-auto form-inline">
+                    <label for="perm-preset" class="mr-2 mb-0"><i class="far fa-copy mr-1" aria-hidden="true"></i>Sao chép quyền từ:</label>
+                    <select id="perm-preset" class="form-control form-control-sm" style="max-width:240px"><option value="">— chọn mẫu / tài khoản khác —</option><?=$permOptions?></select>
+                </div>
+            </div>
+            <div class="card-body pb-2">
+                <p class="text-muted mb-1">Tick các quyền tài khoản được dùng. Mỗi tài khoản có bộ quyền riêng, không ảnh hưởng người khác. <span id="perm-preset-note" class="text-primary"></span></p>
+                <input type="hidden" name="perm_form" value="1">
+            </div>
+        </div>
+        <script>window.PERM_PRESETS=<?=json_encode($permPresets)?>;</script>
+        <?php include dirname(__DIR__).'/admin/permission_cards_partial.php'; ?>
+        <?php endif; ?>
         <div class="card-footer text-sm">
             <button type="submit" class="btn btn-sm bg-gradient-primary" disabled><i class="far fa-save mr-2"></i>Lưu</button>
             <button type="reset" class="btn btn-sm bg-gradient-secondary"><i class="fas fa-redo mr-2"></i>Làm lại</button>
@@ -100,6 +121,13 @@
 <!-- User js -->
 <script type="text/javascript">
 	$(document).ready(function(){
+	    $('#perm-preset').on('change',function(){
+	        var list=window.PERM_PRESETS[this.value];if(!list)return;
+	        var $cb=$('input[name="dataQuyen[]"]');$cb.prop('checked',false);
+	        $cb.each(function(){if(list.indexOf(this.value)>-1)this.checked=true;});
+	        $cb.first().trigger('change');
+	        $('#perm-preset-note').text('Đã áp dụng "'+$(this).find('option:selected').text()+'" — hãy chỉnh lại rồi bấm Lưu.');
+	    });
 	    $('#ngaysinh').datetimepicker({
 	        timepicker: false,
 	        format: 'd/m/Y',

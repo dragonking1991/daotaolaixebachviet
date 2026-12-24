@@ -33,21 +33,27 @@
 		global $d, $func, $curPage, $items, $paging,$strUrl;
 		$type = htmlspecialchars($_REQUEST['type']);
 		$where = "";
+		$params = array();
 
-		if($type) $where .= " and type='".$type."'";
+		if($type)
+		{
+			$where .= " and type=?";
+			$params[] = $type;
+		}
 		if(isset($_REQUEST['keyword']))
 		{
 			$keyword = htmlspecialchars($_REQUEST['keyword']);
-			$where .= " and ten LIKE '%$keyword%'";
+			$where .= " and ten LIKE ?";
+			$params[] = "%$keyword%";
 		}
 
 		$per_page = 10;
 		$startpoint = ($curPage * $per_page) - $per_page;
 		$limit = " limit ".$startpoint.",".$per_page;
 		$sql = "select * from #_contact where id<>0 $where order by stt,id desc $limit";
-		$items = $d->rawQuery($sql);
+		$items = $d->rawQuery($sql,$params);
 		$sqlNum = "select count(*) as 'num' from #_contact where id<>0 $where order by stt,id desc";
-		$count = $d->rawQueryOne($sqlNum);
+		$count = $d->rawQueryOne($sqlNum,$params);
 		$total = $count['num'];
 		$url = "index.php?com=contact&act=man".$strUrl;
 		$paging = $func->pagination($total,$per_page,$curPage,$url);

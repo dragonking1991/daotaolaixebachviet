@@ -13,19 +13,23 @@
 		<div class="card card-primary card-outline text-sm">
 			<div class="card-header"><h3 class="card-title"><strong>Import kết quả cabin (mẫu cabin - 13C1)</strong></h3></div>
 			<div class="card-body">
+				<?php $ikStep = 1; $ikHasPreview = false; include TEMPLATE.LAYOUT.'import_steps.php'; $ikKey = 'daotao.cabin'; include TEMPLATE.LAYOUT.'import_guide.php'; ?>
 				<div class="alert alert-warning">Ghép theo <strong>Mã học viên</strong> trong khóa. Đạt khi ghi chú "Đáp ứng quy định".</div>
 				<div class="form-group">
-					<label>Khóa <span class="text-danger">*</span></label>
-					<select name="id_khoa" class="form-control form-control-sm" required>
-						<option value="">— Chọn khóa —</option>
-						<?php foreach($ds_khoa as $k): ?><option value="<?=$k['id']?>" <?=$id_khoa_sel==$k['id']?'selected':''?>><?=htmlspecialchars($k['ma_khoa'].' '.$k['ten_khoa'])?></option><?php endforeach; ?>
+					<label>Khóa <span class="text-muted">(tùy chọn)</span></label>
+					<select name="id_khoa" class="form-control form-control-sm">
+						<option value="">— Tất cả khóa (tự nhận theo học viên) —</option>
+						<?php foreach($ds_khoa as $k): ?><option value="<?=$k['id']?>" <?=$id_khoa_sel==$k['id']?'selected':''?>><?=htmlspecialchars(course_option_label($k))?></option><?php endforeach; ?>
 					</select>
 				</div>
 				<div class="form-group">
-					<label>File Excel (.xlsx)</label>
-					<div class="custom-file">
-						<input type="file" class="custom-file-input" name="file-excel" id="file-excel" accept=".xlsx" required>
-						<label class="custom-file-label" for="file-excel">Chọn file...</label>
+					<label>File Excel (.xlsx, .xls) — có thể chọn/thả nhiều file</label>
+					<div class="dt-dropzone" data-back="index.php?com=daotao&act=cabinkq">
+						<label class="dt-dz-area">
+							<input type="file" class="dt-dz-input" name="file-excel" accept=".xlsx,.xls" multiple>
+							<span class="dt-dz-hint"><i class="fas fa-cloud-upload-alt"></i>Kéo &amp; thả hoặc <b>bấm để chọn</b> file .xlsx/.xls (nhiều file cùng lúc)</span>
+						</label>
+						<ul class="dt-dz-list"></ul>
 					</div>
 				</div>
 			</div>
@@ -36,4 +40,3 @@
 		</div>
 	</form>
 </section>
-<script>document.getElementById('file-excel').addEventListener('change',function(){var l=this.nextElementSibling;if(l)l.textContent=this.files[0]?this.files[0].name:'Chọn file...';});</script>

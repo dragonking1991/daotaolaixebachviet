@@ -79,20 +79,22 @@
 		global $d, $func, $curPage, $items, $paging, $strUrl;
 
 		$where = "";
+		$params = array();
 
 		if(isset($_REQUEST['keyword']))
 		{
 			$keyword = htmlspecialchars($_REQUEST['keyword']);
-			$where .= " where giatri LIKE '%$keyword%'";
+			$where .= " where giatri LIKE ?";
+			$params[] = "%$keyword%";
 		}
 
 		$per_page = 10;
 		$startpoint = ($curPage * $per_page) - $per_page;
 		$limit = " limit ".$startpoint.",".$per_page;
 		$sql = "select * from #_lang $where order by id desc $limit";
-		$items = $d->rawQuery($sql);
+		$items = $d->rawQuery($sql,$params);
 		$sqlNum = "select count(*) as 'num' from #_lang $where order by id desc";
-		$count = $d->rawQueryOne($sqlNum);
+		$count = $d->rawQueryOne($sqlNum,$params);
 		$total = $count['num'];
 		$url = "index.php?com=lang&act=man".$strUrl;
 		$paging = $func->pagination($total,$per_page,$curPage,$url);

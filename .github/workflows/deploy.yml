@@ -1,0 +1,116 @@
+name: Auto Deploy Dev (PHP 8.3 Check)
+
+on:
+  push:
+    branches:
+      - dev # Tự động chạy mỗi khi push code lên nhánh dev
+
+jobs:
+  # BƯỚC 1: QUÉT LỖI CÚ PHÁP & TƯƠNG THÍCH PHP 8.3
+  php-check:
+    name: Kiểm tra PHP 8.3
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lấy code từ GitHub
+        uses: actions/checkout@v4
+
+      - name: Cài đặt PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: phpcs
+
+      - name: Test lỗi cú pháp (PHP Lint)
+        run: find . -name "*.php" -not -path "./vendor/*" -print0 | xargs -0 -n1 -P4 php -l
+
+      - name: Cài đặt bộ luật PHPCompatibility
+        run: |
+          composer global config --no-plugins allow-plugins.dealerdirect/phpcodesniffer-composer-installer true
+          composer global require --dev phpcompatibility/php-compatibility:^10.0@dev dealerdirect/phpcodesniffer-composer-installer
+          export PATH="$HOME/.composer/vendor/bin:$HOME/.config/composer/vendor/bin:$PATH"
+
+      - name: Quét tương thích PHP 8.3
+        run: |
+          export PATH="$HOME/.composer/vendor/bin:$HOME/.config/composer/vendor/bin:$PATH"
+          # Bundled upstream libraries have legacy PHP-version code paths; scan app-owned PHP here.
+          phpcs -p . --standard=PHPCompatibility --runtime-set testVersion 8.3 --extensions=php --ignore=vendor,node_modules,admin/elfinder/php,libraries/PHPMailer,libraries/PHPExcel,libraries/PHPWord --warning-severity=0
+
+  # BƯỚC 2: ĐẨY CODE LÊN SERVER DEV QUA FTPS
+  deploy-dev:
+    name: Deploy lên dev.daotaolaixebachviet.edu.vn
+    needs: php-check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lấy code nhánh dev
+        uses: actions/checkout@v4
+
+      - name: Kiểm tra kết nối FTPS trước khi deploy
+        env:
+          FTPS_HOST: ${{ secrets.FTP_SERVER }}
+        run: |
+          timeout --verbose 25s python3 -u - <<'PY'
+          from contextlib import closing
+          import ftplib
+          import os
+          import re
+          import socket
+          import ssl
+
+          host = os.environ.get("FTPS_HOST", "")
+          if not re.fullmatch(r"[A-Za-z0-9.-]+", host):
+              raise SystemExit("::error::FTP_SERVER must contain only the FTP hostname.")
+
+          phase = "DNS lookup"
+          print(f"FTPS preflight: {phase}")
+          try:
+              socket.getaddrinfo(host, 21, type=socket.SOCK_STREAM)
+              with closing(ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=7)) as ftp:
+                  phase = "TCP port 21 / FTP greeting"
+                  print(f"FTPS preflight: {phase}")
+                  ftp.connect(host, 21)
+                  phase = "AUTH TLS / certificate verification"
+                  print(f"FTPS preflight: {phase}")
+                  ftp.auth()
+          except ftplib.all_errors as exc:
+              raise SystemExit(f"::error::FTPS preflight failed at {phase} ({type(exc).__name__}).")
+
+          print("FTPS preflight passed. No FTP login or file transfer attempted.")
+          PY
+
+      - name: Đẩy file lên Hosting
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME_DEV }}
+          password: ${{ secrets.FTP_PASSWORD_DEV }}
+          protocol: ftps
+          port: 21
+          security: strict
+          server-dir: /
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/.github/**
+            **/.vscode/**
+            **/.impeccable/**
+            **/node_modules/**
+            **/docs/**
+            **/openspec/**
+            **/scripts/**
+            **/backups/**
+            **/private_upload/**
+            **/verification-fixtures/**
+            **/mau_import_daotao/**
+            **/upload/**
+            **/uploads/**
+            **/caches/**
+            **/thumbs/**
+            **/watermark/**
+            **/.htaccess
+            **/config.php
+            **/.env*
+            **/*.sql
+            **/*.[xX][lL][sS]*
+            **/*.[cC][sS][vV]
+            **/xd_*.php
+            **/test_xd_*.php

@@ -184,20 +184,22 @@
 		global $d, $func, $curPage, $items, $paging;
 
 		$where = "";
+		$params = array();
 		
 		if(isset($_REQUEST['keyword']))
 		{
 			$keyword = htmlspecialchars($_REQUEST['keyword']);
-			$where .= " and ten LIKE '%$keyword%'";
+			$where .= " and ten LIKE ?";
+			$params[] = "%$keyword%";
 		}
 
 		$per_page = 10;
 		$startpoint = ($curPage * $per_page) - $per_page;
 		$limit = " limit ".$startpoint.",".$per_page;
 		$sql = "select * from #_permission_group where id<>0 $where order by stt,id desc $limit";
-		$items = $d->rawQuery($sql);
+		$items = $d->rawQuery($sql,$params);
 		$sqlNum = "select count(*) as 'num' from #_permission_group where id<>0 $where order by stt,id desc";
-		$count = $d->rawQueryOne($sqlNum);
+		$count = $d->rawQueryOne($sqlNum,$params);
 		$total = $count['num'];
 		$url = "index.php?com=user&act=permission_group";
 		$paging = $func->pagination($total,$per_page,$curPage,$url);
@@ -382,20 +384,23 @@
 		global $d, $func, $curPage, $items, $paging, $config;
 
 		$where = "";
+		$params = array();
 
 		if(isset($_REQUEST['keyword']))
 		{
 			$keyword = htmlspecialchars($_REQUEST['keyword']);
-			$where .= " and (username LIKE '%$keyword%' or ten LIKE '%$keyword%')";
+			$where .= " and (username LIKE ? or ten LIKE ?)";
+			$params[] = "%$keyword%";
+			$params[] = "%$keyword%";
 		}
 
 		$per_page = 10;
 		$startpoint = ($curPage * $per_page) - $per_page;
 		$limit = " limit ".$startpoint.",".$per_page;
 		$sql = "select * from #_user where id <> 1 and (username <> 'coder') $where order by stt,id desc $limit";
-		$items = $d->rawQuery($sql);
+		$items = $d->rawQuery($sql,$params);
 		$sqlNum = "select count(*) as 'num' from #_user where id <> 1 and (username <> 'coder') $where order by stt,id desc";
-		$count = $d->rawQueryOne($sqlNum);
+		$count = $d->rawQueryOne($sqlNum,$params);
 		$total = $count['num'];
 		$url = "index.php?com=user&act=man_admin";
 		$paging = $func->pagination($total,$per_page,$curPage,$url);
@@ -404,7 +409,8 @@
 	/* Edit admin */
 	function get_item_admin()
 	{
-		global $d, $func, $curPage, $item;
+		global $d, $func, $curPage, $item, $ds_quyen;
+		$ds_quyen = array();
 
 		$id = (isset($_GET['id'])) ? htmlspecialchars($_GET['id']) : 0;
 
@@ -413,6 +419,29 @@
 		$item = $d->rawQueryOne("select * from #_user where id = ? limit 0,1",array($id));
 
 		if(!$item['id']) $func->transfer("Dữ liệu không có thực", "index.php?com=user&act=man_admin&p=".$curPage, false);
+
+		if(!empty($item['id_nhomquyen'])) foreach((array)$d->rawQuery("select quyen from #_permission where ma_nhom_quyen = ?", array($item['id_nhomquyen'])) as $quyen) $ds_quyen[] = $quyen['quyen'];
+	}
+
+	/* Lưu bộ quyền riêng của 1 tài khoản (nhóm quyền ẩn, mỗi tài khoản một nhóm) */
+	function user_save_own_permissions($userId, $username, $perms)
+	{
+		global $d;
+		$perms = array_values(array_unique(array_filter(array_map('strval', (array)$perms), function($q){ return preg_match('/^[a-z0-9_]+$/i', $q); })));
+		$user = $d->rawQueryOne("select id_nhomquyen from #_user where id = ? limit 0,1", array($userId));
+		$group = (int)($user['id_nhomquyen'] ?? 0);
+		$shared = $group > 0 ? (int)($d->rawQueryOne("select count(*) c from #_user where id_nhomquyen = ? and id <> ?", array($group, $userId))['c'] ?? 0) : 0;
+		if($group <= 0 || $shared > 0)
+		{
+			$d->insert('permission_group', array('ten' => htmlspecialchars('Quyền - '.$username), 'stt' => 0, 'hienthi' => 1, 'ngaytao' => time()));
+			$group = (int)$d->getLastInsertId();
+			if($group <= 0) return false;
+			$d->rawQuery("update #_user set id_nhomquyen = ? where id = ?", array($group, $userId));
+		}
+		else $d->rawQuery("update #_permission_group set ngaysua = ? where id = ?", array(time(), $group));
+		$d->rawQuery("delete from #_permission where ma_nhom_quyen = ?", array($group));
+		foreach($perms as $perm) $d->insert('permission', array('ma_nhom_quyen' => $group, 'quyen' => $perm));
+		return true;
 	}
 
 	/* Save admin */
@@ -435,6 +464,7 @@
 
 		/* Post dữ liệu */
 		$data = (isset($_POST['data'])) ? $_POST['data'] : null;
+		$savePerms = isset($_POST['perm_form']) && !user_permission_denied('user_edit_permission_group');
 		if($data)
 		{
 			foreach($data as $column => $value)
@@ -469,12 +499,16 @@
 					$func->transfer("Xác nhận mật khẩu mới không chính xác","index.php?com=user&act=edit_admin&id=".$id."&p=".$curPage, false);
 				}
 
-				$data['password'] = md5($config['website']['secret'].$password.$config['website']['salt']);
+				$data['password'] = $func->hash_admin_password($password);
 			}
 			else unset($data['password']);
 			
 			$d->where('id', $id);
-			if($d->update('user',$data)) $func->transfer("Cập nhật dữ liệu thành công", "index.php?com=user&act=man_admin&p=".$curPage);
+			if($d->update('user',$data))
+			{
+				if($savePerms) user_save_own_permissions($id, $data['username'], $_POST['dataQuyen'] ?? array());
+				$func->transfer("Cập nhật dữ liệu thành công", "index.php?com=user&act=man_admin&p=".$curPage);
+			}
 			else $func->transfer("Cập nhật dữ liệu bị lỗi", "index.php?com=user&act=man_admin&p=".$curPage, false);
 		}
 		else
@@ -484,10 +518,28 @@
 			if(isset($row['id']) && $row['id'] > 0) $func->transfer("Tên đăng nhập nay đã tồn tại. Xin chọn tên khác", "index.php?com=user&act=man_admin&p=".$curPage, false);
 			
 			if(isset($data['password']) && ($data['password'] == '')) $func->transfer("Chưa nhập mật khẩu", "index.php?com=user&act=add_admin&p=".$curPage, false);
-			$data['password'] = md5($config['website']['secret'].$data['password'].$config['website']['salt']);
+			$data['password'] = $func->hash_admin_password($data['password']);
 			
-			if($d->insert('user',$data)) $func->transfer("Lưu dữ liệu thành công", "index.php?com=user&act=man_admin&p=".$curPage);
+			if($d->insert('user',$data))
+			{
+				if($savePerms) user_save_own_permissions((int)$d->getLastInsertId(), $username, $_POST['dataQuyen'] ?? array());
+				$func->transfer("Lưu dữ liệu thành công", "index.php?com=user&act=man_admin&p=".$curPage);
+			}
 			else $func->transfer("Lưu dữ liệu bị lỗi", "index.php?com=user&act=man_admin", false);
+		}
+	}
+
+	/* Xóa tài khoản và nhóm quyền riêng của nó (nếu không ai khác dùng) */
+	function user_delete_with_own_group($id)
+	{
+		global $d;
+		$user = $d->rawQueryOne("select id_nhomquyen from #_user where id = ? limit 0,1", array($id));
+		$d->rawQuery("delete from #_user where id = ?", array($id));
+		$group = (int)($user['id_nhomquyen'] ?? 0);
+		if($group > 0 && (int)($d->rawQueryOne("select count(*) c from #_user where id_nhomquyen = ?", array($group))['c'] ?? 0) === 0)
+		{
+			$d->rawQuery("delete from #_permission where ma_nhom_quyen = ?", array($group));
+			$d->rawQuery("delete from #_permission_group where id = ?", array($group));
 		}
 	}
 
@@ -500,7 +552,7 @@
 
 		if($id)
 		{
-			$d->rawQuery("delete from #_user where id = ?",array($id));
+			user_delete_with_own_group($id);
 			$func->transfer("Xóa dữ liệu thành công", "index.php?com=user&act=man_admin&p=".$curPage);
 		}
 		elseif(isset($_GET['listid']))
@@ -510,7 +562,7 @@
 			for($i=0;$i<count($listid);$i++)
 			{
 				$id = htmlspecialchars($listid[$i]);
-				$d->rawQuery("delete from #_user where id = ?",array($id));
+				user_delete_with_own_group($id);
 			}
 
 			$func->transfer("Xóa dữ liệu thành công","index.php?com=user&act=man_admin&p=".$curPage);
@@ -524,20 +576,23 @@
 		global $d, $func, $curPage, $items, $paging, $config;
 
 		$where = "";
+		$params = array();
 
 		if(isset($_REQUEST['keyword']))
 		{
 			$keyword = htmlspecialchars($_REQUEST['keyword']);
-			$where .= " and (username LIKE '%$keyword%' or ten LIKE '%$keyword%')";
+			$where .= " and (username LIKE ? or ten LIKE ?)";
+			$params[] = "%$keyword%";
+			$params[] = "%$keyword%";
 		}
 
 		$per_page = 10;
 		$startpoint = ($curPage * $per_page) - $per_page;
 		$limit = " limit ".$startpoint.",".$per_page;
 		$sql = "select * from #_member where id <> 0 $where order by stt,id desc $limit";
-		$items = $d->rawQuery($sql);
+		$items = $d->rawQuery($sql,$params);
 		$sqlNum = "select count(*) as 'num' from #_member where id <> 0 $where order by stt,id desc";
-		$count = $d->rawQueryOne($sqlNum);
+		$count = $d->rawQueryOne($sqlNum,$params);
 		$total = $count['num'];
 		$url = "index.php?com=user&act=man";
 		$paging = $func->pagination($total,$per_page,$curPage,$url);
@@ -698,7 +753,7 @@
 
 					if(isset($row['id']) && $row['id'] > 0)
 					{
-						if($row['password'] != md5($config['website']['secret'].$old_pass.$config['website']['salt'])) $func->transfer("Mật khẩu không chính xác","index.php?com=user&act=admin_edit&changepass=1", false);
+						if(!$func->verify_admin_password($old_pass, $row['password'])) $func->transfer("Mật khẩu không chính xác","index.php?com=user&act=admin_edit&changepass=1", false);
 					}
 					else
 					{
@@ -708,7 +763,7 @@
 					if($new_pass!="")
 					{
 						if($new_pass=='123qwe' || $new_pass=='123456' || $new_pass=='ninaco') $func->transfer("Mật khẩu bạn đặt quá đơn giãn, xin vui lòng chọn mật khẩu khác","index.php?com=user&act=admin_edit&changepass=1", false);			
-						$data['password'] = md5($config['website']['secret'].$new_pass.$config['website']['salt']);
+						$data['password'] = $func->hash_admin_password($new_pass);
 						$flagchangepass = true;
 					}
 				}

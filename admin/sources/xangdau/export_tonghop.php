@@ -3,6 +3,33 @@ if(!defined('SOURCES')) die("Error");
 
 /* ============================ Xuất file tổng hợp thanh toán theo giáo viên ============================ */
 
+function xd_sort_gv_export_rows($rows)
+{
+	usort($rows, function($a, $b) {
+		return xd_gv_name_compare($a['gv_hoten'], $a['gv_key'], $b['gv_hoten'], $b['gv_key']);
+	});
+	return $rows;
+}
+
+function xd_selected_gv_export_rows($rows, $keys)
+{
+	if(!is_array($keys)) throw new InvalidArgumentException('Danh sách giáo viên đã chọn không hợp lệ.');
+	$selected = array();
+	foreach($keys as $key)
+	{
+		if(!is_string($key)) throw new InvalidArgumentException('Danh sách giáo viên đã chọn không hợp lệ.');
+		$key = trim($key);
+		if($key !== '') $selected[$key] = true;
+	}
+	if(!$selected) throw new InvalidArgumentException('Chọn ít nhất một giáo viên để xuất tổng hợp.');
+	$result = array();
+	foreach($rows as $row)
+		if(isset($selected[(string)$row['gv_key']])) $result[] = $row;
+	if(count($result) !== count($selected))
+		throw new InvalidArgumentException('Có giáo viên không còn trong danh sách đang lọc. Vui lòng chạy lọc và chọn lại.');
+	return $result;
+}
+
 function xd_xuat_tong_hop_giao_vien()
 {
 	global $d, $func;
@@ -14,12 +41,19 @@ function xd_xuat_tong_hop_giao_vien()
 	$toDate = (isset($_REQUEST['to_date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_REQUEST['to_date'])) ? $_REQUEST['to_date'] : '';
 
 	list($selected, $summary) = xd_run_algorithm($d, $ky, $fromDate, $toDate);
+	list($selected, $summary) = xd_loc_apply_request_filters($d, $selected, $summary, $ky, $fromDate, $toDate);
+	$selectedExport = isset($_REQUEST['selected_export']);
+	if($selectedExport)
+	{
+		try { $summary = xd_selected_gv_export_rows($summary, $_REQUEST['gv_keys'] ?? array()); }
+		catch(InvalidArgumentException $error) { $func->transfer($error->getMessage(), xd_loc_params_url('', 'loc'), false); }
+	}
 
 	$rows = array();
-	foreach($summary as $g) { if((int)$g['so_hv_chon'] > 0) $rows[] = $g; }
+	foreach($summary as $g) { if($selectedExport || (int)$g['so_hv_chon'] > 0) $rows[] = $g; }
 	if(empty($rows)) $func->transfer("Không có giáo viên nào đủ điều kiện để xuất file tổng hợp.", "index.php?com=xangdau&act=loc", false);
 
-	usort($rows, function($a, $b) { return strcmp((string)$a['gv_hoten'], (string)$b['gv_hoten']); });
+	$rows = xd_sort_gv_export_rows($rows);
 
 	$companyName = 'TRUNG TÂM GIÁO DỤC NGHỀ NGHIỆP BÁCH VIỆT';
 
@@ -145,7 +179,7 @@ function xd_xuat_da_kiem_tra_giao_vien()
 				from #_xd_hocvien h left join #_xd_hoadon checked on checked.gv_key = h.gv_key and checked.da_quyettoan = 0 and checked.ke_toan_kiem_tra = 1
 				where h.gv_key <> '' and h.ngay_thanh_toan is null and h.ke_toan_kiem_tra = 1
 				and not exists (select 1 from #_xd_hoadon paid where paid.gv_key = h.gv_key and paid.da_quyettoan = 1) group by h.gv_key
-			) g group by g.gv_key order by gv_hoten asc"
+			) g group by g.gv_key order by substring_index(gv_hoten, ' ', -1) asc, gv_hoten asc"
 		);
 		$config = getXdConfig($d);
 		foreach($rows as &$row)
@@ -168,12 +202,12 @@ function xd_xuat_da_kiem_tra_giao_vien()
 		if($keyword !== '') { $where .= ' and (h.gv_hoten like ? or h.gv_key like ?)'; $params[] = '%'.$keyword.'%'; $params[] = '%'.$keyword.'%'; }
 		if($fromDate !== '') { $where .= ' and h.ngay_kiem_tra >= ?'; $params[] = $fromDate; }
 		if($toDate !== '') { $where .= ' and h.ngay_kiem_tra <= ?'; $params[] = $toDate; }
-		$rows = $d->rawQuery("select h.gv_key, max(h.gv_hoten) as gv_hoten, count(distinct h.id) as so_hd, sum(h.tong_tien) as tong_tien, max(h.ngay_kiem_tra) as ngay_kiem_tra from #_xd_hoadon h where $where group by h.gv_key order by h.gv_hoten asc", $params);
+		$rows = $d->rawQuery("select h.gv_key, max(h.gv_hoten) as gv_hoten, count(distinct h.id) as so_hd, sum(h.tong_tien) as tong_tien, max(h.ngay_kiem_tra) as ngay_kiem_tra from #_xd_hoadon h where $where group by h.gv_key order by substring_index(h.gv_hoten, ' ', -1) asc, h.gv_hoten asc", $params);
 	}
 
 	if(empty($rows)) $func->transfer("Không có giáo viên nào đã kiểm toán.", "index.php?com=xangdau&act=".($isPendingApproval ? 'locDuyet' : 'locDaThanhToan'), false);
 
-	usort($rows, function($a, $b) { return strcmp((string)$a['gv_hoten'], (string)$b['gv_hoten']); });
+	$rows = xd_sort_gv_export_rows($rows);
 
 	$companyName = 'TRUNG TÂM GIÁO DỤC NGHỀ NGHIỆP BÁCH VIỆT';
 
@@ -293,13 +327,19 @@ function xd_xuat_tong_hop_da_duyet()
 	if($fromDate !== '') { $where .= ' and b.ngay_thanh_toan >= ?'; $params[] = $fromDate; }
 	if($toDate !== '') { $where .= ' and b.ngay_thanh_toan <= ?'; $params[] = $toDate; }
 
+	// Lọc học viên theo đúng khoảng ngày thanh toán (chỉ gồm HV trong khoảng đang lọc).
+	$joinDate = ''; $joinParams = array();
+	if($fromDate !== '') { $joinDate .= ' and h.ngay_thanh_toan >= ?'; $joinParams[] = $fromDate; }
+	if($toDate !== '') { $joinDate .= ' and h.ngay_thanh_toan <= ?'; $joinParams[] = $toDate; }
+
 	$rows = $d->rawQuery(
 		"select b.gv_key, b.gv_hoten, count(h.id) as so_hv, coalesce(sum(h.so_tien_thanh_toan), 0) as tong_chi, min(h.ngay_thanh_toan) as ngay_thanh_toan, max(h.ngay_thanh_toan) as ngay_thanh_toan_den
 		 from (select gv_key, max(gv_hoten) as gv_hoten from #_xd_hoadon b where $where group by gv_key) b
-		 left join #_xd_hocvien h on h.gv_key = b.gv_key and h.ngay_thanh_toan is not null group by b.gv_key, b.gv_hoten order by b.gv_hoten asc",
-		$params
+		 left join #_xd_hocvien h on h.gv_key = b.gv_key and h.ngay_thanh_toan is not null$joinDate group by b.gv_key, b.gv_hoten order by substring_index(b.gv_hoten, ' ', -1) asc, b.gv_hoten asc",
+		array_merge($params, $joinParams)
 	);
 	if(empty($rows)) $func->transfer("Không có giáo viên nào đã duyệt để xuất.", "index.php?com=xangdau&act=locDaThanhToan", false);
+	$rows = xd_sort_gv_export_rows($rows);
 
 	$companyName = 'TRUNG TÂM GIÁO DỤC NGHỀ NGHIỆP BÁCH VIỆT';
 	$objPHPExcel = new PHPExcel();

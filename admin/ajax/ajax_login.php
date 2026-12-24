@@ -66,12 +66,18 @@
 
 			if(isset($row['id']) && $row['id'] > 0)
 			{
-				if(($row['password'] == $func->encrypt_password($config['website']['secret'], $password,$config['website']['salt'])))
+				if($func->verify_admin_password($password, $row['password'], $needsRehash))
 				{
+					if($needsRehash)
+					{
+						$row['password'] = $func->hash_admin_password($password);
+						$d->rawQuery("update #_user set password = ? where id = ?",array($row['password'],$row['id']));
+					}
+					session_regenerate_id(true);
 					$timenow = time();
 					$id_user = $row['id'];
 					$ip= $func->getRealIPAddress();
-					$token = md5(time());
+					$token = bin2hex(random_bytes(16));
 					$user_agent = $_SERVER['HTTP_USER_AGENT'];
 					$sessionhash = md5(sha1($row['password'].$row['username']));
 

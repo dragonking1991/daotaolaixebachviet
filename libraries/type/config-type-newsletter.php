@@ -44,5 +44,6 @@
     $config['newsletter'][$nametype]['shownoidung'] = false;
     $config['newsletter'][$nametype]['showngaytao'] = true;
     $config['newsletter'][$nametype]['file_type'] = 'doc|docx|pdf|rar|zip|ppt|pptx|DOC|DOCX|PDF|RAR|ZIP|PPT|PPTX|xls|jpg|png|gif|JPG|PNG|GIF|xls|XLS';
+    */
 
 ?>

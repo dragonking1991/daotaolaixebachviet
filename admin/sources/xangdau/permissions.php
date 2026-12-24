@@ -74,20 +74,23 @@ function xd_is_ketoan_only()
 function xd_act_denied($act)
 {
 	$configActs = array('config', 'saveConfig', 'xoaDieuChinhHocVien');
-	$deleteActs = array('deleteHoadon', 'deleteAllHoadon', 'deleteHocvien', 'deleteHocvienByGv', 'deleteAllHocvien');
-	$importActs = array('uploadHoadon', 'uploadHoadonExcel', 'uploadHocvien', 'uploadHocvienExcel');
-	$kiemtraActs = array('kiemTraGiaoVien', 'huyKiemTraGiaoVien', 'toggleKiemTraHoadon', 'toggleHopLeHoadon');
-	$duyetActs = array('duyetGiaoVien', 'duyetTatCaGiaoVien', 'huyDuyetGiaoVien');
+	$deleteActs = array('deleteKhoa','deleteHoadon', 'deleteHoadonSelected', 'deleteAllHoadon', 'deleteHocvien', 'deleteHocvienSelected', 'deleteHocvienByGv', 'deleteAllHocvien', 'ceInvoiceDelete');
+	$importActs = array('saveKhoa','mergeKhoa','undoMergeKhoa','uploadHoadon', 'uploadHoadonExcel', 'uploadHocvien', 'uploadHocvienExcel', 'syncTrainingDat', 'syncTrainingDatPreview', 'ceInvoiceSave', 'ceInvoiceUpload', 'importTemplate', 'importHistory', 'importErrors');
+	$kiemtraActs = array('kiemTraGiaoVien', 'huyKiemTraGiaoVien', 'kiemTraTatCaGiaoVien', 'huyKiemTraTatCaGiaoVien', 'toggleKiemTraHoadon', 'toggleHopLeHoadon');
+	$duyetActs = array('duyetGiaoVien', 'duyetTatCaGiaoVien', 'huyDuyetGiaoVien', 'huyDuyetGiaoVienChon', 'dotMoGiaoVien');
 	$exportActs = array('xuatBangKeGiaoVien', 'xuatBangKeDaDuyetGiaoVien', 'xuatTongHopGiaoVien', 'xuatTongHopDaDuyet', 'xuatDaKiemTraGiaoVien', 'xuatTatCaBangKe', 'xuatToanBoDanhSachHocVien', 'xuatBangKe', 'xuatHoadonExcel', 'xuatHocvienExcel');
-	$viewActs = array('loc', 'xemGiaoVien', 'locKiemTra', 'locDuyet', 'locDaThanhToan', 'hoadon', 'hocvien');
+	$viewActs = array('loc', 'xemGiaoVien', 'locKiemTra', 'locDuyet', 'locDaThanhToan', 'hoadon', 'hocvien', 'ce', 'ceInvoiceTemplate');
 
 	if(in_array($act, $configActs, true)) return !xd_can_config();
 	if(in_array($act, $deleteActs, true)) return !xd_can_xoa();
 	if(in_array($act, $importActs, true)) return !xd_can_import();
 	if(in_array($act, $kiemtraActs, true)) return !xd_can_kiem_tra();
 	if(in_array($act, $duyetActs, true)) return !xd_can_duyet();
+	if($act === 'locBulkAction') return !(xd_can_kiem_tra() || xd_can_duyet());
 	if(in_array($act, $exportActs, true)) return !(xd_can_duyet() || xd_can_kiem_tra());
+	if($act === 'importUndo') return !(xd_can_xoa() && xd_can_import());
 	if($act === 'updateHocvienStatus') return !(xd_can_import() || xd_can_kiem_tra());
+	if($act === 'updateHocvienInfo') return !(xd_can_import() || xd_can_kiem_tra());
 	if(in_array($act, $viewActs, true)) return false; // đã qua kiểm tra hasAny ở trên, cho xem tự do
 
 	return false; // hành động chưa liệt kê: không chặn thêm
@@ -143,4 +146,3 @@ function xd_can_config()
 	if(!$func->check_permission()) return true; // super admin
 	return xd_has_full_manage() || xd_has_ketoan_permission() || xd_has_perm('xangdau_config');
 }
-

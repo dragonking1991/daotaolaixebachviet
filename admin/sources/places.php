@@ -100,20 +100,22 @@
 		global $d, $func, $strUrl, $curPage, $items, $paging;
 		
 		$where = "";
+		$params = array();
 
 		if(isset($_REQUEST['keyword']))
 		{
 			$keyword = htmlspecialchars($_REQUEST['keyword']);
-			$where .= " and (ten LIKE '%$keyword%')";
+			$where .= " and (ten LIKE ?)";
+			$params[] = "%$keyword%";
 		}
 
 		$per_page = 10;
 		$startpoint = ($curPage * $per_page) - $per_page;
 		$limit = " limit ".$startpoint.",".$per_page;
 		$sql = "select * from #_city where id<>0 $where order by stt,id asc $limit";
-		$items = $d->rawQuery($sql);
+		$items = $d->rawQuery($sql,$params);
 		$sqlNum = "select count(*) as 'num' from #_city where id<>0 $where order by stt,id asc";
-		$count = $d->rawQueryOne($sqlNum);
+		$count = $d->rawQueryOne($sqlNum,$params);
 		$total = $count['num'];
 		$url = "index.php?com=places".$strUrl."&act=man_city";
 		$paging = $func->pagination($total,$per_page,$curPage,$url);
@@ -213,23 +215,25 @@
 		global $d, $func, $strUrl, $curPage, $items, $paging;
 		
 		$where = "";
+		$params = array();
 
-		$id_city = (isset($_REQUEST['id_city'])) ? htmlspecialchars($_REQUEST['id_city']) : 0;
+		$id_city = (isset($_REQUEST['id_city'])) ? (int)htmlspecialchars($_REQUEST['id_city']) : 0;
 
-		if($id_city!='') $where .= " and id_city=$id_city";
+		if($id_city) $where .= " and id_city=$id_city";
 		if(isset($_REQUEST['keyword']))
 		{
 			$keyword = htmlspecialchars($_REQUEST['keyword']);
-			$where .= " and (ten LIKE '%$keyword%')";
+			$where .= " and (ten LIKE ?)";
+			$params[] = "%$keyword%";
 		}
 
 		$per_page = 10;
 		$startpoint = ($curPage * $per_page) - $per_page;
 		$limit = " limit ".$startpoint.",".$per_page;
 		$sql = "select * from #_district where id<>0 $where order by stt,id asc $limit";
-		$items = $d->rawQuery($sql);
+		$items = $d->rawQuery($sql,$params);
 		$sqlNum = "select count(*) as 'num' from #_district where id<>0 $where order by stt,id asc";
-		$count = $d->rawQueryOne($sqlNum);
+		$count = $d->rawQueryOne($sqlNum,$params);
 		$total = $count['num'];
 		$url = "index.php?com=places".$strUrl."&act=man_district";
 		$paging = $func->pagination($total,$per_page,$curPage,$url);
@@ -329,25 +333,27 @@
 		global $d, $func, $strUrl, $curPage, $items, $paging;
 		
 		$where = "";
+		$params = array();
 
-		$id_city = (isset($_REQUEST['id_city'])) ? htmlspecialchars($_REQUEST['id_city']) : 0;
-		$id_district = (isset($_REQUEST['id_district'])) ? htmlspecialchars($_REQUEST['id_district']) : 0;
+		$id_city = (isset($_REQUEST['id_city'])) ? (int)htmlspecialchars($_REQUEST['id_city']) : 0;
+		$id_district = (isset($_REQUEST['id_district'])) ? (int)htmlspecialchars($_REQUEST['id_district']) : 0;
 
-		if($id_city!='') $where .= " and id_city=$id_city";
-		if($id_district!='') $where .= " and id_district=$id_district";
+		if($id_city) $where .= " and id_city=$id_city";
+		if($id_district) $where .= " and id_district=$id_district";
 		if(isset($_REQUEST['keyword']))
 		{
 			$keyword = htmlspecialchars($_REQUEST['keyword']);
-			$where .= " and (ten LIKE '%$keyword%')";
+			$where .= " and (ten LIKE ?)";
+			$params[] = "%$keyword%";
 		}
 
 		$per_page = 10;
 		$startpoint = ($curPage * $per_page) - $per_page;
 		$limit = " limit ".$startpoint.",".$per_page;
 		$sql = "select * from #_wards where id<>0 $where order by stt,id asc $limit";
-		$items = $d->rawQuery($sql);
+		$items = $d->rawQuery($sql,$params);
 		$sqlNum = "select count(*) as 'num' from #_wards where id<>0 $where order by stt,id asc";
-		$count = $d->rawQueryOne($sqlNum);
+		$count = $d->rawQueryOne($sqlNum,$params);
 		$total = $count['num'];
 		$url = "index.php?com=places".$strUrl."&act=man_wards";
 		$paging = $func->pagination($total,$per_page,$curPage,$url);
@@ -448,27 +454,29 @@
 		global $d, $func, $strUrl, $curPage, $items, $paging;
 		
 		$where = "";
+		$params = array();
 
-		$id_city = (isset($_REQUEST['id_city'])) ? htmlspecialchars($_REQUEST['id_city']) : 0;
-		$id_district = (isset($_REQUEST['id_district'])) ? htmlspecialchars($_REQUEST['id_district']) : 0;
-		$id_wards = (isset($_REQUEST['id_wards'])) ? htmlspecialchars($_REQUEST['id_wards']) : 0;
+		$id_city = (isset($_REQUEST['id_city'])) ? (int)htmlspecialchars($_REQUEST['id_city']) : 0;
+		$id_district = (isset($_REQUEST['id_district'])) ? (int)htmlspecialchars($_REQUEST['id_district']) : 0;
+		$id_wards = (isset($_REQUEST['id_wards'])) ? (int)htmlspecialchars($_REQUEST['id_wards']) : 0;
 
-		if($id_city!='') $where .= " and id_city=$id_city";
-		if($id_district!='') $where .= " and id_district=$id_district";
-		if($id_wards!='') $where .= " and id_wards=$id_wards";
+		if($id_city) $where .= " and id_city=$id_city";
+		if($id_district) $where .= " and id_district=$id_district";
+		if($id_wards) $where .= " and id_wards=$id_wards";
 		if(isset($_REQUEST['keyword']))
 		{
 			$keyword = htmlspecialchars($_REQUEST['keyword']);
-			$where .= " and (ten LIKE '%$keyword%')";
+			$where .= " and (ten LIKE ?)";
+			$params[] = "%$keyword%";
 		}
 
 		$per_page = 10;
 		$startpoint = ($curPage * $per_page) - $per_page;
 		$limit = " limit ".$startpoint.",".$per_page;
 		$sql = "select * from #_street where id<>0 $where order by stt,id asc $limit";
-		$items = $d->rawQuery($sql);
+		$items = $d->rawQuery($sql,$params);
 		$sqlNum = "select count(*) as 'num' from #_street where id<>0 $where order by stt,id asc";
-		$count = $d->rawQueryOne($sqlNum);
+		$count = $d->rawQueryOne($sqlNum,$params);
 		$total = $count['num'];
 		$url = "index.php?com=places".$strUrl."&act=man_street";
 		$paging = $func->pagination($total,$per_page,$curPage,$url);

@@ -32,21 +32,21 @@
                         <div class="form-group">
                             <div class="label-seo">
                                 <label for="title<?=$k?>">SEO Title (<?=$k?>):</label>
-                                <strong class="count-seo"><span><?=strlen(utf8_decode(@$seoDB['title'.$k]))?></span>/70 ký tự</strong>
+                                <strong class="count-seo"><span><?=mb_strlen((string)($seoDB['title'.$k] ?? ''), 'UTF-8')?></span>/70 ký tự</strong>
                             </div>
                             <input type="text" class="form-control check-seo title-seo" name="dataSeo[title<?=$k?>]" id="title<?=$k?>" placeholder="SEO Title (<?=$k?>)" value="<?=@$seoDB['title'.$k]?>">
                         </div>
                         <div class="form-group">
                             <div class="label-seo">
                                 <label for="keywords<?=$k?>">SEO Keywords (<?=$k?>):</label>
-                                <strong class="count-seo"><span><?=strlen(utf8_decode(@$seoDB['keywords'.$k]))?></span>/70 ký tự</strong>
+                                <strong class="count-seo"><span><?=mb_strlen((string)($seoDB['keywords'.$k] ?? ''), 'UTF-8')?></span>/70 ký tự</strong>
                             </div>
                             <input type="text" class="form-control check-seo keywords-seo" name="dataSeo[keywords<?=$k?>]" id="keywords<?=$k?>" placeholder="SEO Keywords (<?=$k?>)" value="<?=@$seoDB['keywords'.$k]?>">
                         </div>
                         <div class="form-group">
                             <div class="label-seo">
                                 <label for="description<?=$k?>">SEO Description (<?=$k?>):</label>
-                                <strong class="count-seo"><span><?=strlen(utf8_decode(@$seoDB['description'.$k]))?></span>/160 ký tự</strong>
+                                <strong class="count-seo"><span><?=mb_strlen((string)($seoDB['description'.$k] ?? ''), 'UTF-8')?></span>/160 ký tự</strong>
                             </div>
                             <textarea class="form-control check-seo description-seo" name="dataSeo[description<?=$k?>]" id="description<?=$k?>" rows="5" placeholder="SEO Description (<?=$k?>)"><?=@$seoDB['description'.$k]?></textarea>
                         </div>

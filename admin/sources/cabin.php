@@ -1,15 +1,17 @@
 <?php
 if(!defined('SOURCES')) die("Error");
+require_once SOURCES.'ops/common.php';
+require_once SOURCES.'cabin/daotao_link.php';
 
 switch($act)
 {
 	case "man":
-		if(cabin_permission_denied(array('cabin_man', 'product_man_cabin'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		if(cabin_permission_denied(array('cabin_man', 'product_man_cabin', 'cabin_add'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
 		get_items_cabin();
 		$template = "cabin/man/items";
 		break;
 	case "add":
-		if(cabin_permission_denied(array('cabin_man', 'product_man_cabin'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		if(cabin_permission_denied(array('cabin_add'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
 		get_items_cabin();
 		$template = "cabin/man/items";
 		break;
@@ -19,11 +21,25 @@ switch($act)
 		$template = "cabin/man/items";
 		break;
 	case "save":
+		$cabinCourseId = filter_var($_POST['id'] ?? 0, FILTER_VALIDATE_INT, array('options' => array('min_range' => 0)));
+		if($cabinCourseId === false) $func->transfer("Khóa học cabin không hợp lệ", "index.php?com=cabin&act=man", false);
+		$cabinCanManage = !cabin_permission_denied(array('cabin_man', 'product_man_cabin'));
+		if($cabinCourseId > 0 ? !$cabinCanManage : cabin_permission_denied(array('cabin_add')))
+			$func->transfer("Bạn không có quyền lưu khóa học cabin", "index.php?com=cabin&act=man", false);
+		$cabinTrainingIds = cabin_dt_parse_ids($_POST['dt_khoa_ids'] ?? array());
+		if($cabinTrainingIds && !$cabinCanManage)
+			$func->transfer("Bạn không có quyền lấy học viên từ khóa đào tạo", "index.php?com=cabin&act=man", false);
+		ops_track('cabin', $cabinTrainingIds ? 'syncDaotao' : $act, $cabinTrainingIds ? 'lưu khóa + lấy học viên từ khóa đào tạo' : '');
+		save_item_cabin($cabinCourseId, $cabinTrainingIds);
+		break;
+	case "syncDaotao":
 		if(cabin_permission_denied(array('cabin_man', 'product_man_cabin'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
-		save_item_cabin();
+		ops_track('cabin', $act);
+		sync_daotao_cabin();
 		break;
 	case "delete":
 		if(cabin_permission_denied(array('cabin_man', 'product_man_cabin'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		ops_track('cabin', $act);
 		delete_item_cabin();
 		break;
 	case "upload":
@@ -32,6 +48,7 @@ switch($act)
 		break;
 	case "uploadExcel":
 		if(cabin_permission_denied(array('cabin_upload', 'import_man_cabin'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		ops_track('cabin', $act);
 		uploadExcel_cabin();
 		break;
 	case "data":
@@ -41,14 +58,17 @@ switch($act)
 		break;
 	case "saveData":
 		if(cabin_permission_denied(array('cabin_man', 'product_man_cabin'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		ops_track('cabin', $act);
 		saveData_cabin();
 		break;
 	case "deleteData":
 		if(cabin_permission_denied(array('cabin_man', 'product_man_cabin'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		ops_track('cabin', $act);
 		deleteData_cabin();
 		break;
 	case "deleteAllData":
 		if(cabin_permission_denied(array('cabin_man', 'product_man_cabin'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		ops_track('cabin', $act);
 		deleteAllData_cabin();
 		break;
 	case "ajaxData":
@@ -81,15 +101,25 @@ switch($act)
 		break;
 	case "save_dangky":
 		if(cabin_permission_denied(array('cabin_man', 'product_man_cabin'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		ops_track('cabin', $act);
 		save_dangky_cabin();
 		break;
 	case "delete_dangky":
 		if(cabin_permission_denied(array('cabin_man', 'product_man_cabin'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		ops_track('cabin', $act);
 		delete_dangky_cabin();
 		break;
 	case "exportExcel":
 		if(cabin_permission_denied(array('cabin_man', 'product_man_cabin'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
 		exportExcel_cabin();
+		break;
+	case "audit":
+	case "auditUndoRestore":
+	case "backup":
+	case "backupRestore":
+	case "backupCreate":
+	case "backupDownload":
+		$template = ops_route('cabin', $act);
 		break;
 	default:
 		$template = "404";
@@ -143,13 +173,15 @@ function cabin_ensure_han_dangky_column()
 
 function get_items_cabin()
 {
-	global $d, $func, $curPage, $items, $paging;
+	global $d, $func, $curPage, $items, $paging, $dtKhoaOptions;
 
 	$where = "";
+	$params = array();
 	if(isset($_REQUEST['keyword']))
 	{
 		$keyword = htmlspecialchars($_REQUEST['keyword']);
-		$where .= " and k.ten LIKE '%$keyword%'";
+		$where .= " and k.ten LIKE ?";
+		$params[] = "%$keyword%";
 	}
 
 	$per_page = 20;
@@ -159,9 +191,15 @@ function get_items_cabin()
 		. "(select count(*) from #_product p where p.id_cabin_khoahoc = k.id and p.type = 'cabin') as so_hoc_vien, "
 		. "(select count(*) from #_cabin_dangky dk where dk.id_khoahoc = k.id) as so_dang_ky "
 		. "from #_cabin_khoahoc k where k.hienthi >= 0 $where order by k.ngay_batdau desc, k.id desc $limit";
-	$items = $d->rawQuery($sql);
+	$items = $d->rawQuery($sql,$params);
+	$dtKhoaOptions = array();
+	if(!cabin_permission_denied(array('cabin_man', 'product_man_cabin')))
+	{
+		cabin_dt_link_ensure_column();
+		$dtKhoaOptions = cabin_dt_khoa_options();
+	}
 	$sqlNum = "select count(*) as 'num' from #_cabin_khoahoc k where k.hienthi >= 0 $where";
-	$count = $d->rawQueryOne($sqlNum);
+	$count = $d->rawQueryOne($sqlNum,$params);
 	$total = $count['num'];
 	$url = "index.php?com=cabin&act=man";
 	$paging = $func->pagination($total, $per_page, $curPage, $url);
@@ -189,7 +227,7 @@ function get_item_cabin()
 		$func->transfer("Dữ liệu không có thực", "index.php?com=cabin&act=man&p=".$curPage, false);
 }
 
-function save_item_cabin()
+function save_item_cabin($id, $dtKhoaIds)
 {
 	global $d, $func, $curPage, $login_admin;
 
@@ -245,15 +283,32 @@ function save_item_cabin()
 	if(!empty($hanDangKyValue) && strtotime($hanDangKyValue) > strtotime($data['ngay_ketthuc'].' 23:59:59'))
 		$func->transfer("Hạn đăng ký không được vượt quá ngày kết thúc khóa", "index.php?com=cabin&act=man&p=".$curPage, false);
 
-	$id = isset($_POST['id']) ? (int)htmlspecialchars($_POST['id']) : 0;
+	$holidays = array();
+	foreach((array)($_POST['ngay_nghi'] ?? array()) as $date)
+	{
+		$date = trim((string)$date);
+		$parsed = DateTime::createFromFormat('!Y-m-d', $date);
+		if(!$parsed || $parsed->format('Y-m-d') !== $date)
+			$func->transfer('Ngày nghỉ không hợp lệ.', 'index.php?com=cabin&act=man', false);
+		$holidays[] = $date;
+	}
+	$holidays = array_values(array_unique($holidays));
+	sort($holidays);
+	$column = $d->rawQueryOne("select count(*) as total from information_schema.columns where table_schema = database() and table_name = 'table_cabin_khoahoc' and column_name = 'ngay_nghi'");
+	if(empty($column['total'])) $d->rawQuery('alter table #_cabin_khoahoc add column ngay_nghi TEXT NULL');
+	if($d->getLastErrorCode() !== '00000') $func->transfer('Không tạo được cấu hình ngày nghỉ; chưa lưu khóa.', 'index.php?com=cabin&act=man', false);
+	$data['ngay_nghi'] = json_encode($holidays);
+
+	if(!cabin_dt_link_ensure_column())
+		$func->transfer('Không tạo được cột liên kết khóa đào tạo; chưa lưu khóa.', 'index.php?com=cabin&act=man', false);
+	$data['dt_khoa_ids'] = json_encode($dtKhoaIds);
 
 	if($id)
 	{
 		$d->where('id', $id);
-		if($d->update('cabin_khoahoc', $data))
-			$func->transfer("Cập nhật dữ liệu thành công", "index.php?com=cabin&act=man&p=".$curPage);
-		else
+		if(!$d->update('cabin_khoahoc', $data))
 			$func->transfer("Cập nhật dữ liệu bị lỗi", "index.php?com=cabin&act=man&p=".$curPage, false);
+		$message = "Cập nhật dữ liệu thành công";
 	}
 	else
 	{
@@ -261,11 +316,30 @@ function save_item_cabin()
 		$data['user_tao'] = isset($_SESSION[$login_admin]['username']) ? $_SESSION[$login_admin]['username'] : '';
 		$data['hienthi'] = 1;
 
-		if($d->insert('cabin_khoahoc', $data))
-			$func->transfer("Lưu dữ liệu thành công", "index.php?com=cabin&act=man&p=".$curPage);
-		else
+		if(!$d->insert('cabin_khoahoc', $data))
 			$func->transfer("Lưu dữ liệu bị lỗi", "index.php?com=cabin&act=man&p=".$curPage, false);
+		$id = (int)$d->getLastInsertId();
+		$message = "Lưu dữ liệu thành công";
 	}
+
+	if($dtKhoaIds)
+		$message .= '<br>'.cabin_dt_sync_message(cabin_dt_sync($id, $dtKhoaIds));
+	$func->transfer($message, "index.php?com=cabin&act=man&p=".$curPage);
+}
+
+function sync_daotao_cabin()
+{
+	global $d, $func, $curPage;
+
+	$id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+	cabin_dt_link_ensure_column();
+	$item = $id ? $d->rawQueryOne("select id, dt_khoa_ids from #_cabin_khoahoc where id = ? limit 0,1", array($id)) : null;
+	if(empty($item['id']))
+		$func->transfer("Dữ liệu không có thực", "index.php?com=cabin&act=man&p=".$curPage, false);
+	$khoaIds = cabin_dt_decode_ids($item['dt_khoa_ids']);
+	if(!$khoaIds)
+		$func->transfer("Khóa cabin chưa liên kết khóa đào tạo nào. Bấm sửa khóa để chọn.", "index.php?com=cabin&act=man&p=".$curPage, false);
+	$func->transfer(cabin_dt_sync_message(cabin_dt_sync($id, $khoaIds)), "index.php?com=cabin&act=man&p=".$curPage);
 }
 
 function delete_item_cabin()
@@ -456,19 +530,22 @@ function get_data_cabin()
 		$func->transfer("Khóa học cabin không tồn tại", "index.php?com=cabin&act=man", false);
 
 	$where = "";
+	$params = array();
 	if(isset($_REQUEST['keyword']))
 	{
 		$keyword = htmlspecialchars($_REQUEST['keyword']);
-		$where .= " and (tenvi LIKE '%$keyword%' or cccd LIKE '%$keyword%')";
+		$where .= " and (tenvi LIKE ? or cccd LIKE ?)";
+		$params[] = "%$keyword%";
+		$params[] = "%$keyword%";
 	}
 
 	$per_page = 20;
 	$startpoint = ($curPage * $per_page) - $per_page;
 	$limit = " limit ".$startpoint.",".$per_page;
 	$sql = "select * from #_product where id_cabin_khoahoc = ? and type = 'cabin' $where order by stt asc, id desc $limit";
-	$items_data = $d->rawQuery($sql, array($id_kh));
+	$items_data = $d->rawQuery($sql, array_merge(array($id_kh), $params));
 	$sqlNum = "select count(*) as 'num' from #_product where id_cabin_khoahoc = ? and type = 'cabin' $where";
-	$count = $d->rawQueryOne($sqlNum, array($id_kh));
+	$count = $d->rawQueryOne($sqlNum, array_merge(array($id_kh), $params));
 	$total = $count['num'];
 	$url = "index.php?com=cabin&act=data&id=".$id_kh;
 	$paging_data = $func->pagination($total, $per_page, $curPage, $url);
@@ -831,6 +908,7 @@ function autofill_dangky_cabin()
 	for($ts = $tsStart; $ts <= $tsEnd; $ts += 86400)
 	{
 		$ngayHoc = date('Y-m-d', $ts);
+		if(cabin_is_holiday($kh_info, $ngayHoc)) continue;
 		$allowedCa = cabin_ca_for_dow((int)date('N', $ts));
 		if(empty($allowedCa)) continue;
 
@@ -995,6 +1073,8 @@ function save_dangky_cabin()
 
 	if($ngay_hoc < $kh_info['ngay_batdau'] || $ngay_hoc > $kh_info['ngay_ketthuc'])
 		$func->transfer("Ngày học phải nằm trong thời gian khóa", $redirectForm, false);
+	if(cabin_is_holiday($kh_info, $ngay_hoc))
+		$func->transfer('Ngày này là ngày nghỉ, không nhận đăng ký cabin.', $redirectForm, false);
 
 	$slotTimes = cabin_slot_times($ca);
 	if(empty($slotTimes))

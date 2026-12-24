@@ -1,7 +1,9 @@
 .git
+**/.DS_Store
 docker-compose.yml
 README-ADMIN.md
 README-FRONTEND.md
+docs/
 logs/
 caches/
 thumbs/
@@ -14,3 +16,21 @@ assets/magiczoomplus/
 assets/simplyscroll/
 assets/sliderengine/
 assets/photobox/
+
+# Không đóng gói dữ liệu nhạy cảm vào image
+backups/
+*.zip
+openspec/
+verification-fixtures/
+mau_import_daotao/
+*.xlsx
+*.xls
+*.csv
+test_xd_*.php
+xd_*.php
+
+# Thư mục cục bộ đã bị .gitignore: không đóng gói vào image (dist/ chứa SQL cập nhật production)
+node_modules/
+.npm-cache/
+.venv/
+dist/

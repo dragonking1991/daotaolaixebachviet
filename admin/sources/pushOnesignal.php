@@ -42,20 +42,22 @@
 		global $d, $func, $curPage, $items, $paging;
 
 		$where = "";
+		$params = array();
 		
 		if(isset($_REQUEST['keyword']))
 		{
 			$keyword = htmlspecialchars($_REQUEST['keyword']);
-			$where .= " and (name LIKE '%$keyword%')";
+			$where .= " and (name LIKE ?)";
+			$params[] = "%$keyword%";
 		}
 
 		$per_page = 10;
 		$startpoint = ($curPage * $per_page) - $per_page;
 		$limit = " limit ".$startpoint.",".$per_page;
 		$sql = "select * from #_pushonesignal where id<>0 $where order by stt,id desc $limit";
-		$items = $d->rawQuery($sql);
+		$items = $d->rawQuery($sql,$params);
 		$sqlNum = "select count(*) as 'num' from #_pushonesignal where id<>0 $where order by stt,id desc";
-		$count = $d->rawQueryOne($sqlNum);
+		$count = $d->rawQueryOne($sqlNum,$params);
 		$total = $count['num'];
 		$url = "index.php?com=pushOnesignal&act=man";
 		$paging = $func->pagination($total,$per_page,$curPage,$url);
@@ -169,7 +171,7 @@
 	}
 
 	/* Send onesignal */	
-	function sendMessage_onesignal($heading,$content,$url='https://www.google.com/',$photo)
+	function sendMessage_onesignal($heading,$content,$url,$photo)
 	{
 		global $d, $config_base, $config;
 		

@@ -1,10 +1,11 @@
 <?php
 if(!defined('SOURCES')) die("Error");
+require_once SOURCES.'ops/common.php';
 
 switch($act)
 {
 	case "man":
-		if(hoadon_permission_denied(array('hoadon_man', 'cabin_man', 'product_man_cabin', 'order_man'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		if(hoadon_permission_denied(array('hoadon_man', 'hoadon_view', 'hoadon_delete', 'xangdau_ketoan_check', 'cabin_man', 'product_man_cabin', 'order_man'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
 		hoadon_ensure_table();
 		get_items_hoadon();
 		$template = "hoadon/man/items";
@@ -16,27 +17,57 @@ switch($act)
 		break;
 	case "uploadExcel":
 		if(hoadon_permission_denied(array('hoadon_upload', 'cabin_upload', 'import_man_cabin'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		ops_track('hoadon', $act);
 		hoadon_ensure_table();
 		uploadExcel_hoadon();
 		break;
 	case "delete":
-		if(hoadon_permission_denied(array('hoadon_man', 'cabin_man', 'product_man_cabin', 'order_man'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		if(hoadon_permission_denied(hoadon_delete_permissions())) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		ops_track('hoadon', $act);
 		hoadon_ensure_table();
 		delete_item_hoadon();
 		break;
 	case "deleteAll":
-		if(hoadon_permission_denied(array('hoadon_man', 'cabin_man', 'product_man_cabin', 'order_man'))) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		if(hoadon_permission_denied(hoadon_delete_permissions())) $func->transfer("Bạn không có quyền vào trang này", "index.php", false);
+		ops_track('hoadon', $act);
 		hoadon_ensure_table();
 		delete_all_hoadon();
+		break;
+	case "audit":
+	case "auditUndoRestore":
+	case "backup":
+	case "backupRestore":
+	case "backupCreate":
+	case "backupDownload":
+		$template = ops_route('hoadon', $act);
 		break;
 	default:
 		$template = "404";
 }
 
+/* Hiển thị kết quả qua flash toast (thay trang chuyển tiếp 1 giây). */
+function hoadon_flash($msg, $url, $success = true)
+{
+	global $func;
+	$plain = preg_replace('/<br\s*\/?>/i', "\n", (string)$msg);
+	$plain = trim(strip_tags($plain));
+	$_SESSION['dt_import_notice'] = array('message' => $plain, 'success' => (bool)$success, 'time' => time());
+	$func->redirect($url);
+}
+
+function hoadon_delete_permissions()
+{
+	return array('hoadon_man', 'hoadon_delete', 'cabin_man', 'product_man_cabin', 'order_man');
+}
+
+function hoadon_can_delete()
+{
+	return !hoadon_permission_denied(hoadon_delete_permissions());
+}
+
 function hoadon_permission_denied($permissions = array())
 {
 	global $func, $login_admin;
-
 	if(!$func->check_permission()) return false;
 	if(!isset($_SESSION[$login_admin]['active']) || $_SESSION[$login_admin]['active'] != true) return true;
 	if(!isset($_SESSION['list_quyen']) || !is_array($_SESSION['list_quyen'])) return true;
@@ -441,11 +472,14 @@ function get_items_hoadon()
 
 function uploadExcel_hoadon()
 {
-	global $d, $func, $login_admin;
+	global $d, $func, $login_admin, $template;
 
 	@ini_set('memory_limit', '1024M');
 	@ini_set('max_execution_time', '300');
 	@set_time_limit(300);
+
+	$isPreview = !empty($_REQUEST['preview']);
+	$previewSample = array();
 
 	register_shutdown_function(function() use ($func) {
 		$error = error_get_last();
@@ -495,18 +529,25 @@ function uploadExcel_hoadon()
 	if(empty($inputFileName) || !is_file($inputFileName) || !is_readable($inputFileName))
 		$func->transfer("Không thể đọc file upload tạm thời. Vui lòng thử lại.", "index.php?com=hoadon&act=upload", false);
 
-	$sheet = null;
-	$rowsFallback = array();
-	$useFallbackRows = false;
+	// Gom tất cả sheet để import (file mua vào có 3 sheet: initCode/noCode/hasCode).
+	$sheetContexts = array();
+	$objPHPExcel = null;
 
 	try
 	{
 		$objReader = ($ext == 'xlsx') ? PHPExcel_IOFactory::createReader('Excel2007') : PHPExcel_IOFactory::createReader('Excel5');
 		$objPHPExcel = $objReader->load($inputFileName);
-		$sheet = $objPHPExcel->getSheet(0);
-		$highestRow = (int)$sheet->getHighestRow();
-		$highestColumn = $sheet->getHighestColumn();
-		$highestColumnIndex = PHPExcel_Cell::columnIndexFromString($highestColumn);
+		foreach($objPHPExcel->getAllSheets() as $wsheet)
+		{
+			$sheetContexts[] = array(
+				'sheet' => $wsheet,
+				'title' => $wsheet->getTitle(),
+				'fallback' => false,
+				'rows' => array(),
+				'highestRow' => (int)$wsheet->getHighestRow(),
+				'highestCol' => PHPExcel_Cell::columnIndexFromString($wsheet->getHighestColumn())
+			);
+		}
 	}
 	catch(Throwable $e)
 	{
@@ -521,10 +562,36 @@ function uploadExcel_hoadon()
 			$func->transfer("File Excel không hợp lệ hoặc chứa dữ liệu không tương thích. Vui lòng lưu lại file ở định dạng .xlsx và import lại.", "index.php?com=hoadon&act=upload", false);
 		}
 
-		$useFallbackRows = true;
-		$highestRow = (int)max(array_keys($rowsFallback));
-		$highestColumnIndex = max(5, hoadon_get_max_column_index_from_rows($rowsFallback));
+		$sheetContexts[] = array(
+			'sheet' => null,
+			'title' => 'Sheet 1',
+			'fallback' => true,
+			'rows' => $rowsFallback,
+			'highestRow' => (int)max(array_keys($rowsFallback)),
+			'highestCol' => max(5, hoadon_get_max_column_index_from_rows($rowsFallback))
+		);
 	}
+
+	if(empty($sheetContexts))
+		$func->transfer("File Excel không có sheet dữ liệu nào.", "index.php?com=hoadon&act=upload", false);
+
+	$imported = 0;
+	$inserted = 0;
+	$updated = 0;
+	$skipped = 0;
+	$failed = 0;
+	$firstDbError = '';
+	$firstFailedRows = array();
+	$username = isset($_SESSION[$login_admin]['username']) ? $_SESSION[$login_admin]['username'] : '';
+
+	foreach($sheetContexts as $ctx)
+	{
+		$sheet = $ctx['sheet'];
+		$useFallbackRows = $ctx['fallback'];
+		$rowsFallback = $ctx['rows'];
+		$highestRow = $ctx['highestRow'];
+		$highestColumnIndex = $ctx['highestCol'];
+		if($highestRow < 1 || $highestColumnIndex < 1) continue;
 
 	$maSoAliases = array('masohoadon', 'mahoadon', 'sohoadon', 'invoicecode', 'invoiceno', 'invoiceid');
 	$buyerAliases = array('hotennguoimuahang', 'tennguoimuatennguoinhanhang', 'tennguoimuatenguoinhanhang', 'tennguoimuahang', 'hotennguoimua', 'nguoimuahang', 'nguoimua', 'buyername', 'buyer', 'hoten');
@@ -619,15 +686,6 @@ function uploadExcel_hoadon()
 	if($detailCol === null) $detailCol = 2;
 	if($dateCol === null) $dateCol = 3;
 	if($totalCol === null) $totalCol = 4;
-
-	$imported = 0;
-	$inserted = 0;
-	$updated = 0;
-	$skipped = 0;
-	$failed = 0;
-	$firstDbError = '';
-	$firstFailedRows = array();
-	$username = isset($_SESSION[$login_admin]['username']) ? $_SESSION[$login_admin]['username'] : '';
 
 	for($row = $headerRow + 1; $row <= $highestRow; $row++)
 	{
@@ -774,6 +832,20 @@ function uploadExcel_hoadon()
 		);
 
 		$exists = $d->rawQueryOne("select id from #_hoadon where ma_so_hoa_don = ? limit 0,1", array($maSo));
+		if($isPreview)
+		{
+			if($exists && isset($exists['id']) && (int)$exists['id'] > 0) $updated++; else $inserted++;
+			$imported++;
+			if(count($previewSample) < 50) $previewSample[] = array(
+				'ma_so' => $maSo,
+				'ngay' => $ngayHoaDon,
+				'buyer' => $buyer,
+				'loai' => $loaiHoaDon,
+				'tong' => $totalRaw,
+				'action' => ($exists && (int)$exists['id'] > 0) ? 'update' : 'insert',
+			);
+			continue;
+		}
 		if($exists && isset($exists['id']) && (int)$exists['id'] > 0)
 		{
 			$d->where('id', (int)$exists['id']);
@@ -837,6 +909,21 @@ function uploadExcel_hoadon()
 			}
 		}
 	}
+	} // end foreach sheet
+
+	if($isPreview)
+	{
+		global $hoadonPreview;
+		$hoadonPreview = array(
+			'inserted' => $inserted,
+			'updated' => $updated,
+			'skipped' => $skipped,
+			'total' => $imported,
+			'rows' => $previewSample,
+		);
+		$template = "hoadon/upload/preview";
+		return;
+	}
 
 	if($imported <= 0)
 	{
@@ -849,7 +936,7 @@ function uploadExcel_hoadon()
 			$message .= ".";
 		}
 		if($firstDbError !== '') $message .= "<br>Chi tiết DB: ".htmlspecialchars($firstDbError);
-		$func->transfer($message, "index.php?com=hoadon&act=upload", false);
+		hoadon_flash($message, "index.php?com=hoadon&act=upload", false);
 	}
 
 	$message = "Import thành công $imported hóa đơn (thêm mới: $inserted, cập nhật: $updated).";
@@ -862,7 +949,7 @@ function uploadExcel_hoadon()
 		if($firstDbError !== '') $message .= "<br>Chi tiết DB: ".htmlspecialchars($firstDbError);
 	}
 
-	$func->transfer($message, "index.php?com=hoadon&act=man");
+	hoadon_flash($message, "index.php?com=hoadon&act=man");
 }
 
 function delete_item_hoadon()
@@ -875,7 +962,7 @@ function delete_item_hoadon()
 	if($id)
 	{
 		$d->rawQuery("delete from #_hoadon where id = ?", array($id));
-		$func->transfer("Xóa dữ liệu thành công", $linkRedirect);
+		hoadon_flash("Xóa dữ liệu thành công", $linkRedirect);
 	}
 	elseif(isset($_GET['listid']))
 	{
@@ -885,11 +972,11 @@ function delete_item_hoadon()
 			$tid = (int)htmlspecialchars($listid[$i]);
 			if($tid > 0) $d->rawQuery("delete from #_hoadon where id = ?", array($tid));
 		}
-		$func->transfer("Xóa dữ liệu thành công", $linkRedirect);
+		hoadon_flash("Xóa dữ liệu thành công", $linkRedirect);
 	}
 	else
 	{
-		$func->transfer("Không nhận được dữ liệu", $linkRedirect, false);
+		hoadon_flash("Không nhận được dữ liệu", $linkRedirect, false);
 	}
 }
 
@@ -901,5 +988,5 @@ function delete_all_hoadon()
 	$total = isset($count['num']) ? (int)$count['num'] : 0;
 
 	$d->rawQuery("delete from #_hoadon");
-	$func->transfer("Đã xóa toàn bộ $total hóa đơn", "index.php?com=hoadon&act=man");
+	hoadon_flash("Đã xóa toàn bộ $total hóa đơn", "index.php?com=hoadon&act=man");
 }

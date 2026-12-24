@@ -1,5 +1,11 @@
 RewriteEngine on
 
+# Không cho truy cập web tới bản sao lưu, script nội bộ, tài liệu và file dump/đóng gói.
+RewriteRule ^(backups|scripts|openspec|logs|\.git|\.github)(/|$) - [F,L,NC]
+RewriteRule \.sql$ - [F,L,NC]
+RewriteRule ^[^/]+\.(zip|md|yml|yaml|toml|sh|json|xlsx?|xlsm|csv)$ - [F,L,NC]
+RewriteRule ^(verification-fixtures|mau_import_daotao|private_upload)(/|$) - [F,L,NC]
+
 #RewriteCond %{HTTP_HOST} ^www\.(.*)$ [NC]
 #RewriteRule ^(.*)$ https://%1/$1 [R=301,L]
 #RewriteCond %{HTTPS} !on
@@ -17,6 +23,8 @@ RewriteCond %{THE_REQUEST} (index.php\?\/).* [NC]
 RewriteRule ^ - [F,L]
 
 DirectoryIndex index.php
+
+RewriteRule ^cong-giao-vien$ index.php [L]
 
 <IfModule mod_rewrite.c>
   RewriteEngine On

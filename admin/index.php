@@ -10,6 +10,8 @@
 	require_once LIBRARIES."config.php";
     require_once LIBRARIES.'autoload.php';
     new AutoLoad();
+    require_once LIBRARIES.'admin_csrf.php';
+    require_once LIBRARIES.'import_kit.php';
     $d = new PDODb($config['database']);
     $seo = new Seo($d);
     $emailer = new Email($d);
@@ -33,6 +35,13 @@
 	/* Requick */
 	require_once LIBRARIES."requick.php";
 	if(isset($_GET['elfinder'])){
+		$elfinderCmd = isset($_REQUEST['cmd']) ? (string)$_REQUEST['cmd'] : '';
+		$elfinderReadOnly = array('open', 'tree', 'parents', 'ls', 'tmb', 'size', 'dim', 'file', 'info', 'search', 'get', 'url');
+		if(!$func->check_login() || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' || !in_array($elfinderCmd, $elfinderReadOnly, true)) && !admin_csrf_valid())
+		{
+			http_response_code(403);
+			exit;
+		}
 		require_once "elfinder/php/connector.minimal.php";
 		exit;
 	}
@@ -60,11 +69,21 @@
 	<link href="assets/holdon/HoldOn.css" rel="stylesheet">
 	<link href="assets/css/adminlte.css" rel="stylesheet">
 	<link href="assets/css/adminlte-style.css" rel="stylesheet">
-	<link href="assets/css/daotao-theme.css" rel="stylesheet">
+	<link href="assets/css/daotao-theme.css?v=<?=@filemtime(__DIR__.'/assets/css/daotao-theme.css')?>" rel="stylesheet">
+	<link href="assets/css/import-kit.css?v=<?=@filemtime(__DIR__.'/assets/css/import-kit.css')?>" rel="stylesheet">
+	<link href="assets/css/hoadon-theme.css" rel="stylesheet">
+	<link href="assets/lucide/lucide-shim.css" rel="stylesheet">
+	<link href="assets/css/admin-motion.css?v=<?=@filemtime(__DIR__.'/assets/css/admin-motion.css')?>" rel="stylesheet">
+	<script src="assets/js/admin-motion.js?v=<?=@filemtime(__DIR__.'/assets/js/admin-motion.js')?>" defer></script>
+	<?php require_once LIBRARIES."season_theme.php"; $seasonTheme = season_theme_active($optsetting); echo season_theme_head($seasonTheme, '../', 'admin'); ?>
 	<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700" rel="stylesheet">
 
 	<!-- JS -->
 	<script src="assets/js/jquery.min.js"></script>
+	<?php if(!empty($_SESSION[$login_admin]['active'])): ?>
+	<script>window.ADMIN_CSRF = <?=json_encode(array('token' => admin_csrf_token(), 'readOnly' => admin_csrf_modules()), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)?>;</script>
+	<script src="assets/js/admin-csrf.js?v=<?=@filemtime(__DIR__.'/assets/js/admin-csrf.js')?>"></script>
+	<?php endif; ?>
 	<script src="assets/js/moment.min.js"></script>
 	<script src="assets/sweetalert2/sweetalert2.js"></script>
 	<script src="assets/select2/select2.full.js"></script>
@@ -81,7 +100,14 @@
 	<script src="assets/sortable/Sortable.js"></script>
 	<script src="assets/js/bootstrap.bundle.js"></script>
 	<script src="assets/js/adminlte.js"></script>
-
+	<script src="assets/js/daotao.js?v=<?=@filemtime(__DIR__.'/assets/js/daotao.js')?>"></script>
+	<script src="assets/js/admin-bulk-bar.js?v=<?=@filemtime(__DIR__.'/assets/js/admin-bulk-bar.js')?>"></script>
+	<script src="assets/js/course-select.js?v=<?=filemtime(__DIR__.'/assets/js/course-select.js')?>"></script>
+	<script>window.IK_MAX_UPLOAD = <?=(int)ik_upload_limit_bytes()?>;</script>
+	<script src="assets/js/daotao-import.js?v=<?=@filemtime(__DIR__.'/assets/js/daotao-import.js')?>"></script>
+	<script src="assets/js/import-kit.js?v=<?=@filemtime(__DIR__.'/assets/js/import-kit.js')?>"></script>
+	<script src="assets/lucide/lucide.min.js"></script>
+	<script src="assets/lucide/lucide-shim.js"></script>
 	<!-- Ckeditor - Elfinder -->
 	<script src="ckeditor/ckeditor.js"></script>
 	<script type="text/javascript">
@@ -172,7 +198,7 @@
 		};
 	</script>
 </head>
-<body class="sidebar-mini hold-transition text-sm com-<?=htmlspecialchars($com)?> <?=(!isset($_SESSION[$login_admin]['active']) || $_SESSION[$login_admin]['active']==false)?'login-page':''?>">
+<body class="sidebar-mini hold-transition text-sm com-<?=htmlspecialchars($com)?> <?=season_theme_body_class($seasonTheme)?> <?=(!isset($_SESSION[$login_admin]['active']) || $_SESSION[$login_admin]['active']==false)?'login-page':''?>">
 	<?php /* if($template == 'index' || $template == 'user/login') include TEMPLATE.LAYOUT."loader.php"; */ ?>
     <!-- Wrapper -->
 	<?php if(isset($_SESSION[$login_admin]['active']) && ($_SESSION[$login_admin]['active'] == true)) { ?>
@@ -192,6 +218,7 @@
 						</div>
 					</section>
 				<?php } ?>
+				<?php if(isset($_SESSION['dt_import_notice']) && is_array($_SESSION['dt_import_notice'])) { $ikNotice = $_SESSION['dt_import_notice']; unset($_SESSION['dt_import_notice']); include TEMPLATE.LAYOUT.'import_result.php'; } ?>
 				<?php include TEMPLATE.$template."_tpl.php"; ?>
 			</div>
 			<?php include TEMPLATE.LAYOUT."footer.php"; ?>

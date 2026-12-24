@@ -1,5 +1,6 @@
 <?php
 if(!defined('SOURCES')) die("Error");
+require_once dirname(__DIR__,3).'/libraries/course_options.php';
 
 /* ============================ Helpers dùng chung ============================ */
 
@@ -27,10 +28,103 @@ function xd_normalize_cccd($value)
 	return preg_replace('/\D+/', '', (string)$value);
 }
 
-/**
- * Khóa định danh giáo viên theo TÊN (các file import không có CCCD giáo viên).
- * Chuẩn hóa: bỏ dấu, chữ thường, bỏ danh xưng (thầy/cô), gộp khoảng trắng.
- */
+/* Chuẩn hóa mã nhóm/hạng trong khóa XD để phân nhóm nội bộ. */
+function xd_course_rank_label($courseCode)
+{
+	$normalized = preg_replace('/[^a-z0-9]+/', '', xd_mb_lower(trim((string)$courseCode)));
+	if(preg_match('/(?:^|[0-9])(bss|btd|c1|ce|c)$/', $normalized, $match))
+	{
+		$labels = array('bss'=>'B số sàn','btd'=>'B tự động','c1'=>'C1','ce'=>'CE','c'=>'C');
+		return $labels[$match[1]] ?? '';
+	}
+	return '';
+}
+
+/* Mã khóa Đào tạo thuộc hạng CE (vd 79044K261009 = K136-CE); cache theo request. */
+function xd_ce_course_codes()
+{
+	static $codes = null;
+	if($codes !== null) return $codes;
+	global $d;
+	$codes = array();
+	try
+	{
+		$rows = $d->rawQuery("select ma_khoa from #_dt_khoa where upper(trim(hang)) = 'CE'");
+		foreach(is_array($rows) ? $rows : array() as $row)
+		{
+			$code = trim((string)($row['ma_khoa'] ?? ''));
+			if($code !== '' && preg_match('/^[A-Za-z0-9 ._()\/-]+$/', $code)) $codes[] = $code;
+		}
+	}
+	catch(Exception $error) { }
+	return $codes;
+}
+
+/* Điều kiện SQL loại học viên khóa CE khỏi luồng thanh toán B/C: mã khóa kết thúc bằng CE,
+   hoặc mã khóa Đào tạo thuộc khóa hạng CE. */
+function xd_not_ce_sql($column = 'khoa')
+{
+	$sql = "lower(replace(replace(replace(trim($column),' ',''),'-',''),'_','')) not like '%ce'";
+	$codes = xd_ce_course_codes();
+	if($codes)
+	{
+		$quoted = array_map(function($code) { return "'".$code."'"; }, $codes);
+		$sql .= " and trim($column) not in (".implode(',', $quoted).")";
+	}
+	return "($sql)";
+}
+
+/* Tên khóa Đào tạo chỉ áp dụng cho mã khóa thật; mã nhóm/hạng XD giữ nguyên. */
+function xd_course_name_map($courseCodes)
+{
+	global $d;
+	$codes = array_values(array_unique(array_filter(array_map(function($code) { return trim((string)$code); }, (array)$courseCodes), function($code) { return $code !== ''; })));
+	$names = array();
+	$lookupCodes = array();
+	foreach($codes as $code)
+	{
+		if(xd_course_rank_label($code) !== '') $names[$code] = $code;
+		else $lookupCodes[] = $code;
+	}
+	if($lookupCodes)
+	{
+		try
+		{
+			$marks = implode(',', array_fill(0, count($lookupCodes), '?'));
+			$rows = $d->rawQuery("select ma_khoa, ten_khoa from #_dt_khoa where ma_khoa in ($marks)", $lookupCodes);
+			foreach(is_array($rows) ? $rows : array() as $row)
+			{
+				$code = trim((string)($row['ma_khoa'] ?? ''));
+				$name = trim((string)($row['ten_khoa'] ?? ''));
+				if($code !== '' && $name !== '') $names[$code] = $name;
+			}
+		}
+		catch(Exception $error) { }
+	}
+	foreach($codes as $code) if(!isset($names[$code])) $names[$code] = $code;
+	return $names;
+}
+
+function xd_course_display_name($courseCode, $nameMap = array())
+{
+	$courseCode = trim((string)$courseCode);
+	if($courseCode === '') return '—';
+	if(xd_course_rank_label($courseCode) !== '') return $courseCode;
+	$name = trim((string)($nameMap[$courseCode] ?? ''));
+	return $name !== '' ? $name : $courseCode;
+}
+
+/* Tên khóa dùng trong file in/xuất (có cache theo request). */
+function xd_course_print_name($courseCode)
+{
+	static $cache = array();
+	$courseCode = trim((string)$courseCode);
+	if($courseCode === '') return '';
+	if(!array_key_exists($courseCode, $cache)) $cache += xd_course_name_map(array($courseCode));
+	return xd_course_display_name($courseCode, $cache);
+}
+
+/* Khóa định danh giáo viên theo TÊN (các file import không có CCCD giáo viên). */
 function xd_gv_key($name)
 {
 	$name = xd_mb_lower(trim((string)$name));
@@ -40,9 +134,22 @@ function xd_gv_key($name)
 	$name = str_replace($search, $replace, $name);
 	$name = preg_replace('/[^a-z0-9\s]+/', ' ', $name);
 	$name = preg_replace('/\s+/', ' ', trim($name));
-	// Bỏ danh xưng đầu chuỗi
 	$name = preg_replace('/^(thay|co)\s+/', '', $name);
 	return trim($name);
+}
+
+/* Khóa sắp xếp theo tên (từ cuối) rồi đến họ tên đầy đủ. */
+function xd_gv_sort_key($name)
+{
+	$key = xd_gv_key($name);
+	$pos = strrpos($key, ' ');
+	return ($pos === false ? $key : substr($key, $pos + 1)).' '.$key;
+}
+
+function xd_gv_name_compare($nameA, $keyA, $nameB, $keyB)
+{
+	$compare = strcmp(xd_gv_sort_key((string)$nameA), xd_gv_sort_key((string)$nameB));
+	return $compare !== 0 ? $compare : strcmp(xd_gv_key((string)$keyA), xd_gv_key((string)$keyB));
 }
 
 function xd_cccd_variants($cccd)
@@ -52,6 +159,13 @@ function xd_cccd_variants($cccd)
 	if(strlen($cccd) == 11) $variants[] = '0'.$cccd;
 	elseif(strlen($cccd) == 12 && substr($cccd, 0, 1) === '0') $variants[] = substr($cccd, 1);
 	return array_values(array_unique(array_filter($variants, function($v){ return $v !== ''; })));
+}
+
+function xd_hocvien_order_clause($byName = false)
+{
+	if($byName) return "substring_index(trim(ho_ten), ' ', -1) asc, trim(ho_ten) asc, id asc";
+	// Khóa khai giảng sớm được thanh toán trước; khóa chưa có ngày khai giảng xếp cuối.
+	return "coalesce((select min(k.ngay_khaigiang) from #_dt_khoa k where k.ngay_khaigiang is not null and (k.ma_khoa = #_xd_hocvien.khoa or k.ten_khoa = #_xd_hocvien.khoa)), '9999-12-31') asc, lower(trim(khoa)) asc, lan_import asc, thu_tu_file asc, id asc";
 }
 
 function xd_username()
@@ -78,4 +192,42 @@ function xd_hople_from_cell($sheet, $map, $row)
 	if(strpos($clean, 'x') !== false) return 1;
 	$validValues = array('co', 'có', '1', 'yes', 'true', 'dat', 'đạt', 'ok');
 	return in_array($clean, $validValues, true) ? 1 : 0;
+}
+
+/* Sao lưu toàn bộ bảng XD ra JSON (thư mục backups/ bị chặn truy cập web) trước khi xóa hàng loạt. */
+function xd_backup_table_json($table, $tag)
+{
+	global $d;
+	if(!in_array($table, array('xd_hocvien', 'xd_hoadon'), true)) return '';
+	$directory = dirname(dirname(dirname(__DIR__))).'/backups';
+	if(!is_dir($directory) && !mkdir($directory, 0775, true)) return '';
+	$rows = $d->rawQuery('select * from #_'.$table.' order by id');
+	if(!is_array($rows)) return '';
+	$file = $directory.'/xd_'.$tag.'_'.date('Ymd_His').'_'.bin2hex(random_bytes(4)).'.json';
+	$json = json_encode(array('action' => 'delete_all', 'table' => $table, 'rows' => $rows), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+	if($json === false || file_put_contents($file, $json, LOCK_EX) !== strlen($json)) return '';
+	@chmod($file, 0600);
+	/* Ảnh chụp trước import/hoàn tác: giữ 20 bản gần nhất mỗi loại để không đầy ổ đĩa. */
+	if(strpos($tag, 'imp_') === 0 || $tag === 'pre_undo')
+	{
+		$same = glob($directory.'/xd_'.$tag.'_*.json') ?: array();
+		if(count($same) > 20)
+		{
+			usort($same, function($a, $b) { return filemtime($b) - filemtime($a); });
+			foreach(array_slice($same, 20) as $old) @unlink($old);
+		}
+	}
+	return basename($file);
+}
+
+/* Hiển thị ngày theo dd/mm/yyyy cho mọi định dạng đã lưu (yyyy-mm-dd, d/m/yyyy, d-m-yyyy); giá trị lạ giữ nguyên. */
+function xd_display_date($value)
+{
+	$value = trim((string)$value);
+	if($value === '' || strpos($value, '0000-00-00') === 0) return '';
+	if(preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T].*)?$/', $value, $m) && checkdate((int)$m[2], (int)$m[3], (int)$m[1]))
+		return sprintf('%02d/%02d/%04d', $m[3], $m[2], $m[1]);
+	if(preg_match('/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/', $value, $m) && checkdate((int)$m[2], (int)$m[1], (int)$m[3]))
+		return sprintf('%02d/%02d/%04d', $m[1], $m[2], $m[3]);
+	return $value;
 }

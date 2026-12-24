@@ -1,0 +1,46 @@
+/* Lớp chuyển động & UX chung cho trang ngoài (không đổi bố cục từng trang). */
+:root{--ux-ease:cubic-bezier(.22,1,.36,1);--ux-accent:var(--color-red,#244AFC);}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth;}}
+
+/* Chuyển trạng thái mượt cho phần tử tương tác chưa có transition riêng */
+a,button,input,select,textarea{transition:color .2s ease,background-color .2s ease,border-color .2s ease,box-shadow .25s ease;}
+:focus-visible{outline:2px solid var(--ux-accent);outline-offset:3px;border-radius:4px;}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline-offset:0;}
+::selection{background:rgba(36,74,252,.18);}
+
+/* Nút: nhấc nhẹ khi hover, nhún khi nhấn */
+.xemthem a,.item_news .xemthem a,.gioithieu .xemthem a,.btn:not(.btn-link):not(.close){transition:transform .25s var(--ux-ease),box-shadow .25s ease,background-color .2s ease,color .2s ease,filter .2s ease;}
+.xemthem a:hover,.btn:not(.btn-link):not(.close):not(:disabled):hover{transform:translateY(-2px);box-shadow:0 10px 20px -10px rgba(20,40,120,.55);filter:saturate(1.08);}
+.xemthem a:active,.btn:not(.btn-link):not(.close):not(:disabled):active{transform:translateY(0) scale(.97);box-shadow:none;transition-duration:.08s;}
+
+/* Thẻ tin tức / cảm nhận: nhấc ảnh, bóng mềm */
+.item_news .img_post,.item_news2 .img_post,.item_tin .img_post{transition:transform .45s var(--ux-ease),box-shadow .45s ease;}
+.item_news:hover .img_post,.item_news2:hover .img_post,.item_tin:hover .img_post{transform:translateY(-4px);box-shadow:0 18px 30px -18px rgba(10,20,60,.55);}
+.zoom_hinh img{transition:transform .9s var(--ux-ease);}
+.item_cn{transition:transform .35s var(--ux-ease);}
+.item_cn:hover{transform:translateX(4px);}
+.item_cn .img_post{transition:box-shadow .35s ease;}
+.item_cn:hover .img_post{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--ux-accent);}
+
+/* Menu: gạch chân trượt mượt */
+.menu ul li a{transition:color .25s ease;}
+
+/* Hiện dần khi cuộn (JS chỉ gắn class khi trình duyệt hỗ trợ) */
+.ux-reveal{opacity:0;transform:translate3d(0,26px,0);transition:opacity .7s ease,transform .8s var(--ux-ease);transition-delay:var(--ux-delay,0s);}
+.ux-reveal.ux-in{opacity:1;transform:none;}
+
+/* Thanh tiến trình khi chuyển trang */
+.ux-progress{position:fixed;left:0;top:0;height:3px;width:0;z-index:2000;pointer-events:none;opacity:0;
+	background:linear-gradient(90deg,var(--ux-accent),#5ec8ff,var(--ux-accent));background-size:200% 100%;box-shadow:0 0 10px rgba(36,74,252,.6);
+	transition:width 2.4s cubic-bezier(.1,.7,.2,1),opacity .3s ease;animation:ux-progress-pan 1.2s linear infinite;}
+.ux-progress.is-on{opacity:1;width:82%;}
+@keyframes ux-progress-pan{to{background-position:-200% 0;}}
+
+/* Nút lên đầu trang */
+.scrollToTop{transition:transform .3s var(--ux-ease),opacity .3s ease;}
+.scrollToTop:hover{transform:translateY(-4px);}
+
+@media (prefers-reduced-motion:reduce){
+	*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important;}
+	.ux-reveal{opacity:1;transform:none;}
+}

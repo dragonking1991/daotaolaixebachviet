@@ -3,6 +3,11 @@ if(!defined('SOURCES')) die("Error");
 
 /* ============================ Xuất Excel bảng kê (mỗi giáo viên 1 sheet) ============================ */
 
+function xd_export_bangke_hocviens($d, $idBangke)
+{
+	return $d->rawQuery("select * from #_xd_hocvien where id_bangke = ? and ".xd_not_ce_sql()." order by gv_hoten asc, ".xd_hocvien_order_clause(), array((int)$idBangke));
+}
+
 function xd_export_bangke_excel($d, $idBangke, $today, $ky, $onlyGvKey = '', $previewSelected = array(), $fromDate = '', $toDate = '', $allPreview = false)
 {
 	require_once LIBRARIES.'PHPExcel.php';
@@ -13,7 +18,7 @@ function xd_export_bangke_excel($d, $idBangke, $today, $ky, $onlyGvKey = '', $pr
 	if($idBangke > 0)
 	{
 		$hoadons = $d->rawQuery("select * from #_xd_hoadon where id_bangke = ? order by gv_hoten asc, ngay_hoa_don asc, id asc", array($idBangke));
-		$hocviens = $d->rawQuery("select * from #_xd_hocvien where id_bangke = ? order by gv_hoten asc, lan_import desc, thu_tu_file asc, id asc", array($idBangke));
+		$hocviens = xd_export_bangke_hocviens($d, $idBangke);
 	}
 	else
 	{
@@ -31,9 +36,9 @@ function xd_export_bangke_excel($d, $idBangke, $today, $ky, $onlyGvKey = '', $pr
 	$hvByGv = array();
 	if(!empty($hocviens)) foreach($hocviens as $h) { $hvByGv[$h['gv_key']][] = $h; if(!isset($gvTen[$h['gv_key']])) $gvTen[$h['gv_key']] = $h['gv_hoten']; }
 
-	// Danh sách GV = các GV có học viên được trích (theo thứ tự tên)
+	// Danh sách GV = các GV có học viên được trích (sắp theo TÊN — chữ cuối, kiểu Việt Nam A,B,C)
 	$gvKeys = array_keys($hvByGv);
-	usort($gvKeys, function($a, $b) use ($gvTen) { return strcmp((string)$gvTen[$a], (string)$gvTen[$b]); });
+	usort($gvKeys, function($a, $b) use ($gvTen) { return xd_gv_name_compare($gvTen[$a], $a, $gvTen[$b], $b); });
 	if(empty($gvKeys)) $gvKeys = array_keys($gvTen);
 
 	$objPHPExcel = new PHPExcel();
@@ -159,7 +164,7 @@ function xd_export_bangke_excel($d, $idBangke, $today, $ky, $onlyGvKey = '', $pr
 		{
 			$namSinh = (!empty($hv['ngaysinh']) && strtotime($hv['ngaysinh']) !== false) ? date('d/m/Y', strtotime($hv['ngaysinh'])) : (string)$hv['ngaysinh'];
 			$ws->setCellValueExplicit('A'.$r, $stt, PHPExcel_Cell_DataType::TYPE_NUMERIC);
-			$ws->setCellValue('B'.$r, isset($hv['khoa']) ? $hv['khoa'] : '');
+			$ws->setCellValue('B'.$r, xd_course_print_name($hv['khoa'] ?? ''));
 			$ws->setCellValueExplicit('C'.$r, $hv['cccd'], PHPExcel_Cell_DataType::TYPE_STRING);
 			$ws->setCellValue('D'.$r, $hv['ho_ten']);
 			$ws->setCellValue('E'.$r, $namSinh);
@@ -241,7 +246,8 @@ function xd_xuat_hoadon_excel()
 	$ky = isset($_REQUEST['ky']) ? trim((string)$_REQUEST['ky']) : '';
 	$ktFrom = (isset($_REQUEST['kt_from']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_REQUEST['kt_from'])) ? $_REQUEST['kt_from'] : '';
 	$ktTo = (isset($_REQUEST['kt_to']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_REQUEST['kt_to'])) ? $_REQUEST['kt_to'] : '';
-	list($where, $params) = xd_hoadon_where_and_params($scope, $keyword, $fromDate, $toDate, $ky, $ktFrom, $ktTo);
+	$gv = isset($_REQUEST['gv']) ? trim((string)$_REQUEST['gv']) : '';
+	list($where, $params) = xd_hoadon_where_and_params($scope, $keyword, $fromDate, $toDate, $ky, $ktFrom, $ktTo, $gv);
 	$rows = $d->rawQuery("select * from #_xd_hoadon where $where order by ngay_hoa_don desc, id desc", $params);
 	$labels = array('all' => 'TẤT CẢ', 'paid' => 'ĐÃ QUYẾT TOÁN', 'unpaid' => 'CHƯA QUYẾT TOÁN');
 	xd_xuat_danh_sach_excel('DANH SÁCH HÓA ĐƠN XĂNG DẦU - '.$labels[$scope], array('STT', 'Số HĐ', 'Ngày HĐ', 'Giáo viên', 'Biển số', 'Kỳ', 'Tổng tiền', 'Trạng thái'), array('A'=>6, 'B'=>18, 'C'=>14, 'D'=>28, 'E'=>15, 'F'=>14, 'G'=>18, 'H'=>20), $rows, function($row, $stt) {
@@ -257,12 +263,18 @@ function xd_xuat_hocvien_excel()
 	$nhom = isset($_REQUEST['nhom']) && in_array($_REQUEST['nhom'], array('BT', 'CK', 'DAT'), true) ? $_REQUEST['nhom'] : '';
 	$ttFrom = (isset($_REQUEST['tt_from']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_REQUEST['tt_from'])) ? $_REQUEST['tt_from'] : '';
 	$ttTo = (isset($_REQUEST['tt_to']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_REQUEST['tt_to'])) ? $_REQUEST['tt_to'] : '';
-	list($where, $params) = xd_hocvien_where_and_params($scope, $keyword, $nhom, $ttFrom, $ttTo);
-	$rows = $d->rawQuery("select * from #_xd_hocvien where $where order by id asc", $params);
+	$khoa = isset($_REQUEST['khoa']) ? trim((string)$_REQUEST['khoa']) : '';
+	$gv = isset($_REQUEST['gv']) ? trim((string)$_REQUEST['gv']) : '';
+	list($where, $params) = xd_hocvien_where_and_params($scope, $keyword, $nhom, $ttFrom, $ttTo, $khoa, $gv);
+	$rows = $d->rawQuery("select * from #_xd_hocvien where $where order by ".xd_hocvien_order_clause(true), $params);
 	$labels = array('all' => 'TẤT CẢ', 'paid' => 'ĐÃ THANH TOÁN', 'unpaid' => 'CHƯA THANH TOÁN');
-	xd_xuat_danh_sach_excel('DANH SÁCH HỌC VIÊN XĂNG DẦU - '.$labels[$scope], array('STT', 'Họ tên', 'CCCD', 'Khóa', 'Ngày sinh', 'Nhóm', 'GV phụ trách', 'Số tiền TT', 'Ngày TT', 'Trạng thái'), array('A'=>6, 'B'=>28, 'C'=>18, 'D'=>14, 'E'=>14, 'F'=>10, 'G'=>26, 'H'=>18, 'I'=>14, 'J'=>20), $rows, function($row, $stt) {
-		return array($stt, $row['ho_ten'], $row['cccd'], $row['khoa'], $row['ngaysinh'], $row['nhom'], $row['gv_hoten'], (float)$row['so_tien_thanh_toan'], !empty($row['ngay_thanh_toan']) ? date('d/m/Y', strtotime($row['ngay_thanh_toan'])) : '', !empty($row['ngay_thanh_toan']) ? 'Đã thanh toán' : 'Chưa thanh toán');
-	}, 8, 'hoc_vien_xd_'.strtolower($scope));
+	$headers = array_merge(array('STT', 'Họ tên', 'CCCD', 'Khóa', 'Ngày sinh', 'Nhóm', 'GV phụ trách', 'Số tiền TT XD', 'Ngày TT', 'Trạng thái'), array_values(xd_student_financial_fields()), array('Ngày nộp hồ sơ'));
+	xd_xuat_danh_sach_excel('DANH SÁCH HỌC VIÊN XĂNG DẦU - '.$labels[$scope], $headers, array('A'=>6, 'B'=>28, 'C'=>18, 'D'=>14, 'E'=>14, 'F'=>10, 'G'=>26, 'H'=>18, 'I'=>14, 'J'=>20, 'K'=>20, 'L'=>18, 'M'=>20, 'N'=>20, 'O'=>20, 'P'=>20, 'Q'=>20), $rows, function($row, $stt) {
+		$values = array($stt, $row['ho_ten'], $row['cccd'], xd_course_print_name($row['khoa']), $row['ngaysinh'], $row['nhom'], $row['gv_hoten'], (float)$row['so_tien_thanh_toan'], !empty($row['ngay_thanh_toan']) ? date('d/m/Y', strtotime($row['ngay_thanh_toan'])) : '', !empty($row['ngay_thanh_toan']) ? 'Đã thanh toán' : 'Chưa thanh toán');
+		foreach(xd_student_financial_fields() as $key => $label) $values[] = (int)($row[$key] ?? 0);
+		$values[] = !empty($row['ngay_nop_ho_so']) ? date('d/m/Y', strtotime($row['ngay_nop_ho_so'])) : '';
+		return $values;
+	}, array(8,11,12,13,14,15,16), 'hoc_vien_xd_'.strtolower($scope));
 }
 
 function xd_xuat_danh_sach_excel($title, $headers, $widths, $rows, $rowValues, $moneyColumn, $filenamePrefix)
@@ -292,8 +304,11 @@ function xd_xuat_danh_sach_excel($title, $headers, $widths, $rows, $rowValues, $
 	$lastRow = $rowNumber - 1;
 	$border = array('borders' => array('allborders' => array('style' => PHPExcel_Style_Border::BORDER_THIN, 'color' => array('rgb' => '000000'))));
 	$ws->getStyle('A4:'.$lastColumn.$lastRow)->applyFromArray($border);
-	$moneyColumnLetter = PHPExcel_Cell::stringFromColumnIndex($moneyColumn - 1);
-	$ws->getStyle($moneyColumnLetter.'5:'.$moneyColumnLetter.$lastRow)->getNumberFormat()->setFormatCode('#,##0');
+	foreach((array)$moneyColumn as $moneyIndex)
+	{
+		$moneyColumnLetter = PHPExcel_Cell::stringFromColumnIndex($moneyIndex - 1);
+		$ws->getStyle($moneyColumnLetter.'5:'.$moneyColumnLetter.$lastRow)->getNumberFormat()->setFormatCode('#,##0');
+	}
 	$ws->getStyle('A5:A'.$lastRow)->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_CENTER);
 	$ws->getPageSetup()->setPrintArea('A1:'.$lastColumn.$lastRow);
 	$objPHPExcel->setActiveSheetIndex(0);

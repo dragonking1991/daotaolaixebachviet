@@ -35,9 +35,9 @@
 		),
 		'website' => array(
 			'error-reporting' => false,
-			'secret' => '$@tyutgt',
-			'salt' => 'swKJjeS!t',
-			'pass_admin' => 'admin123',
+			/* Hash mật khẩu admin cũ (md5) cần secret/salt gốc; mật khẩu mới dùng password_hash. */
+			'secret' => getenv('APP_SECRET') ?: '$@tyutgt',
+			'salt' => getenv('APP_SALT') ?: 'swKJjeS!t',
 			'debug-developer' => false,
 			'debug-css' => true,
 			'debug-js' => true,
@@ -81,14 +81,14 @@
 			'recaptcha' => array(
 				'active' => true,
 				'urlapi' => 'https://www.google.com/recaptcha/api/siteverify',
-				'sitekey' => '6LeI7g0qAAAAANP8__JUQ-FX42Jr2Toqm5vkScAG',
-				'secretkey' => '6LeI7g0qAAAAAKpR3t59ZM3ZyttJ2kVrJGO-dSTX'
+				'sitekey' => getenv('RECAPTCHA_SITEKEY') ?: '6LeI7g0qAAAAANP8__JUQ-FX42Jr2Toqm5vkScAG',
+				'secretkey' => getenv('RECAPTCHA_SECRET') ?: '6LeI7g0qAAAAAKpR3t59ZM3ZyttJ2kVrJGO-dSTX'
 			)
 		),
 		'oneSignal' => array(
 			'active' => false,
-			'id' => 'af12ae0e-cfb7-41d0-91d8-8997fca889f8',
-			'restId' => 'MWFmZGVhMzYtY2U0Zi00MjA0LTg0ODEtZWFkZTZlNmM1MDg4'
+			'id' => getenv('ONESIGNAL_APP_ID') ?: 'af12ae0e-cfb7-41d0-91d8-8997fca889f8',
+			'restId' => getenv('ONESIGNAL_REST_KEY') ?: 'MWFmZGVhMzYtY2U0Zi00MjA0LTg0ODEtZWFkZTZlNmM1MDg4'
 		),
 		'license' => array(
 			'version' => "7.0.0",
@@ -113,7 +113,8 @@
 	}
 	$http = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https://' : 'http://';
 
-	$server_name = !empty($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : $_SERVER["SERVER_NAME"];
+	/* Host header do client gửi: chỉ nhận hostname[:port] hợp lệ; APP_HOST cố định domain cho link tuyệt đối. */
+	$server_name = getenv('APP_HOST') ?: ((!empty($_SERVER['HTTP_HOST']) && preg_match('/^[a-z0-9.-]+(:\d{1,5})?$/i', $_SERVER['HTTP_HOST'])) ? $_SERVER['HTTP_HOST'] : $_SERVER["SERVER_NAME"]);
 	if(strpos($server_name, ':') === false)
 	{
 		$external_port = $_SERVER["SERVER_PORT"] ?? '80';

@@ -1,4 +1,4 @@
-FROM php:7.4-apache
+FROM php:8.3-apache-bookworm
 
 # Enable Apache modules
 RUN a2enmod rewrite headers expires deflate
@@ -25,17 +25,20 @@ RUN apt-get update && apt-get install -y \
         intl \
         mbstring \
         exif \
+        calendar \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Configure Apache to allow .htaccess overrides
 RUN sed -i 's/AllowOverride None/AllowOverride All/g' /etc/apache2/apache2.conf
 
-# LibreOffice (headless Calc) để đọc/chuyển đổi file .xlsb khi import xăng dầu.
+# LibreOffice headless: Calc đọc/chuyển đổi .xlsb khi import xăng dầu, Writer + font Liberation xuất PDF Mẫu 03/BV.
 # Cài tối thiểu (không kèm gói khuyến nghị) để giảm dung lượng image.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libreoffice-calc \
+    libreoffice-writer \
     libreoffice-core \
     fonts-dejavu \
+    fonts-liberation \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Set PHP config

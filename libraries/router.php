@@ -58,6 +58,7 @@
 		else
 		{
 			$com = (isset($match['params']['com'])) ? htmlspecialchars($match['params']['com']) : htmlspecialchars($match['target']);
+			if($match['target'] === 'index' && ($_GET['com'] ?? '') === 'cong-giao-vien') $com = 'cong-giao-vien';
 			$get_page = isset($_GET['p']) ? htmlspecialchars($_GET['p']) : 1;
 		}
 	}
@@ -183,6 +184,14 @@
 			$type = 'tra-cuu-qua-trinh-hoc';
 			$seo->setSeo('type','article');
 			$title_crumb = 'Tra cứu quá trình học';
+			break;
+
+		case 'ly-thuyet-online':
+			$source = "lythuyet_online";
+			$template = "daotao/lythuyet_online";
+			$type = 'ly-thuyet-online';
+			$seo->setSeo('type','article');
+			$title_crumb = 'Lý thuyết online';
 			break;
 
 		case 'cong-giao-vien':
